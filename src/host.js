@@ -760,7 +760,7 @@ const HOST = {
     c.fillStyle = INK; c.fillRect(210, 560, 940, 3); G.text(c, 'SO GEHT’S', 210, 600, 28, INK, 'left', null); G.wrap(c, def.howto, 210, 650, 940, 36, 27, '#111', 'left', 600);
     // gesture demo
     G.panel(c, 1260, 110, 520, 720, 6, 'rgba(12,12,14,.92)', 'rgba(0,0,0,.1)'); GES.draw(c, def.gest && def.gest[0] || def.ctrl, t, 1520, 430, 1.25, 'tablet');
-    G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), 1520, 760, 24, INK2, 'center', 700);
+    G.onDark = true; G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), 1520, 760, 24, '#f2efe8', 'center', 700); G.onDark = false;
     this.mg.players.forEach((p, i) => { const n = this.mg.players.length; const x = LW / 2 + (i - (n - 1) / 2) * Math.min(220, 1700 / n); const r = ms.ready.has(p.id); G.panel(c, x - 95, 900, 190, 72, 4, r ? 'rgba(255,255,255,.95)' : 'rgba(247,244,237,.95)', pRGBs(p.col)); c.fillStyle = pRGBs(p.col); c.fillRect(x - 95, 900, 190, 4); G.text(c, p.name.toUpperCase(), x, 928, 24, r ? INK : INK2, 'center', null); G.t(c, r ? 'BEREIT' : (p.bot ? 'BOT' : 'wartet …'), x, 954, 15, r ? '#333' : '#6b6862', 'center', 700); });
   },
   drawResults(c, ms) {

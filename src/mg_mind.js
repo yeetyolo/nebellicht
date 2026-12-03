@@ -91,7 +91,7 @@ const ESTIM = [
   ['Wie viele Minuten dauert ein Fußballspiel ohne Nachspielzeit?', 90, 'min'], ['Wie viele Stufen hat der Eiffelturm bis ganz oben (ca.)?', 1665, ''], ['Wie viele Herzen hat ein Oktopus?', 3, ''], ['Durchschnittliche Angebotsmiete in München im Oktober 2026 (immowelt, gerundet)?', 22, '€/m²'], ['Durchschnittliche Angebotsmiete in Berlin im Oktober 2026 (immowelt, gerundet)?', 15, '€/m²'],
   ['Durchschnittliche Angebotsmiete in Frankfurt am Main im Oktober 2026 (immowelt, gerundet)?', 17, '€/m²'], ['Durchschnittliche Angebotsmiete in Leipzig im Oktober 2026 (immowelt, gerundet)?', 10, '€/m²'],
   ['Durchschnittliche Angebotsmiete in Duisburg im Oktober 2026 (immowelt, gerundet)?', 8, '€/m²'], ['Was kostet das Deutschlandticket 2026 pro Monat?', 63, '€'],
-  ['Wie viel kostete die teuerste Maß auf der Wiesn 2025 (in Cent)?', 1580, 'Cent'], ['Wie hoch ist der Kölner Dom?', 157, 'm'], ['Wie hoch ist der Turm des Ulmer Münsters (gerundet)?', 162, 'm'],
+  ['Wie viel kostete die teuerste Maß auf der Wiesn 2025?', 1580, 'Cent'], ['Wie hoch ist der Kölner Dom?', 157, 'm'], ['Wie hoch ist der Turm des Ulmer Münsters (gerundet)?', 162, 'm'],
   ['Wie hoch ist der Commerzbank Tower in Frankfurt (ohne Antenne)?', 259, 'm'], ['Wie hoch ist die Elbphilharmonie?', 110, 'm'], ['In welchem Jahr wurde die Berliner Mauer gebaut?', 1961, ''],
   ['Wie viele Bundesländer hat Deutschland?', 16, ''], ['Wie viele Einwohner hat Berlin (ca.)?', 3900000, ''], ['Wie viele Einwohner hat München (ca.)?', 1600000, ''],
   ['Wie viele Einwohner hat Hamburg (ca.)?', 1900000, ''], ['Wie viele Brücken hat Hamburg (ca.)?', 2500, ''], ['Wie viele U-Bahnhöfe hat Berlin (ca.)?', 175, ''],
@@ -105,9 +105,9 @@ const drawQ = (bag, src) => { if (!bag.length) bag.push(...shuffle(src.map((_, i
 // Shared TV studio: podiums, big screen, spotlights
 function studio(I, players, moodOf, o = {}) {
   const n = players.length; const sp = Math.min(150, 1100 / n); const cam = R3.orthoCam({ target: [0, 120, 0], yaw: 0, pitch: .26, size: 330 }); const L = [];
-  MG.box(0, -10, 0, 2400, 10, 1200, { t: .38 }); MG.box(0, 0, -330, 1700, 700, 40, { t: .3 });
-  R3.draw(PROPS.M.cube, MG.m(0, 330, -305, 0, 900, 300, 6), { tint: [.15, .15, .17, 1], emis: o.screen || [.12, .12, .14] });
-  for (let k = 0; k < 9; k++) { const x = -700 + k * 175; MG.box(x, 0, -280, 10, 640, 10, { t: .55 }); }
+  MG.box(0, -10, 0, 2400, 10, 1200, { t: .72 }); MG.box(0, 0, -330, 1700, 700, 40, { t: .66 });
+  R3.draw(PROPS.M.cube, MG.m(0, 330, -305, 0, 900, 300, 6), { tint: [.55, .56, .6, 1], emis: (o.screen || [.12, .12, .14]).map(v => v * .5) });
+  for (let k = 0; k < 9; k++) { const x = -700 + k * 175; MG.box(x, 0, -280, 10, 640, 10, { t: .8 }); }
   players.forEach((p, i) => {
     const x = (i - (n - 1) / 2) * sp; const m = moodOf(p) || 'idle';
     MG.box(x, 0, 60, sp * .7, 70, 60, { t: .88, cham: true }); MG.box(x, 70, 60, sp * .74, 6, 66, { tint: MG.pastel(p, .85), emis: MG.col(p, .35) });
@@ -145,7 +145,7 @@ MG.reg({
       hud(c) {
         MG.chips(c, players, p => pts[p.id] + ' Pkt'); if (!cur) return;
         qCard(c, `FRAGE ${qi + 1} VON ${N}`, cur.q, 110, 200);
-        cur.a.forEach((a, i) => { const x = 260 + (i % 2) * 710, y = 340 + Math.floor(i / 2) * 92; const rv = phase === 'reveal'; const right = rv && i === cur.correct; c.globalAlpha = rv && !right ? .35 : 1; G.panel(c, x, y, 690, 78, 3, right ? 'rgba(242,239,232,.97)' : 'rgba(10,10,12,.88)'); G.text(c, 'ABCD'[i], x + 40, y + 40, 36, right ? INK : '#fff', 'center', null); G.t(c, a, x + 80, y + 40, 26, right ? INK : '#fff', 'left', 600); const who = players.filter(p => answers[p.id] && answers[p.id].i === i); if (rv) who.forEach((p, k) => { c.fillStyle = pRGBs(p.col); c.beginPath(); c.arc(x + 670 - k * 26, y + 40, 10, 0, TAU); c.fill(); }); c.globalAlpha = 1; });
+        cur.a.forEach((a, i) => { const x = 260 + (i % 2) * 710, y = 340 + Math.floor(i / 2) * 92; const rv = phase === 'reveal'; const right = rv && i === cur.correct; c.globalAlpha = rv && !right ? .35 : 1; G.panel(c, x, y, 690, 78, 3, right ? 'rgba(242,239,232,.97)' : 'rgba(255,253,248,.95)'); G.text(c, 'ABCD'[i], x + 40, y + 40, 36, right ? INK : '#fff', 'center', null); G.t(c, a, x + 80, y + 40, 26, right ? INK : '#fff', 'left', 600); const who = players.filter(p => answers[p.id] && answers[p.id].i === i); if (rv) who.forEach((p, k) => { c.fillStyle = pRGBs(p.col); c.beginPath(); c.arc(x + 670 - k * 26, y + 40, 10, 0, TAU); c.fill(); }); c.globalAlpha = 1; });
         if (phase === 'q') MG.timer(c, QT - pt, QT, LW - 110, 210);
       }
     };

@@ -16,7 +16,8 @@ const GES = {
     c.restore();
   },
   btn(c, x, y, r, label, on) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = on ? '#f2efe8' : '#2a2a30'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#f2efe8'; c.stroke(); if (label) G.text(c, label, x, y + 1, r * .9, on ? '#0c0c0e' : '#f2efe8', 'center', null); },
-  draw(c, k, t, x, y, s = 1, ctx = 'tablet') {
+  draw(c, k, t, x, y, s = 1, ctx = 'tablet') { const od = G.onDark; G.onDark = true; try { this._draw(c, k, t, x, y, s, ctx); } finally { G.onDark = od; } },
+  _draw(c, k, t, x, y, s = 1, ctx = 'tablet') {
     c.save(); c.translate(x, y); c.scale(s, s); const W = 150, H = 280;
     const lines = (a, n = 3, r = 120) => { c.strokeStyle = 'rgba(242,239,232,.7)'; c.lineWidth = 3; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const aa = a + (i - (n - 1) / 2) * .35; c.beginPath(); c.arc(0, 0, r + i * 12, aa - .15, aa + .15); c.stroke(); } };
     switch (k) {

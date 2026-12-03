@@ -85,7 +85,18 @@ const TRACK = (() => {
   const seg = []; let L = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push({ a, b, l, s: L }); L += l; }
   function at(s) { s = ((s % L) + L) % L; for (const g of seg) if (s <= g.s + g.l) { const u = (s - g.s) / g.l; return { x: lerp(g.a[0], g.b[0], u), z: lerp(g.a[1], g.b[1], u), tx: (g.b[0] - g.a[0]) / g.l, tz: (g.b[1] - g.a[1]) / g.l }; } return { x: pts[0][0], z: pts[0][1], tx: 1, tz: 0 }; }
   function near(x, z) { let best = 1e9, bs = 0; for (const g of seg) { const dx = g.b[0] - g.a[0], dz = g.b[1] - g.a[1]; const u = clamp(((x - g.a[0]) * dx + (z - g.a[1]) * dz) / (g.l * g.l), 0, 1); const px = g.a[0] + dx * u, pz = g.a[1] + dz * u; const d = Math.hypot(x - px, z - pz); if (d < best) { best = d; bs = g.s + u * g.l; } } return { d: best, s: bs }; }
-  return { pts, seg, L, at, near, W: 78 };
+  let wallMesh = null; const WO = 78 + 12;
+  function walls() {
+    if (wallMesh) return wallMesh; const g = new GB(); const H = 16, TH = 7;
+    seg.forEach((sg, i) => { const nx = -(sg.b[1] - sg.a[1]) / sg.l, nz = (sg.b[0] - sg.a[0]) / sg.l;
+      for (const sd of [-1, 1]) { const mx = (sg.a[0] + sg.b[0]) / 2 + nx * sd * WO, mz = (sg.a[1] + sg.b[1]) / 2 + nz * sd * WO; if (near(mx, mz).d < WO - 6) continue;
+        const red = (i >> 1) & 1; red ? g.color(.86, .3, .28, 0) : g.color(.96, .95, .92, 0);
+        const P = (p, o, y) => [p[0] + nx * sd * (WO + o), y, p[1] + nz * sd * (WO + o)];
+        const a0 = P(sg.a, 0, 0), b0 = P(sg.b, 0, 0), a1 = P(sg.a, 0, H), b1 = P(sg.b, 0, H), a2 = P(sg.a, TH, H), b2 = P(sg.b, TH, H), a3 = P(sg.a, TH, 0), b3 = P(sg.b, TH, 0);
+        g.quad(a1, b1, b2, a2, [0, 1, 0]); g.quad(a0, b0, b1, a1, [-nx * sd, 0, -nz * sd]); g.quad(b0, a0, a1, b1, [-nx * sd, 0, -nz * sd]); g.quad(a3, b3, b2, a2, [nx * sd, 0, nz * sd]); g.quad(b3, a3, a2, b2, [nx * sd, 0, nz * sd]); } });
+    return (wallMesh = R3.mesh(g));
+  }
+  return { pts, seg, L, at, near, W: 78, WO, walls };
 })();
 MG.reg({
   id: 'kart', name: 'Kurier-Rallye', icon: '🛵', tag: 'Rennen · Items · Chaos', minP: 2, ctrl: 'drive', gest: ['drive'],
@@ -123,6 +134,7 @@ MG.reg({
             k.a -= clamp(ax.x, -1, 1) * 3 * dt * clamp(fwd / 180, -1, 1); const nfx = Math.sin(k.a), nfz = Math.cos(k.a); k.vx = nfx * fwd + nfz * side; k.vz = nfz * fwd - nfx * side;
           }
           k.boost = Math.max(0, k.boost - dt); k.x += k.vx * dt; k.z += k.vz * dt;
+          { const w = T.near(k.x, k.z); if (w.d > T.WO - 14) { const c0 = T.at(w.s); const nx = (k.x - c0.x) / (w.d || 1), nz = (k.z - c0.z) / (w.d || 1); k.x = c0.x + nx * (T.WO - 14); k.z = c0.z + nz * (T.WO - 14); const vn = k.vx * nx + k.vz * nz; if (vn > 0) { k.vx -= vn * nx * 1.4; k.vz -= vn * nz * 1.4; k.vx *= .8; k.vz *= .8; if (vn > 140 && !k.wallT) { k.wallT = .3; Audio.sfx.bump(); vib(k.p, [70]); } } } k.wallT = Math.max(0, (k.wallT || 0) - dt); k.x = clamp(k.x, -960, 960); k.z = clamp(k.z, -530, 530); }
           // progress
           let ds = nr.s - (k.s % T.L); if (ds < -T.L / 2) ds += T.L; if (ds > T.L / 2) ds -= T.L; k.s += ds; k.prog = k.s - T.L;
           const lap = Math.floor((k.s) / T.L) - 1; if (lap > k.lap && !k.fin) { k.lap = lap; if (k.lap >= LAPS) { k.fin = ++finN; Audio.sfx.fanfare(); vib(k.p, [100, 50, 200]); FX.float(LW / 2, 400, `${k.p.name}: ZIEL (${k.fin}.)`, '#fff', 50); } else { Audio.sfx.ding(); vib(k.p, [60]); } HOST.pushUI(k.p); }
@@ -142,6 +154,7 @@ MG.reg({
         for (let i = 0; i < T.seg.length; i += 2) { const g = T.seg[i]; const cx = (g.a[0] + g.b[0]) / 2, cz = (g.a[1] + g.b[1]) / 2, ry = Math.atan2(g.b[0] - g.a[0], g.b[1] - g.a[1]); R3.draw(PROPS.M.cube, MG.m(cx, .8, cz, ry, 3, .4, g.l * .5), { tint: [1, 1, 1, 1], noCast: true }); }
         { const q = T.at(0); for (let k = -5; k < 5; k++) MG.box(q.x - q.tz * (k * 16 + 8), .8, q.z + q.tx * (k * 16 + 8), 16, .5, 16, { t: (k & 1) ? .05 : 1, ry: Math.atan2(q.tx, q.tz), noCast: true }); }
         for (const d of deco) MG.box(d.x, 0, d.z, d.w, d.h, d.d, { t: d.t });
+        R3.draw(T.walls(), null, {});
         for (let i = 0; i < 8; i++) { const q = T.at(i / 8 * T.L + 60); const x = q.x - q.tz * (T.W + 30), z = q.z + q.tx * (T.W + 30); R3.draw(PROPS.M.lamp, MG.m(x, 0, z, 0, 1.2), {}); L.push({ x, y: 70, z, r: 260, c: [1, .93, .8], i: .8 }); }
         for (const b of boxes) if (b.cd <= 0) { R3.draw(PROPS.M.cubeC, MG.m(b.x, 18 + Math.sin(I.t * 3 + b.x) * 4, b.z, I.t * 2, 22), { tint: [1, 1, 1, 1], emis: [.6, .6, .55] }); }
         for (const tr of traps) { MG.cyl(tr.x, 0, tr.z, 5, 22, { tint: [.7, .9, .75, 1], emis: [.1, .25, .12] }); }
@@ -221,7 +234,7 @@ MG.reg({
       },
       hud(c) {
         const n = F.length, w = Math.min(260, (LW - 200) / n - 20), x0 = LW / 2 - (n * (w + 20) - 20) / 2; const s = LW / R3.cw;
-        F.forEach((f, i) => { const x = x0 + i * (w + 20), y = LH - 130; c.globalAlpha = f.lives > 0 ? 1 : .35; G.panel(c, x, y, w, 100, 4, 'rgba(10,10,12,.85)'); c.fillStyle = pRGBs(f.p.col); c.fillRect(x, y, w, 5); G.text(c, f.p.name.toUpperCase(), x + 16, y + 30, 22, '#fff', 'left', null); const sh = f.hit > 0 ? rnd(-3, 3) : 0; G.text(c, Math.round(f.dmg) + '%', x + w - 16 + sh, y + 62, 46, f.dmg > 100 ? '#ff6a6a' : f.dmg > 50 ? '#ffd08a' : '#fff', 'right', 'rgba(0,0,0,.8)'); G.t(c, '♥'.repeat(Math.max(0, f.lives)), x + 16, y + 70, 24, pRGBs(f.p.col), 'left'); c.globalAlpha = 1; });
+        F.forEach((f, i) => { const x = x0 + i * (w + 20), y = LH - 130; c.globalAlpha = f.lives > 0 ? 1 : .35; G.panel(c, x, y, w, 100, 4, 'rgba(255,253,248,.95)'); c.fillStyle = pRGBs(f.p.col); c.fillRect(x, y, w, 5); G.text(c, f.p.name.toUpperCase(), x + 16, y + 30, 22, '#fff', 'left', null); const sh = f.hit > 0 ? rnd(-3, 3) : 0; G.text(c, Math.round(f.dmg) + '%', x + w - 16 + sh, y + 62, 46, f.dmg > 100 ? '#ff6a6a' : f.dmg > 50 ? '#ffd08a' : '#fff', 'right', 'rgba(0,0,0,.8)'); G.t(c, '♥'.repeat(Math.max(0, f.lives)), x + 16, y + 70, 24, pRGBs(f.p.col), 'left'); c.globalAlpha = 1; });
         MG.timer(c, DUR - elapsed, DUR, LW - 90, 90);
         for (const f of F) { if (f.lives <= 0 || f.dead) continue; const [x, y] = R3.project(f.x, f.y + 100, 0); MG.label(c, f.p, x * s, y * s); if (Math.abs(f.x) > 700 || f.y > 650) { const cx = clamp(x * s, 60, LW - 60), cy = clamp(y * s, 60, LH - 60); c.fillStyle = pRGBs(f.p.col); c.beginPath(); c.arc(cx, cy, 22, 0, TAU); c.fill(); } }
       }
@@ -288,7 +301,7 @@ MG.reg({
     let el = 0, wind = [0, 0], windT = 0; const shells = [], booms = [], splats = []; let mesh = null, dirty = false;
     const newWind = () => { wind = [rnd(-1, 1) * 120, rnd(-1, 1) * 70]; windT = 0; };
     newWind();
-    const land = (b, a) => { const m = clamp(Math.hypot(a.x, a.y), 0, 1); const ang = Math.atan2(a.x, a.y); const d = 60 + m * 1650; return [clamp(b.x - Math.sin(ang) * d + wind[0] * m, -MW / 2 - 60, MW / 2 + 60), clamp(b.z - Math.cos(ang) * d * .9 + wind[1] * m, -MD / 2 - 60, MD / 2 + 60)]; };
+    const land = (b, a) => { const m = clamp(Math.hypot(a.x, a.y), 0, 1); const ang = Math.atan2(a.x, a.y); const d = 60 + Math.pow(m, .9) * 2050; return [clamp(b.x - Math.sin(ang) * d + wind[0] * m, -MW / 2 - 60, MW / 2 + 60), clamp(b.z - Math.cos(ang) * d * .9 + wind[1] * m, -MD / 2 - 60, MD / 2 + 60)]; };
     const count = () => { B.forEach(b => b.cells = 0); for (const o of grid) if (o >= 0) B[o].cells++; };
     const pct = b => Math.round(b.cells / grid.length * 100);
     function paint(b, x, z, r) {
@@ -314,7 +327,7 @@ MG.reg({
         const b = B.find(b => b.p === p); if (b.rl > 0 || b.stun > 0) return; b.bw = (b.bw || rnd(.2, 1)) - dt; if (b.bw > 0) return; b.bw = rnd(.3, 1.1);
         let tx, tz; if (Math.random() < .15) { const o = pick(B.filter(o => o !== b)); tx = o.x; tz = o.z; } else { for (let k = 0; k < 12; k++) { const gi = irnd(0, grid.length - 1); if (grid[gi] !== b.i) { tx = -MW / 2 + (gi % GX + .5) * CS; tz = -MD / 2 + (Math.floor(gi / GX) + .5) * CS; break; } } if (tx === undefined) { tx = rnd(-800, 800); tz = rnd(-450, 450); } }
         // invert land(): aim so that landing ≈ target, ignoring wind's dependence on m (one refinement step)
-        let a = { x: 0, y: 0 }; for (let it = 0; it < 2; it++) { const m = clamp(Math.hypot(a.x, a.y), .2, 1); const dx = b.x - (tx - wind[0] * m), dz = (b.z - (tz - wind[1] * m)) / .9; const d = Math.hypot(dx, dz); const mm = clamp((d - 60) / 1650, 0, 1); const ang = Math.atan2(dx, dz); a = { x: Math.sin(ang) * mm, y: Math.cos(ang) * mm }; }
+        let a = { x: 0, y: 0 }; for (let it = 0; it < 2; it++) { const m = clamp(Math.hypot(a.x, a.y), .2, 1); const dx = b.x - (tx - wind[0] * m), dz = (b.z - (tz - wind[1] * m)) / .9; const d = Math.hypot(dx, dz); const mm = Math.pow(clamp((d - 60) / 2050, 0, 1), 1 / .9); const ang = Math.atan2(dx, dz); a = { x: Math.sin(ang) * mm, y: Math.cos(ang) * mm }; }
         a.x += rnd(-.04, .04); a.y += rnd(-.04, .04); fire(b, a);
       },
       update(dt) {

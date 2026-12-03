@@ -2,11 +2,15 @@
 const INK = '#0c0c0e', PAPER = '#f2efe8';
 const G = {
   text(c, s, x, y, size = 32, col = '#fff', align = 'center', stroke = 'rgba(0,0,0,.55)', weight = 400, font = FONT_H) {
+    col = G.fix(col);
     c.font = `${weight} ${size}px ${font}`; c.textAlign = align; c.textBaseline = 'middle';
     if (stroke && /^rgba\(0,\s*0,\s*0/.test(stroke)) { if (col === '#fff' || col === '#ffffff' || col === '#f2efe8') col = '#1c1b1a'; stroke = 'rgba(255,253,248,.88)'; }
     if (stroke) { c.lineJoin = 'round'; c.lineWidth = Math.max(3, size * .14); c.strokeStyle = stroke; c.strokeText(s, x, y); }
     c.fillStyle = col; c.fillText(s, x, y);
   },
+  onDark: false,
+  // legibility on paper: map light/neon colors to readable ink equivalents (unless drawing on a dark surface)
+  fix(col) { if (G.onDark || typeof col !== 'string') return col; const k = col.toLowerCase(); const M = G._fixM || (G._fixM = { '#fff': '#1c1b1a', '#ffffff': '#1c1b1a', '#f2efe8': '#1c1b1a', '#eee': '#3a3936', '#ddd': '#4a4844', '#ccc': '#55524d', '#aaa': '#6b6862', '#999': '#6b6862', '#9fffb4': '#1f7a3e', '#bfffc8': '#1f7a3e', '#9f9': '#1f7a3e', '#ffd77a': '#9a6a00', '#ffd08a': '#a0600a', '#ff8a92': '#c0303c', '#ff6a6a': '#c0303c', '#ff5a6a': '#c0303c', '#ff6bd0': '#a8307a', '#7fd4ff': '#1f6fa8' }); if (M[k]) return M[k]; const m = /^rgba\(255,\s*255,\s*255,\s*([\d.]+)\)$/.exec(k); if (m) return `rgba(28,27,26,${Math.max(.55, +m[1])})`; return col; },
   t(c, s, x, y, size, col = '#fff', align = 'left', weight = 600) { G.text(c, s, x, y, size, col, align, null, weight, FONT_T); },
   m(c, s, x, y, size, col = '#fff', align = 'left') { G.text(c, s, x, y, size, col, align, null, 700, FONT_M); },
   rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); },
@@ -20,6 +24,7 @@ const G = {
     c.fillStyle = PAPER; c.fill(); c.restore();
   },
   wrap(c, s, x, y, maxW, lh, size, col = '#fff', align = 'center', weight = 500, font = FONT_T) {
+    col = G.fix(col);
     c.font = `${weight} ${size}px ${font}`; const words = String(s).split(' '); const lines = []; let line = '';
     for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
     if (line) lines.push(line);
