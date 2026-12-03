@@ -335,17 +335,18 @@ MG.reg({
   }
 });
 
-/* ---------- Kurier-Sprint (tap race, duel capable) ---------- */
+/* ---------- Kassen-Sprint (tap race with shopping carts, duel capable) ---------- */
 MG.reg({
-  id: 'sprint', name: 'Kurier-Sprint', icon: '🚲', tag: 'Tippen bis der Daumen glüht', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
-  story: 'Die Pizza muss in 30 Minuten da sein, sonst gibt es keinen Stern. Es ist schon Minute 29. Einmal quer über die Neonmeile.',
-  howto: 'Tippe so schnell du kannst auf den großen Knopf (oder schüttle das Handy). Wer zuerst im Ziel ist, gewinnt.',
+  id: 'sprint', name: 'Kassen-Sprint', icon: '🛒', tag: 'Tippen bis der Daumen glüht', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
+  story: 'Hitmarkt, Samstag, 19:58. Durchsage: „Kasse 3 öffnet für Sie.“ Alle hören es gleichzeitig. Alle haben einen Wagen mit einem kaputten Rad.',
+  howto: 'Tippe so schnell du kannst auf den großen Knopf (oder schüttle das Handy), um deinen Einkaufswagen zur Kasse zu schieben. Wer zuerst die Ware aufs Band legt, gewinnt.',
   create(players) {
-    const LEN = 1500, DUR = 45; const R = players.map((p, i) => ({ p, x: -LEN / 2, v: 0, fin: 0, taps: 0, lane: i })); let elapsed = 0, finN = 0;
-    const tap = r => { if (r.fin) return; r.v += 24; r.taps++; };
+    const LEN = 1500, DUR = 45; const R = players.map((p, i) => ({ p, x: -LEN / 2, v: 0, fin: 0, taps: 0, lane: i, wob: Math.random() * 6 })); let elapsed = 0, finN = 0;
+    const tap = r => { if (r.fin) return; r.v += 24; r.taps++; if (r.taps % 9 === 0) Audio.sfx.bump(); };
+    const goods = [[.95, .55, .5], [.55, .75, .95], [.98, .85, .45], [.6, .85, .6], [.85, .6, .85], [.95, .95, .9]];
     const I = {
       t: 0, done: false,
-      ui(p) { const r = R.find(r => r.p === p); return { type: 'tap', label: r.fin ? `Ziel! Platz ${r.fin}` : 'TIPPEN!', locked: !!r.fin, shake: true }; },
+      ui(p) { const r = R.find(r => r.p === p); return { type: 'tap', label: r.fin ? `An der Kasse! Platz ${r.fin}` : 'SCHIEBEN!', btn: '🛒', locked: !!r.fin, shake: true }; },
       input(p, d) { if (d.a === 'tap' || d.a === 'btn' || d.a === 'shake') tap(R.find(r => r.p === p)); },
       botTick(p, dt) { const r = R.find(r => r.p === p); r.bacc = (r.bacc || 0) + dt * rnd(5.5, 8.5); while (r.bacc > 1) { r.bacc--; tap(r); } },
       update(dt) {
@@ -353,62 +354,125 @@ MG.reg({
         for (const r of R) { r.v *= Math.pow(.25, dt); r.v = Math.min(r.v, 460); if (!r.fin) { r.x += r.v * dt; if (r.x >= LEN / 2) { r.fin = ++finN; r.time = elapsed; Audio.sfx.ding(); vib(r.p, [100, 50, 200]); HOST.pushUI(r.p); } } }
         if (finN >= R.length || elapsed > DUR) I.done = true;
       },
-      result() { const order = MG.rankBy(players, p => { const r = R.find(r => r.p === p); return r.fin ? 1e6 - r.fin : r.x; }); const scores = {}; R.forEach(r => scores[r.p.id] = r.fin ? `${r.time.toFixed(2)} s` : 'nicht angekommen'); const recs = R.filter(r => r.fin === 1).map(r => ({ key: 'sprint', label: 'Kurier-Sprint', v: +r.time.toFixed(2), p: r.p, low: true })); return { order, scores, records: recs }; },
+      result() { const order = MG.rankBy(players, p => { const r = R.find(r => r.p === p); return r.fin ? 1e6 - r.fin : r.x; }); const scores = {}; R.forEach(r => scores[r.p.id] = r.fin ? `${r.time.toFixed(2)} s` : 'noch im Gang mit den Konserven'); const recs = R.filter(r => r.fin === 1).map(r => ({ key: 'kasse', label: 'Kassen-Sprint', v: +r.time.toFixed(2), p: r.p, low: true })); return { order, scores, records: recs }; },
       scene() {
         const lead = Math.max(...R.map(r => r.x)); const cx = clamp(lead + 60, -LEN / 2 + 250, LEN / 2 - 150);
-        const cam = R3.orthoCam({ target: [cx, 0, 0], yaw: -.45, pitch: .5, size: 300 }); const L = []; const n = R.length; const lw = 110;
-        MG.box(0, -10, 0, LEN + 1400, 10, n * lw + 260, { t: .5 }); for (let k = 0; k <= n; k++) MG.box(0, 0, (k - n / 2) * lw, LEN + 1400, .6, 3, { t: .95, noCast: true });
-        for (let k = 0; k < 10; k++) MG.box(LEN / 2, 0, (k / 9 - .5) * n * lw, 16, .7, n * lw / 9, { t: k & 1 ? .05 : 1, noCast: true });
-        for (let x = -LEN / 2 - 600; x < LEN / 2 + 700; x += 150) { const h = 100 + (Math.sin(x * 13.1) + 1) * 120; MG.box(x, 0, -n * lw / 2 - 160, 130, h, 100, { t: .55 + Math.sin(x) * .15 }); MG.box(x + 30, h * .6, -n * lw / 2 - 109, 50, 20, 2, { t: 1, emis: Math.sin(x * 3.3) > 0 ? [.9, .85, .7] : null, noCast: true }); }
-        for (let x = -LEN / 2; x < LEN / 2 + 300; x += 300) { R3.draw(PROPS.M.lamp, MG.m(x, 0, -n * lw / 2 - 40, Math.PI, 1.3), {}); L.push({ x, y: 90, z: -n * lw / 2 + 10, r: 260, c: [1, .93, .8], i: .8 }); }
-        for (const r of R) { const z = (r.lane - (n - 1) / 2) * lw; AV.draw(r.p.av, r.x, 0, z, 1.5, { t: I.t, ry: Math.PI / 2, mood: r.fin ? 'cheer' : r.v > 20 ? 'run' : 'idle', ph: r.x * .12, col: r.p.col, seed: r.p.seed }); MG.disc(r.x, 1.5, z, 30, MG.colA(r.p, .7)); L.push({ x: r.x, y: 60, z, r: 140, c: MG.col(r.p), i: 1 }); }
+        const cam = R3.orthoCam({ target: [cx, 0, 0], yaw: -.45, pitch: .5, size: 300 }); const L = []; const n = R.length; const lw = 110; const W = n * lw;
+        MG.box(0, -10, 0, LEN + 1400, 10, W + 360, { t: .92 });
+        for (let x = -LEN / 2 - 700; x < LEN / 2 + 700; x += 60) MG.box(x, 0, 0, 2, .5, W + 300, { t: .8, noCast: true });
+        for (let k = 0; k <= n; k++) MG.box(0, 0, (k - n / 2) * lw, LEN + 1400, .6, 2, { t: .7, noCast: true });
+        // shelves behind the lanes, full of products
+        for (let x = -LEN / 2 - 600; x < LEN / 2 - 120; x += 170) {
+          const z = -W / 2 - 110; MG.box(x, 0, z, 160, 170, 60, { t: .82 });
+          for (let s = 0; s < 3; s++) for (let j = 0; j < 5; j++) { const g = goods[(Math.abs(Math.round(x / 170)) * 3 + s * 2 + j) % goods.length]; MG.box(x - 60 + j * 30, 18 + s * 52, z + 34, 24, 30 + ((j + s) % 3) * 6, 14, { tint: [...g, 1], noCast: true }); }
+        }
+        // checkouts at the finish
+        for (let k = 0; k < n; k++) {
+          const z = (k - (n - 1) / 2) * lw; const fx = LEN / 2 + 40;
+          MG.box(fx + 60, 0, z - 42, 170, 50, 24, { t: .55 }); MG.box(fx + 60, 50, z - 42, 160, 2, 22, { t: .18, noCast: true });
+          MG.box(fx + 130, 50, z - 42, 26, 26, 26, { t: .35 }); MG.cyl(fx - 10, 0, z - 52, 3, 140, { t: .4 }); MG.box(fx - 10, 140, z - 52, 40, 26, 8, { tint: [.98, .9, .55, 1], noCast: true });
+        }
+        MG.box(LEN / 2 + 60, 230, 0, 30, 40, W * .7, { tint: [.96, .55, .5, 1], noCast: true });
+        for (const r of R) {
+          const z = (r.lane - (n - 1) / 2) * lw; const moving = r.v > 20; const wob = moving ? Math.sin(I.t * 22 + r.wob) * 2 : 0;
+          AV.draw(r.p.av, r.x, 0, z, 1.5, { t: I.t, ry: Math.PI / 2, mood: r.fin ? 'cheer' : moving ? 'run' : 'idle', ph: r.x * .12, col: r.p.col, seed: r.p.seed });
+          const cxp = r.x + 52, pc = MG.col(r.p);
+          MG.box(cxp, 22 + Math.abs(wob) * .3, z + wob * .2, 58, 30, 44, { t: .88 }); MG.box(cxp, 20, z, 54, 2, 40, { t: .6, noCast: true });
+          MG.box(cxp - 32, 46, z, 4, 4, 44, { tint: [...pc, 1], noCast: true }); MG.box(cxp - 30, 20, z - 20, 3, 28, 3, { t: .5, noCast: true }); MG.box(cxp - 30, 20, z + 20, 3, 28, 3, { t: .5, noCast: true });
+          for (const [dx, dz] of [[-22, -18], [22, -18], [-22, 18], [22, 18]]) MG.ball(cxp + dx, 5, z + dz + (dx > 0 && dz > 0 ? wob : 0), 5, { t: .25, noCast: true });
+          for (let j = 0; j < 4; j++) MG.box(cxp - 16 + j * 11, 38, z - 8 + (j % 2) * 14, 10, 14 + (j % 3) * 4, 10, { tint: [...goods[(j + r.lane) % goods.length], 1], noCast: true });
+          MG.disc(r.x + 20, 1.5, z, 34, MG.colA(r.p, .7)); L.push({ x: r.x, y: 60, z, r: 140, c: pc, i: .7 });
+        }
         return MG.env(cam, L.slice(0, 40), { shadowCenter: [cx, 0, 0], shadowR: 700 });
       },
-      hud(c) { MG.chips(c, players, p => { const r = R.find(r => r.p === p); return r.fin ? `ZIEL ${r.fin}.` : Math.round((r.x + LEN / 2) / LEN * 100) + ' %'; }); MG.timer(c, DUR - elapsed, DUR); const s = LW / R3.cw; for (const r of R) { const z = (r.lane - (R.length - 1) / 2) * 110; const [x, y] = R3.project(r.x, 75, z); MG.label(c, r.p, x * s, y * s); } }
+      hud(c) { MG.chips(c, players, p => { const r = R.find(r => r.p === p); return r.fin ? `KASSE ${r.fin}.` : Math.round((r.x + LEN / 2) / LEN * 100) + ' %'; }); MG.timer(c, DUR - elapsed, DUR); const s = LW / R3.cw; for (const r of R) { const z = (r.lane - (R.length - 1) / 2) * 110; const [x, y] = R3.project(r.x, 75, z); MG.label(c, r.p, x * s, y * s); } }
     };
     return I;
   }
 });
 
-/* ---------- Ampel-Duell (reaction) ---------- */
+/* ---------- Rot, Gelb, Grün (reaction time, 6 light phases) ---------- */
 MG.reg({
-  id: 'reflex', name: 'Rot, Gelb, Grün', icon: '🚦', tag: 'Nur bei Grün laufen', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
-  story: 'Die Kreuzung am Hitplatz. Das Ordnungsamt hat eine Ratte mit Fernglas eingestellt. Wer bei Rot auch nur zuckt, muss zurück an den Bordstein.',
-  howto: 'Tippe so schnell du kannst, um über die Kreuzung zu laufen, aber NUR bei Grün. Bei Gelb abbremsen, bei Rot komplett still. Wer bei Rot tippt, muss ein Stück zurück. Wer zuerst drüben ist, gewinnt.',
+  id: 'reflex', name: 'Rot, Gelb, Grün', icon: '🚦', tag: 'Reaktionszeit an der Ampel', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
+  story: 'Die Kreuzung am Hitplatz. Das Ordnungsamt hat eine Ratte mit Stoppuhr eingestellt. Sie misst, wie schnell du bei Grün losgehst und wie schnell du bei Gelb wieder stehst.',
+  howto: 'Bei GRÜN so schnell wie möglich LOS drücken, bei GELB so schnell wie möglich STOPP drücken. Jede schnelle Reaktion bringt dich ein Stück über die Kreuzung. Wer bei Rot noch läuft oder zu früh losgeht, bekommt Fehlpunkte und muss zurück. Sechs Ampelphasen.',
   create(players) {
-    const LEN = 1200, DUR = 90; const R = players.map((p, i) => ({ p, x: 0, v: 0, fin: 0, caught: 0, stun: 0, taps: 0 })); let light = 'red', lt = 0, ldur = 3, elapsed = 0, finN = 0, started = false;
-    const setLight = (l) => { light = l; lt = 0; ldur = l === 'green' ? rnd(2.2, 4.5) : l === 'yellow' ? 1.1 : rnd(2, 3.6); if (l === 'green') Audio.sfx.go(); if (l === 'red') Audio.sfx.buzz(); players.forEach(p => HOST.pushUI(p)); };
+    const PH = 6, YEL = 1.0, STEP = 1.2, FP = 45; const n = players.length;
+    const R = players.map((p, i) => ({ p, walk: false, pts: 0, x: 0, rts: [], fp: 0, last: '', redT: 0, startedThis: false }));
+    let light = 'red', lt = 0, ldur = 2.5, phase = 0, started = false, elapsed = 0, flash = 0;
+    const ptsFor = ms => Math.round(clamp(100 - (ms - 180) / 7, 8, 100));
+    const push = r => HOST.pushUI(r.p);
+    const reward = (r, ms, kind) => { const pt = ptsFor(ms); r.rts.push(ms); r.pts += pt; r.last = `${kind} ${Math.round(ms)} ms · +${pt}`; };
+    const foul = (r, why) => { r.fp++; r.pts -= FP; r.last = `${why} · Fehlpunkt (−${FP})`; Audio.sfx.siren(); vib(r.p, [300, 80, 300]); };
+    const setLight = l => {
+      if (light === 'green') R.forEach(r => { if (!r.walk && !r.startedThis) { r.rts.push(1500); r.last = 'Verpennt · +0'; } });
+      if (l === 'red') R.forEach(r => { if (r.walk) { r.rts.push(YEL * 1000); foul(r, 'Bei Rot gelaufen'); r.redT = 0; } });
+      light = l; lt = 0; flash = .35;
+      if (l === 'green') { phase++; ldur = rnd(2.2, 3.6); R.forEach(r => r.startedThis = r.walk); Audio.sfx.go(); }
+      else if (l === 'yellow') { ldur = YEL; Audio.sfx.tick(); }
+      else { ldur = rnd(1.6, 3.4); Audio.sfx.buzz(); }
+      R.forEach(push);
+    };
     const I = {
       t: 0, done: false,
-      ui(p) { const r = R.find(r => r.p === p); return { type: 'tap', k: light + (r.stun > 0 ? 's' : ''), label: r.fin ? `Drüben! Platz ${r.fin}` : r.stun > 0 ? 'Erwischt! Zurück …' : light === 'green' ? 'GRÜN: LAUF!' : light === 'yellow' ? 'GELB: BREMSEN' : 'ROT: NICHT BEWEGEN', red: light === 'red', locked: !!r.fin || r.stun > 0 }; },
+      ui(p) {
+        const r = R.find(r => r.p === p); const nm = light === 'green' ? 'GRÜN' : light === 'yellow' ? 'GELB' : 'ROT';
+        return { type: 'tap', k: light + (r.walk ? 'w' : 's') + r.last + phase, label: `${nm} · Phase ${Math.max(1, phase)}/${PH}`, btn: r.walk ? 'STOPP' : 'LOS', cls: light === 'green' ? 'go' : light === 'yellow' ? 'yel' : 'red', red: light === 'red', locked: !started || I.done, sub: r.last || 'Bei Grün LOS, bei Gelb STOPP.' };
+      },
       input(p, d) {
-        if (d.a !== 'tap' && d.a !== 'btn' && d.a !== 'shake') return; const r = R.find(r => r.p === p); if (r.fin || r.stun > 0 || !started) return;
-        if (light === 'red' && lt > .3) { r.caught++; r.stun = 1.6; r.x = Math.max(0, r.x - LEN * .18); r.v = 0; Audio.sfx.siren(); vib(p, [300, 80, 300]); HOST.pushUI(p); return; }
-        r.v = Math.min(r.v + (light === 'yellow' ? 26 : 34), 260); r.taps++;
+        if (d.a !== 'tap' && d.a !== 'btn') return; const r = R.find(r => r.p === p); if (!started || I.done) return;
+        if (!r.walk) {
+          r.walk = true;
+          if (light === 'green' && !r.startedThis) { r.startedThis = true; reward(r, lt * 1000, 'Los'); vib(p, 40); }
+          else if (light === 'red') { foul(r, 'Fehlstart bei Rot'); r.redT = 0; }
+          else if (light === 'yellow') { r.last = 'Bei Gelb los? Mutig.'; }
+        } else {
+          r.walk = false; vib(p, 40);
+          if (light === 'yellow') reward(r, lt * 1000, 'Stopp');
+          else if (light === 'green') r.last = 'Zu früh gestoppt';
+          else r.last = 'Steht wieder';
+        }
+        push(r);
       },
-      botTick(p, dt) { const r = R.find(r => r.p === p); p._tc = (p._tc || 0) + dt; const rate = light === 'green' ? 7 : light === 'yellow' ? 3 : (lt < .3 ? 2 : 0); if (light === 'red' && lt > .3 && Math.random() < dt * .06) I.input(p, { a: 'tap' }); if (rate && p._tc > 1 / rate) { p._tc = 0; I.input(p, { a: 'tap' }); } },
-      start() { started = true; setLight('green'); },
+      botTick(p, dt) {
+        const r = R.find(r => r.p === p); if (!started) return;
+        if (r.react === undefined || r.rl !== light + phase) { r.rl = light + phase; r.react = rnd(.24, .62) + (Math.random() < .08 ? .7 : 0); }
+        const want = light === 'green';
+        if (want !== r.walk && lt > r.react) I.input(p, { a: 'tap' });
+        if (light === 'red' && !r.walk && lt > ldur - .15 && Math.random() < dt * .4) I.input(p, { a: 'tap' });
+      },
+      start() { started = true; setLight('red'); ldur = 1.6; },
       update(dt) {
-        I.t += dt; elapsed += dt; lt += dt; if (lt > ldur) setLight(light === 'green' ? 'yellow' : light === 'yellow' ? 'red' : 'green');
-        for (const r of R) { if (r.stun > 0) { r.stun -= dt; if (r.stun <= 0) HOST.pushUI(r.p); } r.v *= Math.pow(.12, dt); if (!r.fin) { r.x += r.v * dt; if (r.x >= LEN) { r.x = LEN; r.fin = ++finN; Audio.sfx.ding(); HOST.pushUI(r.p); } } }
-        if (finN >= R.length || elapsed > DUR || (finN >= 1 && finN >= R.length - 1)) I.done = true;
+        I.t += dt; elapsed += dt; lt += dt; flash = Math.max(0, flash - dt);
+        if (lt > ldur) { if (light === 'red' && phase >= PH) { I.done = true; R.forEach(r => { r.walk = false; push(r); }); } else setLight(light === 'green' ? 'yellow' : light === 'yellow' ? 'red' : 'green'); }
+        for (const r of R) {
+          if (r.walk && light === 'red') { r.redT += dt; if (r.redT > 1) { r.redT = 0; foul(r, 'Läuft immer noch bei Rot'); push(r); } }
+          const tx = Math.max(0, r.pts) * STEP; r.x += (tx - r.x) * Math.min(1, dt * 3);
+        }
       },
-      result() { const order = MG.rankBy(players, p => { const r = R.find(r => r.p === p); return r.fin ? 10000 - r.fin : r.x; }); const scores = {}; R.forEach(r => scores[r.p.id] = r.fin ? `Drüben als ${r.fin}. · ${r.caught}× erwischt` : `${Math.round(r.x / LEN * 100)} % · ${r.caught}× erwischt`); return { order, scores, records: [] }; },
+      result() {
+        const avg = r => r.rts.length ? r.rts.reduce((a, b) => a + b, 0) / r.rts.length : 9999;
+        const order = MG.rankBy(players, p => { const r = R.find(r => r.p === p); return r.pts * 10000 - avg(r); });
+        const scores = {}; R.forEach(r => scores[r.p.id] = `${r.pts} P · Ø ${Math.round(avg(r))} ms · ${r.fp} Fehlpunkt${r.fp === 1 ? '' : 'e'}`);
+        const best = R.filter(r => r.fp === 0 && r.rts.length >= PH).sort((a, b) => avg(a) - avg(b))[0];
+        return { order, scores, records: best ? [{ key: 'reflex', label: 'Ampel Ø Reaktion (ms)', v: Math.round(avg(best)), p: best.p, low: true }] : [] };
+      },
       scene() {
-        const n = players.length, lane = 90, W = n * lane; const lead = Math.max(...R.map(r => r.x)); const cam = R3.orthoCam({ target: [0, 60, clamp(lead + 150, 450, LEN - 250)], yaw: .45, pitch: .5, size: 560 }); const L = [];
-        MG.box(0, -10, LEN / 2, 2200, 10, LEN + 700, { t: .3 }); for (let z = 40; z < LEN; z += 70) MG.box(0, 0, z, W + 60, .8, 34, { t: .95, noCast: true });
-        MG.box(0, 0, -120, 2200, 14, 200, { t: .55 }); MG.box(0, 0, LEN + 140, 2200, 14, 220, { t: .55 });
-        const lx = W / 2 + 90, lz = LEN + 60; MG.cyl(lx, 0, lz, 8, 300, { t: .25 }); MG.box(lx, 250, lz, 70, 180, 50, { t: .15, cham: true }); MG.box(-lx, 0, lz + 40, 220, 60, 90, { t: .7 });
-        const ci = light === 'red' ? 0 : light === 'yellow' ? 1 : 2; [[1, .15, .15], [1, .75, .15], [.3, 1, .5]].forEach((c, i) => { const on = i === ci; MG.ball(lx, 390 - i * 50, lz - 28, 18, { tint: on ? [...c, 1] : [.12, .12, .12, 1], emis: on ? c : null }); MG.ball(lx, 390 - i * 50, lz + 28, 18, { tint: on ? [...c, 1] : [.12, .12, .12, 1], emis: on ? c : null }); if (on) R3.glow(PROPS.M.sphere, MG.m(lx, 390 - i * 50, lz + 30, 0, 40), { tint: [...c, .35] }); if (on) { L.push({ x: lx, y: 300, z: lz - 160, r: 900, c, i: 1.1 }); R3.glow(PROPS.M.sphere, MG.m(lx, 390 - i * 50, lz - 30, 0, 40), { tint: [...c, .35] }); } });
+        const LEN = PH * 2 * 100 * STEP, lane = 90, W = n * lane; const lead = Math.max(...R.map(r => r.x)); const cam = R3.orthoCam({ target: [0, 60, clamp(lead + 150, 450, LEN - 250)], yaw: .45, pitch: .5, size: 560 }); const L = [];
+        MG.box(0, -10, LEN / 2, 2200, 10, LEN + 700, { t: .55 }); for (let z = 40; z < LEN; z += 70) MG.box(0, 0, z, W + 60, .8, 34, { t: .97, noCast: true });
+        MG.box(0, 0, -120, 2200, 14, 200, { t: .8 }); MG.box(0, 0, LEN + 140, 2200, 14, 220, { t: .8 });
+        const lx = W / 2 + 90, lz = LEN + 60; MG.cyl(lx, 0, lz, 8, 300, { t: .35 }); MG.box(lx, 250, lz, 70, 180, 50, { t: .25, cham: true }); MG.box(-lx, 0, lz + 40, 220, 60, 90, { t: .8 });
+        const ci = light === 'red' ? 0 : light === 'yellow' ? 1 : 2; [[1, .25, .25], [1, .78, .2], [.3, .95, .5]].forEach((c, i) => { const on = i === ci; for (const dz of [-28, 28]) MG.ball(lx, 390 - i * 50, lz + dz, 18, { tint: on ? [...c, 1] : [.3, .3, .3, 1], emis: on ? c : null }); if (on) { R3.glow(PROPS.M.sphere, MG.m(lx, 390 - i * 50, lz + 30, 0, 40 + flash * 60), { tint: [...c, .35] }); L.push({ x: lx, y: 300, z: lz - 160, r: 900, c, i: 1.1 }); } });
         AV.draw({ sp: 0, fur: 2, top: 3, shade: 4, hat: 1, acc: 2 }, lx + 70, 14, lz + 20, 1.3, { t: I.t, ry: Math.PI + Math.sin(I.t * .7) * .4, mood: light === 'red' ? 'phone' : 'idle', col: 7, seed: 3 });
-        R.forEach((r, i) => { const x = (i - (n - 1) / 2) * lane; MG.disc(x, 1.5, LEN, 34, MG.colA(r.p, .35)); AV.draw(r.p.av, x, 0, r.x, 2, { t: I.t, ry: 0, mood: r.fin ? 'cheer' : r.stun > 0 ? 'sad' : r.v > 30 ? 'run' : 'idle', ph: r.x * .06, col: r.p.col, seed: r.p.seed }); L.push({ x, y: 80, z: r.x + 20, r: 160, c: MG.col(r.p), i: .9 }); });
+        R.forEach((r, i) => { const x = (i - (n - 1) / 2) * lane; MG.disc(x, 1.5, LEN, 34, MG.colA(r.p, .35)); AV.draw(r.p.av, x, 0, r.x, 2, { t: I.t, ry: 0, mood: I.done ? 'cheer' : r.walk && light === 'red' ? 'sad' : r.walk ? 'run' : 'idle', ph: I.t * 6, col: r.p.col, seed: r.p.seed }); L.push({ x, y: 80, z: r.x + 20, r: 160, c: MG.col(r.p), i: .9 }); });
         return MG.env(cam, L, { shadowR: 1400, shadowCenter: [0, 0, LEN / 2] });
       },
       hud(c) {
-        MG.chips(c, players, p => { const r = R.find(r => r.p === p); return r.fin ? `DRÜBEN ${r.fin}.` : Math.round(r.x / LEN * 100) + ' %' + (r.caught ? ` · ${r.caught}×🚨` : ''); }); MG.timer(c, DUR - elapsed, DUR);
-        const txt = light === 'green' ? 'GRÜN: LAUFEN!' : light === 'yellow' ? 'GELB: BREMSEN!' : 'ROT: STILLHALTEN!'; const col = light === 'green' ? '#9fffb4' : light === 'yellow' ? '#ffd77a' : '#ff6a6a';
+        MG.chips(c, players, p => { const r = R.find(r => r.p === p); return `${r.pts} P` + (r.fp ? ` · ${r.fp}×🚨` : ''); });
+        G.text(c, `PHASE ${Math.max(1, phase)} / ${PH}`, LW / 2, 150, 30, '#f2efe8', 'center');
+        const txt = !started ? 'GLEICH GEHT ES LOS' : light === 'green' ? 'GRÜN: LOS!' : light === 'yellow' ? 'GELB: STOPP!' : 'ROT: STEHEN!'; const col = light === 'green' ? '#2f9a52' : light === 'yellow' ? '#c98a00' : '#d0333f';
         G.text(c, txt, LW / 2, LH - 90, 64, col, 'center');
-        const s = LW / R3.cw; R.forEach(r => { if (r.stun > 0) { const n = players.length, i = R.indexOf(r); const [x, y] = R3.project((i - (n - 1) / 2) * 90, 170, r.x); G.text(c, 'ERWISCHT!', x * s, y * s, 30, '#ff6a6a', 'center'); } });
+        const s = LW / R3.cw; R.forEach((r, i) => { const [x, y] = R3.project((i - (n - 1) / 2) * 90, 175, r.x); MG.label(c, r.p, x * s, y * s, r.walk && light === 'red' ? 'ERWISCHT!' : /^(Los|Stopp) /.test(r.last) ? r.last.split(' · ')[0] : ''); });
       }
     };
     return I;

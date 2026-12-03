@@ -430,25 +430,25 @@ const CITY = (() => {
   function lightState(t) { const u = ((S.t * .08 + t.ph) % 1); return u < .45 ? 0 : u < .55 ? 1 : 2; }
   /* ---------- atmosphere: 0 day, 1 dusk, 2 night, 3 deep night, 4 dawn ---------- */
   const TOD = [
-    { sky: [.5, .5, .54], gnd: [.26, .25, .24], sun: [1.05, .98, .88], dir: [-.74, -.42, -.52], lamp: 0, bg: [.5, .5, .52], exp: .8, day: 1 },
-    { sky: [.42, .4, .48], gnd: [.16, .14, .16], sun: [.6, .45, .38], dir: [.7, -.55, .25], lamp: .7, bg: [.08, .07, .1], exp: 1.0, day: .4 },
-    { sky: [.1, .11, .17], gnd: [.03, .03, .045], sun: [.15, .17, .26], dir: [-.45, -.8, -.35], lamp: 1, bg: [.02, .02, .04], exp: 1.05, day: 0 },
-    { sky: [.05, .055, .09], gnd: [.015, .015, .02], sun: [.06, .07, .12], dir: [-.3, -.9, -.3], lamp: 1.15, bg: [0, 0, .01], exp: 1.1, day: 0 },
-    { sky: [.55, .55, .6], gnd: [.22, .21, .22], sun: [.75, .62, .55], dir: [-.75, -.45, .3], lamp: .35, bg: [.15, .14, .16], exp: 1, day: .5 }];
+    { sky: [.64, .64, .66], gnd: [.44, .43, .42], sun: [.72, .69, .63], dir: [-.74, -.42, -.52], lamp: 0, bg: [.93, .91, .87], paper: [.95, .93, .89], exp: 1, day: 1 },
+    { sky: [.6, .55, .6], gnd: [.4, .35, .38], sun: [.6, .46, .4], dir: [.7, -.55, .25], lamp: .3, bg: [.9, .85, .84], paper: [.93, .87, .85], exp: 1, day: .5 },
+    { sky: [.46, .48, .6], gnd: [.3, .31, .38], sun: [.22, .24, .34], dir: [-.45, -.8, -.35], lamp: .5, bg: [.74, .77, .86], paper: [.78, .8, .89], exp: 1, day: 0 },
+    { sky: [.4, .42, .54], gnd: [.26, .26, .34], sun: [.14, .15, .22], dir: [-.3, -.9, -.3], lamp: .55, bg: [.68, .71, .82], paper: [.72, .75, .85], exp: 1, day: 0 },
+    { sky: [.62, .6, .64], gnd: [.4, .38, .4], sun: [.6, .52, .48], dir: [-.75, -.45, .3], lamp: .15, bg: [.93, .89, .86], paper: [.95, .9, .87], exp: 1, day: .6 }];
   function atmo() {
     const u = ((S.todT % 5) + 5) % 5, i0 = Math.floor(u) % 5, i1 = (i0 + 1) % 5, f = u - Math.floor(u); const A = TOD[i0], B = TOD[i1]; const L = (a, b) => a.map((v, k) => lerp(v, b[k], f));
     const bo = S.blackout; const k = 1 - bo * .7 * (1 - A.day);
-    return { sky: L(A.sky, B.sky).map(v => v * k), gnd: L(A.gnd, B.gnd).map(v => v * k), sun: L(A.sun, B.sun).map(v => v * k + S.flash * 1.4), dir: L(A.dir, B.dir), lamp: lerp(A.lamp, B.lamp, f) * (1 - bo), bg: L(A.bg, B.bg), exp: lerp(A.exp, B.exp, f), day: lerp(A.day, B.day, f) };
+    return { sky: L(A.sky, B.sky).map(v => v * k), gnd: L(A.gnd, B.gnd).map(v => v * k), sun: L(A.sun, B.sun).map(v => v * k + S.flash * 1.4), dir: L(A.dir, B.dir), lamp: lerp(A.lamp, B.lamp, f) * (1 - bo), bg: L(A.bg, B.bg), paper: L(A.paper, B.paper).map(v => v * (1 - bo * .25)), exp: lerp(A.exp, B.exp, f), day: lerp(A.day, B.day, f) };
   }
   /* ---------- draw ---------- */
   function draw(cam, extraLights, opt = {}) {
-    const A = atmo(); const t = S.t; const lights = [];
+    const A = atmo(); const t = S.t; const lights = []; R3.setLift(opt.lift ?? .86);
     R3.draw(M.city, null, { attrAnc: true });
-    R3.draw(M.lit, null, { attrAnc: true, texGlow: 1.2 * (A.lamp * .7 + .3) * (1 - A.day * .8), tint: [1, 1, 1, 1], noCast: true });
+    R3.draw(M.lit, null, { lift: .9, attrAnc: true, texGlow: 1.2 * (A.lamp * .7 + .3) * (1 - A.day * .8), tint: [1, 1, 1, 1], noCast: true });
     R3.draw(M.tower, null, { attrAnc: true });
     const tw = S.towerOn; R3.draw(M.towerTop, null, { attrAnc: true, tint: [.3 + tw * .7, .3 + tw * .7, .3 + tw * .7, 1], emis: S.towerCol.map(v => v * (.15 + tw * 1.4)) });
     if (A.lamp > .05) R3.glow(M.glow, null, { attrAnc: true, tint: [1, 1, 1, A.lamp * (1 - S.fog * .3)] });
-    const nf = (Math.sin(t * 23) > .96 ? .2 : 1) * (1 - S.blackout) * (1 - A.day * .6); R3.draw(M.neon, null, { attrAnc: true, texGlow: 2.4 * nf, tint: [1, 1, 1, 1], noCast: true });
+    const nf = (Math.sin(t * 23) > .96 ? .2 : 1) * (1 - S.blackout) * (1 - A.day * .6); R3.draw(M.neon, null, { lift: .93, attrAnc: true, texGlow: 2.4 * nf, tint: [1, 1, 1, 1], noCast: true });
     for (const tl of traffic) { const st = lightState(tl); const cols = [[.3, 1, .5], [1, .8, .2], [1, .2, .15]]; for (let k = 0; k < 3; k++) { const on = 2 - k === st || (k === 1 && st === 1); const c = cols[2 - k]; R3.draw(PROPS.M.tlamp, M4.trs(new Float32Array(16), tl.x, 52 + k * 6.4, tl.z, 0), { anchor: [tl.x, tl.z], tint: on ? [c[0], c[1], c[2], 1] : [.15, .15, .15, 1], emis: on ? c.map(v => v * .8) : [0, 0, 0], noCast: true }); } }
     if (cam && cam.mode === 'field') { S.camX = cam.x; S.camZ = cam.z; S.vw = R3.cw / cam.zoom; S.vh = R3.ch / cam.zoom; }
     if (M.grass) R3.draw(M.grass, null, { attrAnc: true, wind: 1 + S.rain * .8, noCast: true });
@@ -486,7 +486,7 @@ const CITY = (() => {
     for (const n of neon) lights.push({ x: n.x, y: n.y, z: n.z, r: n.roof ? 120 : 150, c: hslRGB(n.hue, 90, 60), i: (n.roof ? .9 : 1.1) * nf });
     // keep the most relevant lights: extra (players) first, then nearest to camera
     let L = lights; if (cam && cam.mode === 'field' && lights.length + (extraLights || []).length > 48) { const vw = R3.cw / cam.zoom, vh = R3.ch / cam.zoom; L = lights.filter(l => Math.abs(l.x - cam.x) < vw * .6 + l.r && Math.abs(l.z - cam.z) < vh * .6 + l.r + 150).sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z)); }
-    return { lights: (extraLights || []).concat(L), A };
+    R3.setLift(0); return { lights: (extraLights || []).concat(L), A };
   }
   return {
     W, H, CX, CZ, FIELD, FK, S, shear, districtAt, DISTRICTS, TYPE_COL, groundY,

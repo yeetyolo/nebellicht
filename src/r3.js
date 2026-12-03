@@ -170,7 +170,7 @@ void main(){
 precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec4 vC; in vec2 vUV; in vec4 vLS;
 uniform vec4 uTint; uniform vec3 uEmis; uniform sampler2D uAtlas; uniform sampler2DShadow uShadow; uniform float uShadowOn; uniform float uShTex;
-uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uPaper; uniform float uAOy;
+uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uPaper; uniform float uAOy; uniform float uLift; uniform vec3 uPaperCol;
 uniform int uNL; uniform vec4 uLP[48]; uniform vec4 uLC[48]; uniform vec4 uLD[48];
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oNrm;
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -188,6 +188,7 @@ void main(){
   for(int i=0;i<48;i++){ if(i>=uNL) break; vec3 d=uLP[i].xyz-vW; float dl=length(d); float r=uLP[i].w; if(dl>r) continue; vec3 ld=d/max(dl,.001); float a=1.-dl/r; a=a*a*(1.+a); if(uLD[i].w>0.){ a*=smoothstep(uLD[i].w,uLD[i].w+(1.-uLD[i].w)*.45,dot(-ld,uLD[i].xyz)); if(a<=0.) continue; } float nd=max(dot(n,ld),0.)*.85+.15; lit+=uLC[i].rgb*uLC[i].a*a*nd; }
   if(abs(n.y)<.75) lit*=mix(.5,1.,smoothstep(uAOy,uAOy+22.,vW.y));
   vec3 col=base.rgb*lit + base.rgb*emi*1.6 + uEmis;
+  if(uLift>0.){ float L=dot(col,vec3(.3,.59,.11)); vec3 soft=uPaperCol*(.76+.24*clamp(L*1.1,0.,1.5)); col=mix(col,soft,uLift); }
   oCol=vec4(col,base.a);
   oNrm=vec4(n*.5+.5, gl_FragCoord.z);
 }`;
@@ -286,8 +287,9 @@ void main(){
   function free(m) { if (!m) return; gl.deleteVertexArray(m.vao); m.bufs.forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(m.ib); }
   // queue a draw.  o: {tint:[r,g,b,a], emis:[r,g,b], anchor:[x,z], attrAnc:bool, noShadow, noCast}
   const ID = M4.id();
-  function draw(m, mat, o) { if (!m) return; drawQ.push({ m, mat: mat || ID, o: o || {} }); }
-  function glow(m, mat, o) { if (!m) return; glowQ.push({ m, mat: mat || ID, o: o || {} }); }
+  let curLift = 0;
+  function draw(m, mat, o) { if (!m) return; o = o || {}; if (curLift && o.lift == null) o = Object.assign({ lift: curLift }, o); drawQ.push({ m, mat: mat || ID, o }); }
+  function glow(m, mat, o) { if (!m) return; o = o || {}; if (curLift && o.tint) o = Object.assign({}, o, { tint: [o.tint[0], o.tint[1], o.tint[2], o.tint[3] * (1 - curLift * .8)] }); glowQ.push({ m, mat: mat || ID, o }); }
   const nm = new Float32Array(9);
   function setDrawU(pr, d, sc) {
     gl.uniformMatrix4fv(pr.u.uModel, false, d.mat);
@@ -298,6 +300,7 @@ void main(){
     if (pr.u.uShTex) gl.uniform1f(pr.u.uShTex, o.texGlow || 0);
     if (pr.u.uBend) gl.uniform1f(pr.u.uBend, o.bend ?? 1);
     if (pr.u.uWind) gl.uniform1f(pr.u.uWind, o.wind || 0);
+    if (pr.u.uLift) gl.uniform1f(pr.u.uLift, o.lift || 0);
   }
   const pushArr = new Float32Array(16);
   function camU(pr, sc) {
@@ -332,7 +335,7 @@ void main(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.scene); gl.viewport(0, 0, R3.rw, R3.rh); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     const bg = sc.bg || [0, 0, 0]; gl.clearBufferfv(gl.COLOR, 0, [bg[0], bg[1], bg[2], 1]); gl.clearBufferfv(gl.COLOR, 1, [.5, 1, .5, 1]); gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
     const pr = P.main; gl.useProgram(pr.p); camU(pr, sc);
-    gl.uniform3fv(pr.u.uSky, sc.sky || [.2, .2, .25]); gl.uniform3fv(pr.u.uGnd, sc.gnd || [.08, .08, .1]); gl.uniform3fv(pr.u.uSunDir, sd); gl.uniform3fv(pr.u.uSunCol, sc.sunCol || [0, 0, 0]); gl.uniform1f(pr.u.uPaper, sc.paper ?? 1); gl.uniform1f(pr.u.uAOy, sc.aoY ?? 0);
+    gl.uniform3fv(pr.u.uSky, sc.sky || [.2, .2, .25]); gl.uniform3fv(pr.u.uGnd, sc.gnd || [.08, .08, .1]); gl.uniform3fv(pr.u.uSunDir, sd); gl.uniform3fv(pr.u.uSunCol, sc.sunCol || [0, 0, 0]); gl.uniform1f(pr.u.uPaper, sc.paper ?? 1); if (pr.u.uPaperCol) gl.uniform3fv(pr.u.uPaperCol, sc.paperCol || [.93, .91, .87]); gl.uniform1f(pr.u.uAOy, sc.aoY ?? 0);
     gl.uniform1f(pr.u.uShadowOn, shadowOn ? 1 : 0);
     const L = (sc.lights || []).slice(0, 48); const lp = new Float32Array(192), lc = new Float32Array(192), ld = new Float32Array(192);
     L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.c[0], l.c[1], l.c[2], l.i ?? 1], i * 4); if (l.dir) { const q = Math.hypot(...l.dir) || 1; ld.set([l.dir[0] / q, l.dir[1] / q, l.dir[2] / q, l.cut ?? .7], i * 4); } });
@@ -383,5 +386,5 @@ void main(){
     return [(X / Wc * .5 + .5) * R3.cw, (1 - (Y / Wc * .5 + .5)) * R3.ch];
   }
   function shearAt(x, z, F, K) { let sx = 0, sz = 0, ws = 0; for (const f of F.slice(0, 8)) { const dx = x - f[0], dz = z - f[1]; let w = 1 / ((dx * dx + dz * dz) * K + 1); w = w * w * w; sx += f[2] * w; sz += f[3] * w; ws += w; } return ws > 0 ? [sx / ws, sz / ws] : [0, 0]; }
-  return { init, resize, mesh, free, draw, glow, frame, project, orthoCam, uploadAtlas, shearAt, get ok() { return ok; }, get gl() { return gl; }, get frameMs() { return frameMs; }, setScale(s) { scale = s; mkTargets(); }, get scale() { return scale; } };
+  return { init, resize, mesh, free, draw, glow, frame, project, orthoCam, uploadAtlas, shearAt, get ok() { return ok; }, get gl() { return gl; }, get frameMs() { return frameMs; }, setScale(s) { scale = s; mkTargets(); }, setLift(v) { curLift = v; }, get scale() { return scale; } };
 })();

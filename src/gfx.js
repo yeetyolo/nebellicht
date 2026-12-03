@@ -9,8 +9,8 @@ const G = {
   t(c, s, x, y, size, col = '#fff', align = 'left', weight = 600) { G.text(c, s, x, y, size, col, align, null, weight, FONT_T); },
   m(c, s, x, y, size, col = '#fff', align = 'left') { G.text(c, s, x, y, size, col, align, null, 700, FONT_M); },
   rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); },
-  panel(c, x, y, w, h, r = 6, fill = 'rgba(10,10,12,.82)', border = 'rgba(255,255,255,.16)') {
-    c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 20; c.shadowOffsetY = 6; G.rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); c.restore();
+  panel(c, x, y, w, h, r = 6, fill = 'rgba(247,244,237,.95)', border = 'rgba(0,0,0,.08)') {
+    c.save(); c.shadowColor = 'rgba(60,50,40,.18)'; c.shadowBlur = 18; c.shadowOffsetY = 5; G.rr(c, x, y, w, h, r); c.fillStyle = fill; c.fill(); c.restore();
     if (border) { G.rr(c, x + .5, y + .5, w - 1, h - 1, r); c.lineWidth = 1; c.strokeStyle = border; c.stroke(); }
   },
   paper(c, x, y, w, h, rot = 0) { // torn paper card

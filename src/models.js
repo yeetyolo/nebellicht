@@ -105,7 +105,7 @@ const AV = {
   draw(a, x, y, z, s = 1, st = {}) {
     const M = this.M; if (!M.leg) return; const sp = this.SPECIES[a.sp] || this.SPECIES[0]; const t = st.t || 0, mood = st.mood || 'idle';
     const fur = this.FUR[a.fur] ?? .8, cl = this.SHADE[a.shade] ?? .5; const pcI = st.col ?? -1; const acc = pcI >= 0 ? pRGB(pcI, 62, 90) : [1, .85, .5];
-    const anc = st.anchor || [x, z]; const O = (tint, extra) => Object.assign({ tint: [tint, tint, tint, st.alpha ?? 1], anchor: anc, bend: st.bend, noCast: st.noCast }, extra || {});
+    const anc = st.anchor || [x, z]; const O = (tint, extra) => Object.assign({ tint: [tint, tint, tint, st.alpha ?? 1], anchor: anc, bend: st.bend, noCast: st.noCast, emis: st.lum ? [tint * st.lum, tint * st.lum, tint * st.lum] : undefined }, extra || {});
     const OA = { tint: [acc[0], acc[1], acc[2], st.alpha ?? 1], emis: [acc[0] * .6, acc[1] * .6, acc[2] * .6], anchor: anc, bend: st.bend };
     const seed = st.seed || 0; let bob = 0, legA = 0, armA = 0, armOut = .12, armF = 0, headTilt = 0, lean = 0, jump = 0, armL = null, armR = null, armUp = 0;
     const ph = st.ph ?? t * 9;
