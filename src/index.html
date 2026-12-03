@@ -172,6 +172,54 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 .presets button{flex:none;font-size:14px;padding:6px 10px;background:transparent;color:#fff;box-shadow:none;border:1px solid var(--line)}
 .place{font-family:var(--fh);font-size:120px;line-height:1;text-align:center}
 .emotes{display:flex;gap:6px;justify-content:center}.emotes button{font-size:26px;padding:8px 10px;background:transparent;box-shadow:none;border:1px solid var(--line)}
+
+/* ---- paper theme (v4): phone + lobby ---- */
+body.phone{--bgp:#f4f1ea;--tx:#1c1b1a;--line:rgba(40,30,20,.16);--dim:#7a766e;color:var(--tx);
+ background:#f4f1ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .35 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body.phone button{background:#fffdf8;color:var(--tx);box-shadow:0 3px 0 #c9c3b6,0 5px 10px rgba(60,45,30,.12);border:1px solid #d9d3c6}
+body.phone button:active{transform:translateY(2px);box-shadow:0 1px 0 #c9c3b6}
+body.phone button.ghost{background:transparent;color:var(--tx);border:1px solid var(--line);box-shadow:none}
+body.phone .bigbtn{background:#1c1b1a;color:#f4f1ea;border:0;box-shadow:0 4px 0 #000,0 8px 16px rgba(0,0,0,.18)}
+body.phone .bigbtn.dark{background:#fffdf8;color:var(--tx);border:2px solid #1c1b1a}
+body.phone .sbar{border-bottom:1px solid var(--line)}
+body.phone .sheet{background:#fffdf8;color:var(--tx);box-shadow:0 2px 0 #ddd6c8,0 10px 24px rgba(60,45,30,.12);border-radius:4px}
+body.phone .ph-join input,body.phone .tinput{border:2px solid #1c1b1a;color:var(--tx);background:#fffdf8}
+body.phone .spinner{border-color:rgba(0,0,0,.1);border-top-color:#1c1b1a}
+body.phone .notif{background:#fffdf8;border:1px solid var(--line);box-shadow:0 2px 6px rgba(60,45,30,.08)}
+body.phone .wcard{box-shadow:0 -2px 8px rgba(60,45,30,.18)}
+body.phone .opt{background:#fffdf8;color:var(--tx);border:1px solid var(--line);border-left:6px solid var(--pc,#1c1b1a);box-shadow:0 2px 0 #ddd6c8}
+body.phone .opt.picked{background:#fff;box-shadow:0 0 0 3px var(--pc) inset,0 3px 0 #ddd6c8}
+body.phone .opt:active{background:#ece7dc}
+body.phone .tray,body.phone .aimz{background:#ebe6db;border:1px solid var(--line);border-radius:8px;box-shadow:inset 0 2px 8px rgba(60,45,30,.15)}
+body.phone .tray .val{text-shadow:0 3px 0 #fff;color:var(--tx)}
+body.phone .ans{background:#fffdf8;color:var(--tx);border:1px solid var(--line)}
+body.phone .ans.picked{background:#1c1b1a;color:#f4f1ea}
+body.phone .ans.right{outline:4px solid #2f9a52}
+body.phone .disp{border:2px solid #1c1b1a;background:#fffdf8}
+body.phone .numpad button{background:#fffdf8;color:var(--tx)}
+body.phone .numpad button.go{background:#1c1b1a;color:#f4f1ea}
+body.phone .deal .steal{background:#fde5e5;color:#b0202c;border:2px solid #b0202c}
+body.phone .deal button.picked{outline:5px solid #1c1b1a}
+body.phone .avprev{background:radial-gradient(circle at 50% 70%,#fffdf8,#e2dccf 75%);border-radius:8px}
+body.phone .optrow button,body.phone .presets button,body.phone .emotes button{background:#fffdf8;color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 0 #ddd6c8}
+body.phone .tapbtn{background:#fffdf8;color:var(--tx);box-shadow:0 10px 0 #b9b2a3,0 16px 26px rgba(60,45,30,.2);border:2px solid #1c1b1a}
+body.phone .tapbtn.red{background:#ffd9d9;color:#b0202c;border-color:#b0202c;box-shadow:0 10px 0 #c98585}
+body.phone .tapbtn.go{background:#bff0cb;color:#14532a;border-color:#2f9a52;box-shadow:0 10px 0 #6fb985}
+body.phone .tapbtn.yel{background:#ffe7a3;color:#5a4000;border-color:#c98a00;box-shadow:0 10px 0 #cfaa4c}
+body.phone .kick{color:var(--dim)}
+body.phone .pbtn{color:#fff}
+body.phone .pad{box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -6px 14px rgba(0,0,0,.6),0 18px 30px rgba(60,45,30,.35),0 0 0 2px #0b0b0d}
+/* lobby cards on paper */
+.lb-card{background:rgba(255,253,248,.93);color:#1c1b1a;border:1px solid rgba(40,30,20,.12);box-shadow:0 3px 0 #ddd6c8,0 14px 30px rgba(60,45,30,.14);backdrop-filter:blur(4px)}
+.lb-card h2 small,.plist em,.hof h3,.plist .empty{color:#7a766e}
+.lb-card button.ghost{color:#1c1b1a;border-color:rgba(0,0,0,.2)}
+.plist li{background:#f4f1ea}
+.plist li button,.modes button,.arc button{color:#1c1b1a;border:1px solid rgba(40,30,20,.18);background:#fffdf8}
+.modes button.on{background:#1c1b1a;color:#f4f1ea}
+#lobby button{box-shadow:0 3px 0 #c9c3b6}
+#lobby .start{background:#1c1b1a;color:#f4f1ea;box-shadow:0 4px 0 #000}
+#rules{background:rgba(60,50,40,.35)}
+#rules .box{box-shadow:0 4px 0 #ddd6c8,0 20px 40px rgba(60,45,30,.25)}
 </style>
 </head>
 <body>

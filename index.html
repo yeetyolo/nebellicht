@@ -172,6 +172,54 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 .presets button{flex:none;font-size:14px;padding:6px 10px;background:transparent;color:#fff;box-shadow:none;border:1px solid var(--line)}
 .place{font-family:var(--fh);font-size:120px;line-height:1;text-align:center}
 .emotes{display:flex;gap:6px;justify-content:center}.emotes button{font-size:26px;padding:8px 10px;background:transparent;box-shadow:none;border:1px solid var(--line)}
+
+/* ---- paper theme (v4): phone + lobby ---- */
+body.phone{--bgp:#f4f1ea;--tx:#1c1b1a;--line:rgba(40,30,20,.16);--dim:#7a766e;color:var(--tx);
+ background:#f4f1ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .35 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body.phone button{background:#fffdf8;color:var(--tx);box-shadow:0 3px 0 #c9c3b6,0 5px 10px rgba(60,45,30,.12);border:1px solid #d9d3c6}
+body.phone button:active{transform:translateY(2px);box-shadow:0 1px 0 #c9c3b6}
+body.phone button.ghost{background:transparent;color:var(--tx);border:1px solid var(--line);box-shadow:none}
+body.phone .bigbtn{background:#1c1b1a;color:#f4f1ea;border:0;box-shadow:0 4px 0 #000,0 8px 16px rgba(0,0,0,.18)}
+body.phone .bigbtn.dark{background:#fffdf8;color:var(--tx);border:2px solid #1c1b1a}
+body.phone .sbar{border-bottom:1px solid var(--line)}
+body.phone .sheet{background:#fffdf8;color:var(--tx);box-shadow:0 2px 0 #ddd6c8,0 10px 24px rgba(60,45,30,.12);border-radius:4px}
+body.phone .ph-join input,body.phone .tinput{border:2px solid #1c1b1a;color:var(--tx);background:#fffdf8}
+body.phone .spinner{border-color:rgba(0,0,0,.1);border-top-color:#1c1b1a}
+body.phone .notif{background:#fffdf8;border:1px solid var(--line);box-shadow:0 2px 6px rgba(60,45,30,.08)}
+body.phone .wcard{box-shadow:0 -2px 8px rgba(60,45,30,.18)}
+body.phone .opt{background:#fffdf8;color:var(--tx);border:1px solid var(--line);border-left:6px solid var(--pc,#1c1b1a);box-shadow:0 2px 0 #ddd6c8}
+body.phone .opt.picked{background:#fff;box-shadow:0 0 0 3px var(--pc) inset,0 3px 0 #ddd6c8}
+body.phone .opt:active{background:#ece7dc}
+body.phone .tray,body.phone .aimz{background:#ebe6db;border:1px solid var(--line);border-radius:8px;box-shadow:inset 0 2px 8px rgba(60,45,30,.15)}
+body.phone .tray .val{text-shadow:0 3px 0 #fff;color:var(--tx)}
+body.phone .ans{background:#fffdf8;color:var(--tx);border:1px solid var(--line)}
+body.phone .ans.picked{background:#1c1b1a;color:#f4f1ea}
+body.phone .ans.right{outline:4px solid #2f9a52}
+body.phone .disp{border:2px solid #1c1b1a;background:#fffdf8}
+body.phone .numpad button{background:#fffdf8;color:var(--tx)}
+body.phone .numpad button.go{background:#1c1b1a;color:#f4f1ea}
+body.phone .deal .steal{background:#fde5e5;color:#b0202c;border:2px solid #b0202c}
+body.phone .deal button.picked{outline:5px solid #1c1b1a}
+body.phone .avprev{background:radial-gradient(circle at 50% 70%,#fffdf8,#e2dccf 75%);border-radius:8px}
+body.phone .optrow button,body.phone .presets button,body.phone .emotes button{background:#fffdf8;color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 0 #ddd6c8}
+body.phone .tapbtn{background:#fffdf8;color:var(--tx);box-shadow:0 10px 0 #b9b2a3,0 16px 26px rgba(60,45,30,.2);border:2px solid #1c1b1a}
+body.phone .tapbtn.red{background:#ffd9d9;color:#b0202c;border-color:#b0202c;box-shadow:0 10px 0 #c98585}
+body.phone .tapbtn.go{background:#bff0cb;color:#14532a;border-color:#2f9a52;box-shadow:0 10px 0 #6fb985}
+body.phone .tapbtn.yel{background:#ffe7a3;color:#5a4000;border-color:#c98a00;box-shadow:0 10px 0 #cfaa4c}
+body.phone .kick{color:var(--dim)}
+body.phone .pbtn{color:#fff}
+body.phone .pad{box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -6px 14px rgba(0,0,0,.6),0 18px 30px rgba(60,45,30,.35),0 0 0 2px #0b0b0d}
+/* lobby cards on paper */
+.lb-card{background:rgba(255,253,248,.93);color:#1c1b1a;border:1px solid rgba(40,30,20,.12);box-shadow:0 3px 0 #ddd6c8,0 14px 30px rgba(60,45,30,.14);backdrop-filter:blur(4px)}
+.lb-card h2 small,.plist em,.hof h3,.plist .empty{color:#7a766e}
+.lb-card button.ghost{color:#1c1b1a;border-color:rgba(0,0,0,.2)}
+.plist li{background:#f4f1ea}
+.plist li button,.modes button,.arc button{color:#1c1b1a;border:1px solid rgba(40,30,20,.18);background:#fffdf8}
+.modes button.on{background:#1c1b1a;color:#f4f1ea}
+#lobby button{box-shadow:0 3px 0 #c9c3b6}
+#lobby .start{background:#1c1b1a;color:#f4f1ea;box-shadow:0 4px 0 #000}
+#rules{background:rgba(60,50,40,.35)}
+#rules .box{box-shadow:0 4px 0 #ddd6c8,0 20px 40px rgba(60,45,30,.25)}
 </style>
 </head>
 <body>
@@ -2498,7 +2546,7 @@ var qrcode = function() {
 }));
 </script>
 <script>// ---- core.js ----
-const BUILD = 'mx7nnssw';
+const BUILD = 'mx7nqqtv';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
@@ -4294,7 +4342,7 @@ const MG = {
   pastel(p, k = .55) { const c = AV.rgb(p.col); return [lerp(.92, c[0], k), lerp(.92, c[1], k), lerp(.92, c[2], k), 1]; },
   // base lighting for arenas: moonlit clay + player lights
   env(cam, lights = [], o = {}) {
-    return Object.assign({ cam, lights, sky: [.27, .27, .31], gnd: [.08, .08, .1], sunCol: [.58, .57, .54], sunDir: [-.45, -1, -.3], bg: [.035, .035, .04], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .9, ink: .8, sat: .95, vig: 1.15, edgeUnits: 10 }, o);
+    return Object.assign({ cam, lights, sky: [.78, .77, .74], gnd: [.42, .4, .37], sunCol: [.95, .91, .84], sunDir: [-.45, -1, -.3], bg: [.93, .91, .87], paperCol: [.95, .93, .89], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .25, bloomTh: .92, ink: .25, inkCol: [.45, .44, .42], sat: 1, vig: .3, grain: .018, edgeUnits: 10 }, o);
   },
   // city backdrop far below an arena (rooftop feeling)
   skyline(seed = 1, R = 1500, y0 = -600, n = 40) {
@@ -4306,19 +4354,19 @@ const MG = {
     const n = players.length, w = Math.min(220, (LW - 120) / n - 12), y = opts.y ?? 18, x0 = LW / 2 - (n * (w + 12) - 12) / 2;
     players.forEach((p, i) => {
       const x = x0 + i * (w + 12); const out = opts.out && opts.out(p); c.globalAlpha = out ? .4 : 1;
-      G.panel(c, x, y, w, 58, 4, 'rgba(10,10,12,.82)', 'rgba(255,255,255,.12)'); c.fillStyle = pRGBs(p.col); c.fillRect(x, y, 6, 58);
-      G.text(c, p.name.toUpperCase(), x + 18, y + 20, 19, '#fff', 'left', null);
-      G.m(c, String(valFn(p)), x + 18, y + 42, 20, pRGBs(p.col, 74));
-      if (p.bot) G.m(c, 'BOT', x + w - 10, y + 18, 11, 'rgba(255,255,255,.45)', 'right');
+      G.panel(c, x, y, w, 58, 4, 'rgba(255,253,248,.94)', 'rgba(40,30,20,.14)'); c.fillStyle = pRGBs(p.col); c.fillRect(x, y, 6, 58);
+      G.text(c, p.name.toUpperCase(), x + 18, y + 20, 19, '#1c1b1a', 'left', null);
+      G.m(c, String(valFn(p)), x + 18, y + 42, 20, pRGBs(p.col, 36));
+      if (p.bot) G.m(c, 'BOT', x + w - 10, y + 18, 11, 'rgba(0,0,0,.4)', 'right');
       c.globalAlpha = 1;
     });
   },
   timer(c, left, total, x = LW - 90, y = 140) {
-    c.save(); c.translate(x, y); c.fillStyle = 'rgba(10,10,12,.85)'; c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.fill();
-    c.strokeStyle = left < 5 ? '#ff5a6a' : '#f2efe8'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); c.stroke();
-    G.m(c, String(Math.ceil(Math.max(0, left))), 0, 2, 32, '#fff', 'center'); c.restore();
+    c.save(); c.translate(x, y); c.fillStyle = 'rgba(255,253,248,.94)'; c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.fill();
+    c.strokeStyle = left < 5 ? '#d0333f' : '#1c1b1a'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); c.stroke();
+    G.m(c, String(Math.ceil(Math.max(0, left))), 0, 2, 32, '#1c1b1a', 'center'); c.restore();
   },
-  label(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(0,0,0,.7)'; c.fill(); c.fillStyle = pRGBs(p.col); c.fillRect(x - w / 2, y + 10, w, 2); G.t(c, p.name, x, y + 1, 15, '#fff', 'center', 700); if (sub) G.m(c, sub, x, y + 26, 14, '#fff', 'center'); },
+  label(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(255,253,248,.92)'; c.fill(); c.fillStyle = pRGBs(p.col, 45); c.fillRect(x - w / 2, y + 10, w, 3); G.t(c, p.name, x, y + 1, 15, '#1c1b1a', 'center', 700); if (sub) G.text(c, sub, x, y + 28, 16, '#1c1b1a', 'center', 'rgba(255,253,248,.9)', 600, FONT_T); },
   rankBy(players, key, desc = true) {
     const s = players.slice().sort((a, b) => desc ? key(b) - key(a) : key(a) - key(b)); const g = [];
     for (const p of s) { const last = g[g.length - 1]; if (last && key(last[0]) === key(p)) last.push(p); else g.push([p]); }
@@ -4808,7 +4856,7 @@ MG.reg({
       },
       hud(c) {
         MG.chips(c, players, p => { const r = R.find(r => r.p === p); return `${r.pts} P` + (r.fp ? ` · ${r.fp}×🚨` : ''); });
-        G.text(c, `PHASE ${Math.max(1, phase)} / ${PH}`, LW / 2, 150, 30, '#f2efe8', 'center');
+        G.text(c, `PHASE ${Math.max(1, phase)} / ${PH}`, LW / 2, 150, 30, '#1c1b1a', 'center', 'rgba(255,253,248,.9)');
         const txt = !started ? 'GLEICH GEHT ES LOS' : light === 'green' ? 'GRÜN: LOS!' : light === 'yellow' ? 'GELB: STOPP!' : 'ROT: STEHEN!'; const col = light === 'green' ? '#2f9a52' : light === 'yellow' ? '#c98a00' : '#d0333f';
         G.text(c, txt, LW / 2, LH - 90, 64, col, 'center');
         const s = LW / R3.cw; R.forEach((r, i) => { const [x, y] = R3.project((i - (n - 1) / 2) * 90, 175, r.x); MG.label(c, r.p, x * s, y * s, r.walk && light === 'red' ? 'ERWISCHT!' : /^(Los|Stopp) /.test(r.last) ? r.last.split(' · ')[0] : ''); });

@@ -13,7 +13,7 @@ const MG = {
   pastel(p, k = .55) { const c = AV.rgb(p.col); return [lerp(.92, c[0], k), lerp(.92, c[1], k), lerp(.92, c[2], k), 1]; },
   // base lighting for arenas: moonlit clay + player lights
   env(cam, lights = [], o = {}) {
-    return Object.assign({ cam, lights, sky: [.27, .27, .31], gnd: [.08, .08, .1], sunCol: [.58, .57, .54], sunDir: [-.45, -1, -.3], bg: [.035, .035, .04], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .9, ink: .8, sat: .95, vig: 1.15, edgeUnits: 10 }, o);
+    return Object.assign({ cam, lights, sky: [.78, .77, .74], gnd: [.42, .4, .37], sunCol: [.95, .91, .84], sunDir: [-.45, -1, -.3], bg: [.93, .91, .87], paperCol: [.95, .93, .89], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .25, bloomTh: .92, ink: .25, inkCol: [.45, .44, .42], sat: 1, vig: .3, grain: .018, edgeUnits: 10 }, o);
   },
   // city backdrop far below an arena (rooftop feeling)
   skyline(seed = 1, R = 1500, y0 = -600, n = 40) {
@@ -25,19 +25,19 @@ const MG = {
     const n = players.length, w = Math.min(220, (LW - 120) / n - 12), y = opts.y ?? 18, x0 = LW / 2 - (n * (w + 12) - 12) / 2;
     players.forEach((p, i) => {
       const x = x0 + i * (w + 12); const out = opts.out && opts.out(p); c.globalAlpha = out ? .4 : 1;
-      G.panel(c, x, y, w, 58, 4, 'rgba(10,10,12,.82)', 'rgba(255,255,255,.12)'); c.fillStyle = pRGBs(p.col); c.fillRect(x, y, 6, 58);
-      G.text(c, p.name.toUpperCase(), x + 18, y + 20, 19, '#fff', 'left', null);
-      G.m(c, String(valFn(p)), x + 18, y + 42, 20, pRGBs(p.col, 74));
-      if (p.bot) G.m(c, 'BOT', x + w - 10, y + 18, 11, 'rgba(255,255,255,.45)', 'right');
+      G.panel(c, x, y, w, 58, 4, 'rgba(255,253,248,.94)', 'rgba(40,30,20,.14)'); c.fillStyle = pRGBs(p.col); c.fillRect(x, y, 6, 58);
+      G.text(c, p.name.toUpperCase(), x + 18, y + 20, 19, '#1c1b1a', 'left', null);
+      G.m(c, String(valFn(p)), x + 18, y + 42, 20, pRGBs(p.col, 36));
+      if (p.bot) G.m(c, 'BOT', x + w - 10, y + 18, 11, 'rgba(0,0,0,.4)', 'right');
       c.globalAlpha = 1;
     });
   },
   timer(c, left, total, x = LW - 90, y = 140) {
-    c.save(); c.translate(x, y); c.fillStyle = 'rgba(10,10,12,.85)'; c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.fill();
-    c.strokeStyle = left < 5 ? '#ff5a6a' : '#f2efe8'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); c.stroke();
-    G.m(c, String(Math.ceil(Math.max(0, left))), 0, 2, 32, '#fff', 'center'); c.restore();
+    c.save(); c.translate(x, y); c.fillStyle = 'rgba(255,253,248,.94)'; c.beginPath(); c.arc(0, 0, 46, 0, TAU); c.fill();
+    c.strokeStyle = left < 5 ? '#d0333f' : '#1c1b1a'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); c.stroke();
+    G.m(c, String(Math.ceil(Math.max(0, left))), 0, 2, 32, '#1c1b1a', 'center'); c.restore();
   },
-  label(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(0,0,0,.7)'; c.fill(); c.fillStyle = pRGBs(p.col); c.fillRect(x - w / 2, y + 10, w, 2); G.t(c, p.name, x, y + 1, 15, '#fff', 'center', 700); if (sub) G.m(c, sub, x, y + 26, 14, '#fff', 'center'); },
+  label(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(255,253,248,.92)'; c.fill(); c.fillStyle = pRGBs(p.col, 45); c.fillRect(x - w / 2, y + 10, w, 3); G.t(c, p.name, x, y + 1, 15, '#1c1b1a', 'center', 700); if (sub) G.text(c, sub, x, y + 28, 16, '#1c1b1a', 'center', 'rgba(255,253,248,.9)', 600, FONT_T); },
   rankBy(players, key, desc = true) {
     const s = players.slice().sort((a, b) => desc ? key(b) - key(a) : key(a) - key(b)); const g = [];
     for (const p of s) { const last = g[g.length - 1]; if (last && key(last[0]) === key(p)) last.push(p); else g.push([p]); }
