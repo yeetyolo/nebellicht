@@ -220,6 +220,10 @@ body.phone .pad{box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -6px 14px
 #lobby .start{background:#1c1b1a;color:#f4f1ea;box-shadow:0 4px 0 #000}
 #rules{background:rgba(60,50,40,.35)}
 #rules .box{box-shadow:0 4px 0 #ddd6c8,0 20px 40px rgba(60,45,30,.25)}
+.tools button.ghost{background:rgba(255,253,248,.92);color:#1c1b1a;border:1px solid rgba(40,30,20,.18)}
+.tools .soff{opacity:.45;text-decoration:line-through}
+.arc button.poff{opacity:.45;background:transparent}
+.lb-card .kick{margin:2px 0 8px}
 </style>
 </head>
 <body>
@@ -2546,7 +2550,7 @@ var qrcode = function() {
 }));
 </script>
 <script>// ---- core.js ----
-const BUILD = 'mx7nqqtv';
+const BUILD = 'mx7nv0it';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
@@ -2604,14 +2608,14 @@ function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = 
 /* ============ Audio: synthesized SFX + ambient music ============ */
 const Audio = (() => {
   let musicLP = null, ac = null, master, musicGain, sfxGain, ambGain, started = false, musicTimer = null, mood = 'day';
-  let muted = store.get('muted', false);
+  let muted = store.get('muted', false); const ch = Object.assign({ m: true, a: true, s: true }, store.get('snd', {}));
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = ac.createGain(); master.gain.value = muted ? 0 : .7; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 7000; soft.Q.value = .5; master.connect(soft); soft.connect(ac.destination);
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = .01; comp.release.value = .25; comp.connect(master);
-    sfxGain = ac.createGain(); sfxGain.gain.value = .55; sfxGain.connect(comp);
-    musicGain = ac.createGain(); musicGain.gain.value = .42; musicGain.connect(comp);
+    sfxGain = ac.createGain(); sfxGain.gain.value = ch.s ? .55 : 0; sfxGain.connect(comp);
+    musicGain = ac.createGain(); musicGain.gain.value = ch.m ? .42 : 0; musicGain.connect(comp);
     ambGain = ac.createGain(); ambGain.gain.value = .0; ambGain.connect(comp);
     // city ambience: low traffic rumble + distant hiss, slow swell
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -2643,6 +2647,7 @@ const Audio = (() => {
     coin() { tone(N(84), .08, 'square', .12); tone(N(91), .22, 'square', .12, .07); },
     bad() { tone(N(60), .18, 'sawtooth', .15, 0, .7); tone(N(55), .3, 'sawtooth', .15, .15, .6); },
     dice() { for (let i = 0; i < 4; i++) noise(.05, .25, 2500 + i * 400, 'bandpass', i * .05, 6); },
+    rattle() { let w = 0; for (let i = 0; i < 14; i++) { w += .035 + i * i * .0022; noise(.035, .3 * (1 - i / 18), rnd(1800, 3600), 'bandpass', w, 5); if (i % 3 === 0) tone(rnd(180, 260), .05, 'triangle', .12 * (1 - i / 16), w); } },
     diceStop() { tone(N(76), .1, 'triangle', .35); tone(N(83), .3, 'triangle', .35, .08); },
     whoosh() { noise(.7, .35, 500, 'bandpass', 0, .7); },
     splat() { noise(.2, .4, 400, 'lowpass'); tone(rnd(140, 200), .15, 'sine', .3, 0, .4); },
@@ -2712,7 +2717,8 @@ const Audio = (() => {
   return {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
     music(m) { mood = m; if (!ac) return; if (!musicTimer) musicTick(); },
-    amb(v) { if (ambGain) ambGain.gain.setTargetAtTime(muted ? 0 : v * .28, ac.currentTime, .5); },
+    amb(v) { this._amb = v; if (ambGain) ambGain.gain.setTargetAtTime(muted || !ch.a ? 0 : v * .28, ac.currentTime, .5); },
+    ch, setCh(k, on) { ch[k] = on; store.set('snd', ch); if (!ac) return; if (k === 's') sfxGain.gain.value = on ? .55 : 0; if (k === 'm') musicGain.gain.value = on ? .42 : 0; if (k === 'a') this.amb(this._amb ?? .5); },
     toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .7; return muted; },
     get muted() { return muted; }, get started() { return started; }
   };
@@ -4516,7 +4522,7 @@ MG.reg({
           for (const b of boxes) if (b.cd <= 0 && Math.hypot(b.x - k.x, b.z - k.z) < 34) { b.cd = 4; if (!k.item) { k.item = pick(['espresso', 'espresso', 'pfand', 'taube']); Audio.sfx.card(); vib(k.p, [40, 30, 40]); HOST.pushUI(k.p); } }
           for (let i = traps.length - 1; i >= 0; i--) { const tr = traps[i]; if (tr.t > .4 && Math.hypot(tr.x - k.x, tr.z - k.z) < 30) { traps.splice(i, 1); k.spin = 1.1; Audio.sfx.glass(); vib(k.p, [200]); } }
         }
-        for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) { const h = MG.collide(karts[i], karts[j], 30, 30, 1.2); if (h > 150) Audio.sfx.bump(); }
+        for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) { const h = MG.collide(karts[i], karts[j], 30, 30, 1.2); if (h > 150) { Audio.sfx.bump(); vib(karts[i].p, [50]); vib(karts[j].p, [50]); } }
         for (const b of boxes) b.cd -= dt; for (const t of traps) t.t += dt;
         for (let i = birds.length - 1; i >= 0; i--) { const b = birds[i]; b.t += dt; const dx = b.tg.x - b.x, dz = b.tg.z - b.z, d = Math.hypot(dx, dz) || 1; const sp = 650; b.x += dx / d * sp * dt; b.z += dz / d * sp * dt; if (d < 30 || b.t > 4) { if (d < 30 && !b.tg.fin) { b.tg.spin = 1.3; Audio.sfx.flap(); Audio.sfx.splat(); vib(b.tg.p, [250]); } birds.splice(i, 1); } }
         if (finN >= karts.length || elapsed > DUR || (finN >= 1 && elapsed > DUR - 20 && karts.filter(k => !k.fin).length <= 1 && finN >= karts.length - 1)) I.done = true;
@@ -4559,7 +4565,7 @@ MG.reg({
     function punch(f) {
       if (f.dead || f.cd > 0) return; f.cd = .34; f.atk = .18; Audio.sfx.swing();
       for (const o of F) { if (o === f || o.dead || o.inv > 0) continue; const dx = (o.x - f.x) * f.face, dy = o.y - f.y; if (dx > -10 && dx < 80 && Math.abs(dy) < 60) {
-        o.dmg += irnd(8, 13); const kb = 260 + o.dmg * 7.5; o.vx = f.face * kb; o.vy = 260 + o.dmg * 3.2; o.hit = .25 + o.dmg / 300; o.ground = false; o.last = f; HOST.shake(clamp(o.dmg / 300, .08, .5)); Audio.sfx.punch(); vib(o.p, [80]); vib(f.p, [30]);
+        o.dmg += irnd(8, 13); vib(o.p, [70]); const kb = 260 + o.dmg * 7.5; o.vx = f.face * kb; o.vy = 260 + o.dmg * 3.2; o.hit = .25 + o.dmg / 300; o.ground = false; o.last = f; HOST.shake(clamp(o.dmg / 300, .08, .5)); Audio.sfx.punch(); vib(o.p, [80]); vib(f.p, [30]);
         for (let k = 0; k < 8; k++) sparks.push({ x: o.x, y: o.y + 30, vx: rnd(-300, 300), vy: rnd(-100, 400), t: 0 });
       } }
     }
@@ -4993,7 +4999,7 @@ MG.reg({
       update(dt) {
         I.t += dt; pt += dt; if (!cur) return;
         if (phase === 'q' && (pt > QT || players.every(p => ans[p.id] != null))) {
-          phase = 'reveal'; pt = 0; const t = cur[1]; rank = players.filter(p => ans[p.id] != null).sort((a, b) => Math.abs(ans[a.id] - t) - Math.abs(ans[b.id] - t));
+          phase = 'reveal'; pt = 0; const t = cur[1]; rank = players.filter(p => ans[p.id] != null).sort((a, b) => Math.abs(ans[a.id] - t) - Math.abs(ans[b.id] - t)); players.forEach(p => vib(p, rank[0] === p ? [60, 40, 60, 40, 120] : [180]));
           let pl = 0, last = null; rank.forEach((p, i) => { const d = Math.abs(ans[p.id] - t); if (d !== last) pl = i; last = d; pts[p.id] += Math.max(0, 3 - pl) + (d === 0 ? 3 : 0); });
           Audio.sfx.coin(); players.forEach(p => HOST.pushUI(p));
         } else if (phase === 'reveal' && pt > 5) next();
@@ -5216,7 +5222,7 @@ const HOST = {
     if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
     if (d.a === 'emote') { p.emote = { k: String(d.k || '').slice(0, 4), t: 0 }; return; }
     if (d.a === 'mgready' && this.mgState) { this.mgState.ready.add(p.id); this.pushUI(p); return; }
-    if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); return; }
+    if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); if (!this.dice.rat || performance.now() - this.dice.rat > 900) { this.dice.rat = performance.now(); Audio.sfx.rattle(); } return; }
     if (this.scene === 'mg' && this.mg && this.mg.inst && this.mgState && this.mgState.phase === 'play' && this.mg.players.includes(p)) { this.mg.inst.input(p, d); return; }
     if (p.pending && (d.k == null || d.k === p.pending.k)) { const r = p.pending.resolve; p.pending = null; r(d); }
   },
@@ -5373,7 +5379,7 @@ const HOST = {
     let total; const dice = [];
     if (mod.exact) dice.push(mod.exact);
     else {
-      this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.dice();
+      this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.rattle();
       const r = await this.ask(p, { type: 'roll', label: 'Würfeln · Weite oder Höhe', n: 0 }, () => ({ a: 'roll', v: irnd(1, 10) }), 40);
       let v = clamp((r && r.v) | 0, 1, 10); if (!r || !r.v) v = irnd(1, 10);
       this.dice.rolling = false; this.dice.v = v; this.dice.land = { t: 0, from: this.dice.q.slice(), to: DICE.quatFor(v, rnd(TAU)) }; Audio.sfx.diceStop(); vib(p, [60]);
@@ -5448,7 +5454,7 @@ const HOST = {
   tagNode(p, n) { if (n.owner >= 0 && this.ownerKey(n.owner) === this.key(p)) return; n.owner = p.id; n.fresh = 1; Audio.sfx.spray(); },
   async land(p, climb, mod) {
     let n = this.board.nodes[p.node]; const m = this.mult(); const [sx, sy] = this.scr(p); this.focus(p.pos.x, p.pos.z, 2.8); this.landNode = n; setTimeout(() => { if (this.landNode === n) this.landNode = null; }, 2600 / this.fast);
-    const cash = v => { p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } };
+    const cash = v => { vib(p, v >= 0 ? [30, 30, 30] : [220]); p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } };
     const cans = v => { p.dosen = Math.max(0, p.dosen + v); FX.float(sx, sy - 60, (v >= 0 ? '+' : '−') + Math.abs(v) + ' 🥫', v >= 0 ? '#bfffc8' : '#ff8a8a', 40); if (v > 0) { Audio.sfx.spray(); vib(p, [40]); } };
     this.tagNode(p, n);
     if (this.finaleAnnounced) cans(1);
@@ -5524,13 +5530,13 @@ const HOST = {
     const others = this.players.filter(q => q !== p && (!this.teamMode || q.team !== p.team)); if (!others.length) return;
     await this.banner('BEEF!', `${p.name} sucht Streit. Einsatz: 2 Dosen und 5 Kohle.`, 1.8, '#ff6bd0');
     const o = await this.pickTarget(p, 'Mit wem hast du Beef?');
-    const id = pick(MG.list.filter(m => m.duel).map(m => m.id)); const res = await this.playMG(id, [p, o], { duel: true, rounds: 3 });
+    const off = store.get('mgoff', []); const dl = MG.list.filter(m => m.duel && !off.includes(m.id)); const id = pick((dl.length ? dl : MG.list.filter(m => m.duel)).map(m => m.id)); const res = await this.playMG(id, [p, o], { duel: true, rounds: 3 });
     const win = res.order[0].length === 1 ? this.players[res.order[0][0]] : null;
     if (win) { const lose = win === p ? o : p; const d = Math.min(2, lose.dosen), v = Math.min(5, lose.kohle); lose.dosen -= d; win.dosen += d; lose.kohle -= v; win.kohle += v; this.news(`${win.name} gewinnt Beef gegen ${lose.name}. Diss-Track folgt.`); await this.banner(`${win.name} gewinnt den Beef`, `+${d} Dosen und +${v} Kohle von ${lose.name}.`, 2.4, pRGBs(win.col)); }
     else await this.banner('Unentschieden', 'Beide gehen nach Hause und posten was Passiv-Aggressives.', 2);
   },
   async minigameRound() {
-    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : shuffle(MG.list.filter(m => n >= m.minP && !m.duelOnly).map(m => m.id));
+    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : (() => { const off = store.get('mgoff', []); let l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden && !off.includes(m.id)); if (!l.length) l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden); return shuffle(l.map(m => m.id)); })();
     const id = this.bag.pop(); this.overview();
     this.roulette = { t: 0, items: shuffle(MG.list.filter(m => !m.duelOnly)), target: MG.get(id), stop: 3.2 / this.fast }; Audio.sfx.dice();
     await wait(4.2); this.roulette = null;
@@ -5906,7 +5912,7 @@ const HOST = {
   },
   drawTitle(c, cw, ch) {
     const t = CITY.S.t; const k = ease.out(clamp(t / 1.2, 0, 1));
-    const vg = c.createRadialGradient(cw / 2, ch / 2, ch * .2, cw / 2, ch / 2, ch * .9); vg.addColorStop(0, 'rgba(0,0,0,.1)'); vg.addColorStop(1, 'rgba(247,244,237,.95)'); c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
+    const vg = c.createRadialGradient(cw / 2, ch / 2, ch * .2, cw / 2, ch / 2, ch * .9); vg.addColorStop(0, 'rgba(247,244,237,.25)'); vg.addColorStop(1, 'rgba(247,244,237,.95)'); c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
     const size = Math.min(170, cw / 6.2); const flick = Math.sin(t * 37) > .97 ? .35 : 1;
     c.save(); c.globalAlpha = k * flick; c.translate(cw / 2, ch * .38); c.rotate(-.04);
     c.shadowColor = 'rgba(255,255,255,.65)'; c.shadowBlur = 28; G.text(c, 'HIT THE TOWN', 0, 0, size, INK2, 'center', null); c.shadowBlur = 0;
@@ -5915,8 +5921,8 @@ const HOST = {
       c.save(); c.translate(cw / 2, y); c.rotate(-.015); c.fillStyle = '#f2efe8'; c.fillRect(-w / 2 * a, -fs * .75, w * a, fs * 1.5); c.restore();
       G.text(c, 'EIN PARTYSPIEL FÜR 2–8 STADTTIERE OHNE PLAN', cw / 2, y, fs, '#111', 'center', null); }
     const pul = (Math.sin(t * 3) + 1) / 2; const by = ch * .74; c.fillStyle = 'rgba(247,244,237,.95)'; c.fillRect(cw / 2 - 240, by - 30, 480, 84);
-    G.t(c, 'Tippen zum Starten', cw / 2, by, Math.min(30, cw / 26), `rgba(255,255,255,${.55 + pul * .45})`, 'center', 700);
-    G.t(c, 'Ton an. Licht aus. Handys raus. · Hit-Radio 66,6', cw / 2, by + 36, 16, 'rgba(255,255,255,.7)', 'center', 500);
+    G.t(c, 'Tippen zum Starten', cw / 2, by, Math.min(30, cw / 26), `rgba(28,27,26,${.55 + pul * .45})`, 'center', 700);
+    G.t(c, 'Ton an. Licht aus. Handys raus. · Hit-Radio 66,6', cw / 2, by + 36, 16, 'rgba(28,27,26,.6)', 'center', 500);
     c.globalAlpha = 1;
   }
 };
@@ -5962,9 +5968,10 @@ const LOBBY = {
         <div class="modes"><button data-act="teams" data-t="0" class="${H.teams ? '' : 'on'}"><b>Jeder für sich</b><span>Splatter-Chaos</span></button><button data-act="teams" data-t="1" class="${H.teams ? 'on' : ''}" ${H.players.length < 4 ? 'disabled' : ''}><b>Zwei Vereine</b><span>${H.players.length < 4 ? 'ab 4 Leuten' : 'FC Kiez 04 vs SV Hafen 07'}</span></button></div>
         <button data-act="start" class="start" ${H.players.length < 2 ? 'disabled' : ''}>${H.players.length < 2 ? 'Mindestens 2 Spieler' : 'Ab in die Stadt'}</button>
         <details><summary>Minispiel-Arcade</summary><div class="arc">${MG.list.filter(m => !m.hidden).map(m => `<button data-act="arcade" data-id="${m.id}" ${H.players.length < m.minP ? 'disabled' : ''}>${m.icon} ${esc(m.name)}</button>`).join('')}</div></details>
+        <details><summary>Minispiel-Auswahl</summary><p class="kick">Tippe an, was im Spiel vorkommen darf.</p><div class="arc">${MG.list.filter(m => !m.hidden && !m.duelOnly).map(m => { const off = store.get('mgoff', []).includes(m.id); return `<button data-act="pool" data-id="${m.id}" class="${off ? 'poff' : 'pon'}">${off ? '○' : '●'} ${m.icon} ${esc(m.name)}</button>`; }).join('')}</div></details>
         <details><summary>Hall of Fame</summary>${this.hofHtml(hof)}</details>
       </div>
-      <div class="row tools"><button data-act="fs" class="ghost">Vollbild</button><button data-act="mute" class="ghost">${Audio.muted ? 'Ton aus' : 'Ton an'}</button><button data-act="rules" class="ghost">Regeln</button></div>
+      <div class="row tools"><button data-act="fs" class="ghost">Vollbild</button>${[['m', '🎵 Musik'], ['a', '🏙️ Stadt'], ['s', '🔔 Effekte']].map(([k, n]) => `<button data-act="snd" data-k="${k}" class="ghost ${Audio.ch[k] ? 'son' : 'soff'}">${n}</button>`).join('')}<button data-act="rules" class="ghost">Regeln</button></div>
     </div>`;
     this.el.querySelectorAll('details').forEach((d, i) => { if (openD[i]) d.open = true; }); const rr = this.el.querySelector('.lb-right'); if (rr) rr.scrollTop = scr;
   },
@@ -5988,6 +5995,8 @@ const LOBBY = {
       case 'newcode': H.net.newCode(); break;
       case 'fs': try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (er) { } break;
       case 'mute': Audio.toggleMute(); break;
+      case 'snd': Audio.setCh(b.dataset.k, !Audio.ch[b.dataset.k]); break;
+      case 'pool': { const x = new Set(store.get('mgoff', [])); const id = b.dataset.id; x.has(id) ? x.delete(id) : x.add(id); store.set('mgoff', [...x]); H.bag = null; break; }
       case 'rules': document.getElementById('rules').hidden = false; return;
     }
     this.render();

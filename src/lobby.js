@@ -37,9 +37,10 @@ const LOBBY = {
         <div class="modes"><button data-act="teams" data-t="0" class="${H.teams ? '' : 'on'}"><b>Jeder für sich</b><span>Splatter-Chaos</span></button><button data-act="teams" data-t="1" class="${H.teams ? 'on' : ''}" ${H.players.length < 4 ? 'disabled' : ''}><b>Zwei Vereine</b><span>${H.players.length < 4 ? 'ab 4 Leuten' : 'FC Kiez 04 vs SV Hafen 07'}</span></button></div>
         <button data-act="start" class="start" ${H.players.length < 2 ? 'disabled' : ''}>${H.players.length < 2 ? 'Mindestens 2 Spieler' : 'Ab in die Stadt'}</button>
         <details><summary>Minispiel-Arcade</summary><div class="arc">${MG.list.filter(m => !m.hidden).map(m => `<button data-act="arcade" data-id="${m.id}" ${H.players.length < m.minP ? 'disabled' : ''}>${m.icon} ${esc(m.name)}</button>`).join('')}</div></details>
+        <details><summary>Minispiel-Auswahl</summary><p class="kick">Tippe an, was im Spiel vorkommen darf.</p><div class="arc">${MG.list.filter(m => !m.hidden && !m.duelOnly).map(m => { const off = store.get('mgoff', []).includes(m.id); return `<button data-act="pool" data-id="${m.id}" class="${off ? 'poff' : 'pon'}">${off ? '○' : '●'} ${m.icon} ${esc(m.name)}</button>`; }).join('')}</div></details>
         <details><summary>Hall of Fame</summary>${this.hofHtml(hof)}</details>
       </div>
-      <div class="row tools"><button data-act="fs" class="ghost">Vollbild</button><button data-act="mute" class="ghost">${Audio.muted ? 'Ton aus' : 'Ton an'}</button><button data-act="rules" class="ghost">Regeln</button></div>
+      <div class="row tools"><button data-act="fs" class="ghost">Vollbild</button>${[['m', '🎵 Musik'], ['a', '🏙️ Stadt'], ['s', '🔔 Effekte']].map(([k, n]) => `<button data-act="snd" data-k="${k}" class="ghost ${Audio.ch[k] ? 'son' : 'soff'}">${n}</button>`).join('')}<button data-act="rules" class="ghost">Regeln</button></div>
     </div>`;
     this.el.querySelectorAll('details').forEach((d, i) => { if (openD[i]) d.open = true; }); const rr = this.el.querySelector('.lb-right'); if (rr) rr.scrollTop = scr;
   },
@@ -63,6 +64,8 @@ const LOBBY = {
       case 'newcode': H.net.newCode(); break;
       case 'fs': try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (er) { } break;
       case 'mute': Audio.toggleMute(); break;
+      case 'snd': Audio.setCh(b.dataset.k, !Audio.ch[b.dataset.k]); break;
+      case 'pool': { const x = new Set(store.get('mgoff', [])); const id = b.dataset.id; x.has(id) ? x.delete(id) : x.add(id); store.set('mgoff', [...x]); H.bag = null; break; }
       case 'rules': document.getElementById('rules').hidden = false; return;
     }
     this.render();

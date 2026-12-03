@@ -129,7 +129,7 @@ MG.reg({
           for (const b of boxes) if (b.cd <= 0 && Math.hypot(b.x - k.x, b.z - k.z) < 34) { b.cd = 4; if (!k.item) { k.item = pick(['espresso', 'espresso', 'pfand', 'taube']); Audio.sfx.card(); vib(k.p, [40, 30, 40]); HOST.pushUI(k.p); } }
           for (let i = traps.length - 1; i >= 0; i--) { const tr = traps[i]; if (tr.t > .4 && Math.hypot(tr.x - k.x, tr.z - k.z) < 30) { traps.splice(i, 1); k.spin = 1.1; Audio.sfx.glass(); vib(k.p, [200]); } }
         }
-        for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) { const h = MG.collide(karts[i], karts[j], 30, 30, 1.2); if (h > 150) Audio.sfx.bump(); }
+        for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) { const h = MG.collide(karts[i], karts[j], 30, 30, 1.2); if (h > 150) { Audio.sfx.bump(); vib(karts[i].p, [50]); vib(karts[j].p, [50]); } }
         for (const b of boxes) b.cd -= dt; for (const t of traps) t.t += dt;
         for (let i = birds.length - 1; i >= 0; i--) { const b = birds[i]; b.t += dt; const dx = b.tg.x - b.x, dz = b.tg.z - b.z, d = Math.hypot(dx, dz) || 1; const sp = 650; b.x += dx / d * sp * dt; b.z += dz / d * sp * dt; if (d < 30 || b.t > 4) { if (d < 30 && !b.tg.fin) { b.tg.spin = 1.3; Audio.sfx.flap(); Audio.sfx.splat(); vib(b.tg.p, [250]); } birds.splice(i, 1); } }
         if (finN >= karts.length || elapsed > DUR || (finN >= 1 && elapsed > DUR - 20 && karts.filter(k => !k.fin).length <= 1 && finN >= karts.length - 1)) I.done = true;
@@ -172,7 +172,7 @@ MG.reg({
     function punch(f) {
       if (f.dead || f.cd > 0) return; f.cd = .34; f.atk = .18; Audio.sfx.swing();
       for (const o of F) { if (o === f || o.dead || o.inv > 0) continue; const dx = (o.x - f.x) * f.face, dy = o.y - f.y; if (dx > -10 && dx < 80 && Math.abs(dy) < 60) {
-        o.dmg += irnd(8, 13); const kb = 260 + o.dmg * 7.5; o.vx = f.face * kb; o.vy = 260 + o.dmg * 3.2; o.hit = .25 + o.dmg / 300; o.ground = false; o.last = f; HOST.shake(clamp(o.dmg / 300, .08, .5)); Audio.sfx.punch(); vib(o.p, [80]); vib(f.p, [30]);
+        o.dmg += irnd(8, 13); vib(o.p, [70]); const kb = 260 + o.dmg * 7.5; o.vx = f.face * kb; o.vy = 260 + o.dmg * 3.2; o.hit = .25 + o.dmg / 300; o.ground = false; o.last = f; HOST.shake(clamp(o.dmg / 300, .08, .5)); Audio.sfx.punch(); vib(o.p, [80]); vib(f.p, [30]);
         for (let k = 0; k < 8; k++) sparks.push({ x: o.x, y: o.y + 30, vx: rnd(-300, 300), vy: rnd(-100, 400), t: 0 });
       } }
     }

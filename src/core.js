@@ -56,14 +56,14 @@ function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = 
 /* ============ Audio: synthesized SFX + ambient music ============ */
 const Audio = (() => {
   let musicLP = null, ac = null, master, musicGain, sfxGain, ambGain, started = false, musicTimer = null, mood = 'day';
-  let muted = store.get('muted', false);
+  let muted = store.get('muted', false); const ch = Object.assign({ m: true, a: true, s: true }, store.get('snd', {}));
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = ac.createGain(); master.gain.value = muted ? 0 : .7; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 7000; soft.Q.value = .5; master.connect(soft); soft.connect(ac.destination);
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = .01; comp.release.value = .25; comp.connect(master);
-    sfxGain = ac.createGain(); sfxGain.gain.value = .55; sfxGain.connect(comp);
-    musicGain = ac.createGain(); musicGain.gain.value = .42; musicGain.connect(comp);
+    sfxGain = ac.createGain(); sfxGain.gain.value = ch.s ? .55 : 0; sfxGain.connect(comp);
+    musicGain = ac.createGain(); musicGain.gain.value = ch.m ? .42 : 0; musicGain.connect(comp);
     ambGain = ac.createGain(); ambGain.gain.value = .0; ambGain.connect(comp);
     // city ambience: low traffic rumble + distant hiss, slow swell
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -95,6 +95,7 @@ const Audio = (() => {
     coin() { tone(N(84), .08, 'square', .12); tone(N(91), .22, 'square', .12, .07); },
     bad() { tone(N(60), .18, 'sawtooth', .15, 0, .7); tone(N(55), .3, 'sawtooth', .15, .15, .6); },
     dice() { for (let i = 0; i < 4; i++) noise(.05, .25, 2500 + i * 400, 'bandpass', i * .05, 6); },
+    rattle() { let w = 0; for (let i = 0; i < 14; i++) { w += .035 + i * i * .0022; noise(.035, .3 * (1 - i / 18), rnd(1800, 3600), 'bandpass', w, 5); if (i % 3 === 0) tone(rnd(180, 260), .05, 'triangle', .12 * (1 - i / 16), w); } },
     diceStop() { tone(N(76), .1, 'triangle', .35); tone(N(83), .3, 'triangle', .35, .08); },
     whoosh() { noise(.7, .35, 500, 'bandpass', 0, .7); },
     splat() { noise(.2, .4, 400, 'lowpass'); tone(rnd(140, 200), .15, 'sine', .3, 0, .4); },
@@ -164,7 +165,8 @@ const Audio = (() => {
   return {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
     music(m) { mood = m; if (!ac) return; if (!musicTimer) musicTick(); },
-    amb(v) { if (ambGain) ambGain.gain.setTargetAtTime(muted ? 0 : v * .28, ac.currentTime, .5); },
+    amb(v) { this._amb = v; if (ambGain) ambGain.gain.setTargetAtTime(muted || !ch.a ? 0 : v * .28, ac.currentTime, .5); },
+    ch, setCh(k, on) { ch[k] = on; store.set('snd', ch); if (!ac) return; if (k === 's') sfxGain.gain.value = on ? .55 : 0; if (k === 'm') musicGain.gain.value = on ? .42 : 0; if (k === 'a') this.amb(this._amb ?? .5); },
     toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .7; return muted; },
     get muted() { return muted; }, get started() { return started; }
   };

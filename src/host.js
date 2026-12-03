@@ -113,7 +113,7 @@ const HOST = {
     if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
     if (d.a === 'emote') { p.emote = { k: String(d.k || '').slice(0, 4), t: 0 }; return; }
     if (d.a === 'mgready' && this.mgState) { this.mgState.ready.add(p.id); this.pushUI(p); return; }
-    if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); return; }
+    if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); if (!this.dice.rat || performance.now() - this.dice.rat > 900) { this.dice.rat = performance.now(); Audio.sfx.rattle(); } return; }
     if (this.scene === 'mg' && this.mg && this.mg.inst && this.mgState && this.mgState.phase === 'play' && this.mg.players.includes(p)) { this.mg.inst.input(p, d); return; }
     if (p.pending && (d.k == null || d.k === p.pending.k)) { const r = p.pending.resolve; p.pending = null; r(d); }
   },
@@ -270,7 +270,7 @@ const HOST = {
     let total; const dice = [];
     if (mod.exact) dice.push(mod.exact);
     else {
-      this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.dice();
+      this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.rattle();
       const r = await this.ask(p, { type: 'roll', label: 'Würfeln · Weite oder Höhe', n: 0 }, () => ({ a: 'roll', v: irnd(1, 10) }), 40);
       let v = clamp((r && r.v) | 0, 1, 10); if (!r || !r.v) v = irnd(1, 10);
       this.dice.rolling = false; this.dice.v = v; this.dice.land = { t: 0, from: this.dice.q.slice(), to: DICE.quatFor(v, rnd(TAU)) }; Audio.sfx.diceStop(); vib(p, [60]);
@@ -345,7 +345,7 @@ const HOST = {
   tagNode(p, n) { if (n.owner >= 0 && this.ownerKey(n.owner) === this.key(p)) return; n.owner = p.id; n.fresh = 1; Audio.sfx.spray(); },
   async land(p, climb, mod) {
     let n = this.board.nodes[p.node]; const m = this.mult(); const [sx, sy] = this.scr(p); this.focus(p.pos.x, p.pos.z, 2.8); this.landNode = n; setTimeout(() => { if (this.landNode === n) this.landNode = null; }, 2600 / this.fast);
-    const cash = v => { p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } };
+    const cash = v => { vib(p, v >= 0 ? [30, 30, 30] : [220]); p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } };
     const cans = v => { p.dosen = Math.max(0, p.dosen + v); FX.float(sx, sy - 60, (v >= 0 ? '+' : '−') + Math.abs(v) + ' 🥫', v >= 0 ? '#bfffc8' : '#ff8a8a', 40); if (v > 0) { Audio.sfx.spray(); vib(p, [40]); } };
     this.tagNode(p, n);
     if (this.finaleAnnounced) cans(1);
@@ -421,13 +421,13 @@ const HOST = {
     const others = this.players.filter(q => q !== p && (!this.teamMode || q.team !== p.team)); if (!others.length) return;
     await this.banner('BEEF!', `${p.name} sucht Streit. Einsatz: 2 Dosen und 5 Kohle.`, 1.8, '#ff6bd0');
     const o = await this.pickTarget(p, 'Mit wem hast du Beef?');
-    const id = pick(MG.list.filter(m => m.duel).map(m => m.id)); const res = await this.playMG(id, [p, o], { duel: true, rounds: 3 });
+    const off = store.get('mgoff', []); const dl = MG.list.filter(m => m.duel && !off.includes(m.id)); const id = pick((dl.length ? dl : MG.list.filter(m => m.duel)).map(m => m.id)); const res = await this.playMG(id, [p, o], { duel: true, rounds: 3 });
     const win = res.order[0].length === 1 ? this.players[res.order[0][0]] : null;
     if (win) { const lose = win === p ? o : p; const d = Math.min(2, lose.dosen), v = Math.min(5, lose.kohle); lose.dosen -= d; win.dosen += d; lose.kohle -= v; win.kohle += v; this.news(`${win.name} gewinnt Beef gegen ${lose.name}. Diss-Track folgt.`); await this.banner(`${win.name} gewinnt den Beef`, `+${d} Dosen und +${v} Kohle von ${lose.name}.`, 2.4, pRGBs(win.col)); }
     else await this.banner('Unentschieden', 'Beide gehen nach Hause und posten was Passiv-Aggressives.', 2);
   },
   async minigameRound() {
-    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : shuffle(MG.list.filter(m => n >= m.minP && !m.duelOnly).map(m => m.id));
+    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : (() => { const off = store.get('mgoff', []); let l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden && !off.includes(m.id)); if (!l.length) l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden); return shuffle(l.map(m => m.id)); })();
     const id = this.bag.pop(); this.overview();
     this.roulette = { t: 0, items: shuffle(MG.list.filter(m => !m.duelOnly)), target: MG.get(id), stop: 3.2 / this.fast }; Audio.sfx.dice();
     await wait(4.2); this.roulette = null;
@@ -803,7 +803,7 @@ const HOST = {
   },
   drawTitle(c, cw, ch) {
     const t = CITY.S.t; const k = ease.out(clamp(t / 1.2, 0, 1));
-    const vg = c.createRadialGradient(cw / 2, ch / 2, ch * .2, cw / 2, ch / 2, ch * .9); vg.addColorStop(0, 'rgba(0,0,0,.1)'); vg.addColorStop(1, 'rgba(247,244,237,.95)'); c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
+    const vg = c.createRadialGradient(cw / 2, ch / 2, ch * .2, cw / 2, ch / 2, ch * .9); vg.addColorStop(0, 'rgba(247,244,237,.25)'); vg.addColorStop(1, 'rgba(247,244,237,.95)'); c.fillStyle = vg; c.fillRect(0, 0, cw, ch);
     const size = Math.min(170, cw / 6.2); const flick = Math.sin(t * 37) > .97 ? .35 : 1;
     c.save(); c.globalAlpha = k * flick; c.translate(cw / 2, ch * .38); c.rotate(-.04);
     c.shadowColor = 'rgba(255,255,255,.65)'; c.shadowBlur = 28; G.text(c, 'HIT THE TOWN', 0, 0, size, INK2, 'center', null); c.shadowBlur = 0;
@@ -812,8 +812,8 @@ const HOST = {
       c.save(); c.translate(cw / 2, y); c.rotate(-.015); c.fillStyle = '#f2efe8'; c.fillRect(-w / 2 * a, -fs * .75, w * a, fs * 1.5); c.restore();
       G.text(c, 'EIN PARTYSPIEL FÜR 2–8 STADTTIERE OHNE PLAN', cw / 2, y, fs, '#111', 'center', null); }
     const pul = (Math.sin(t * 3) + 1) / 2; const by = ch * .74; c.fillStyle = 'rgba(247,244,237,.95)'; c.fillRect(cw / 2 - 240, by - 30, 480, 84);
-    G.t(c, 'Tippen zum Starten', cw / 2, by, Math.min(30, cw / 26), `rgba(255,255,255,${.55 + pul * .45})`, 'center', 700);
-    G.t(c, 'Ton an. Licht aus. Handys raus. · Hit-Radio 66,6', cw / 2, by + 36, 16, 'rgba(255,255,255,.7)', 'center', 500);
+    G.t(c, 'Tippen zum Starten', cw / 2, by, Math.min(30, cw / 26), `rgba(28,27,26,${.55 + pul * .45})`, 'center', 700);
+    G.t(c, 'Ton an. Licht aus. Handys raus. · Hit-Radio 66,6', cw / 2, by + 36, 16, 'rgba(28,27,26,.6)', 'center', 500);
     c.globalAlpha = 1;
   }
 };

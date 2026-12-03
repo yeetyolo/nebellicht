@@ -124,7 +124,7 @@ MG.reg({
       update(dt) {
         I.t += dt; pt += dt; if (!cur) return;
         if (phase === 'q' && (pt > QT || players.every(p => ans[p.id] != null))) {
-          phase = 'reveal'; pt = 0; const t = cur[1]; rank = players.filter(p => ans[p.id] != null).sort((a, b) => Math.abs(ans[a.id] - t) - Math.abs(ans[b.id] - t));
+          phase = 'reveal'; pt = 0; const t = cur[1]; rank = players.filter(p => ans[p.id] != null).sort((a, b) => Math.abs(ans[a.id] - t) - Math.abs(ans[b.id] - t)); players.forEach(p => vib(p, rank[0] === p ? [60, 40, 60, 40, 120] : [180]));
           let pl = 0, last = null; rank.forEach((p, i) => { const d = Math.abs(ans[p.id] - t); if (d !== last) pl = i; last = d; pts[p.id] += Math.max(0, 3 - pl) + (d === 0 ? 3 : 0); });
           Audio.sfx.coin(); players.forEach(p => HOST.pushUI(p));
         } else if (phase === 'reveal' && pt > 5) next();
