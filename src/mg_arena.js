@@ -236,7 +236,7 @@ MG.reg({
   story: 'Der Hinterhof gehört dem, der ihn zuerst zutaggt. Das Ordnungsamt kommt in 45 Sekunden. Sprüh, was die Dose hergibt.',
   howto: 'Stick bewegen: du sprühst automatisch deine Farbe auf den Boden. Knopf »: kurzer Sprint. Die meisten Felder am Ende gewinnen.',
   create(players) {
-    const NX = 22, NZ = 12, TS = 60, DUR = 45; const grid = new Int8Array(NX * NZ).fill(-1); const ox = -NX * TS / 2, oz = -NZ * TS / 2; let elapsed = 0;
+    const NX = 22, NZ = 12, TS = 60, DUR = 70; const grid = new Int8Array(NX * NZ).fill(-1); const ox = -NX * TS / 2, oz = -NZ * TS / 2; let elapsed = 0;
     const obs = [[-330, -120], [330, 120], [0, 0], [-330, 150], [330, -150]];
     const R = players.map((p, i) => { const a = i / players.length * TAU; return { p, x: Math.cos(a) * 500, z: Math.sin(a) * 260, vx: 0, vz: 0, sprint: 0, cd: 0, ry: 0, tx: 0, tz: 0 }; });
     const count = id => { let n = 0; for (const v of grid) if (v === id) n++; return n; };
@@ -315,7 +315,7 @@ MG.reg({
         for (const d of deco) MG.box(d.x, 0, d.z, d.w, d.h, d.d, { t: d.t });
         for (const b of B) {
           const dead = b.hp <= 0; MG.box(b.x, 0, b.z, 170, 80, 150, { t: dead ? .3 : .85, cham: true }); MG.box(b.x, 80, b.z, 150, 6, 130, { tint: MG.pastel(b.p, .8), emis: MG.col(b.p, .12) });
-          const a = b.aim || { x: 0, y: -.6 }; const ang = Math.atan2(-a.x, -a.y); R3.draw(PROPS.M.cyl, MG.m(b.x, 100, b.z, ang, 12, 50, 12, -1.0), { tint: [.3, .3, .32, 1] }); MG.ball(b.x, 92, b.z, 22, { t: .4 });
+          const a = b.aim || { x: 0, y: -.6 }; const ang = Math.atan2(-a.x, -a.y); R3.draw(PROPS.M.cyl, MG.m(b.x, 100, b.z, ang + Math.PI, 12, 50, 12, -1.0), { tint: [.3, .3, .32, 1] }); MG.ball(b.x, 92, b.z, 22, { t: .4 });
           AV.draw(b.p.av, b.x + 45, 86, b.z + 30, 1.1, { t: I.t, ry: ang, mood: phase === 'fly' ? 'cheer' : b.locked ? 'idle' : 'phone', col: b.p.col, seed: b.p.seed });
           L.push({ x: b.x, y: 200, z: b.z, r: 280, c: MG.col(b.p), i: 1.2 });
           if (phase === 'aim' && b.aim) { const [tx, tz] = land(b); const steps = 10; for (let k = 1; k <= steps; k++) { const u = k / steps; const x = lerp(b.x, tx, u), z = lerp(b.z, tz, u), y = 90 + Math.sin(u * Math.PI) * 160; R3.glow(PROPS.M.sphere, MG.m(x, y, z, 0, 4), { tint: MG.colA(b.p, b.locked ? .4 : .9) }); } MG.disc(tx, 3, tz, 50, MG.colA(b.p, .5)); }
@@ -341,7 +341,7 @@ MG.reg({
   story: 'Die Pizza muss in 30 Minuten da sein, sonst gibt es keinen Stern. Es ist schon Minute 29. Einmal quer über die Neonmeile.',
   howto: 'Tippe so schnell du kannst auf den großen Knopf (oder schüttle das Handy). Wer zuerst im Ziel ist, gewinnt.',
   create(players) {
-    const LEN = 1500, DUR = 30; const R = players.map((p, i) => ({ p, x: -LEN / 2, v: 0, fin: 0, taps: 0, lane: i })); let elapsed = 0, finN = 0;
+    const LEN = 1500, DUR = 45; const R = players.map((p, i) => ({ p, x: -LEN / 2, v: 0, fin: 0, taps: 0, lane: i })); let elapsed = 0, finN = 0;
     const tap = r => { if (r.fin) return; r.v += 24; r.taps++; };
     const I = {
       t: 0, done: false,
@@ -372,40 +372,43 @@ MG.reg({
 
 /* ---------- Ampel-Duell (reaction) ---------- */
 MG.reg({
-  id: 'reflex', name: 'Ampel-Duell', icon: '🚦', tag: 'Reaktion', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
-  story: 'Die längste Rotphase der Stadt. Alle stehen an der Kreuzung und warten. Wer bei Grün zuerst losläuft, ist der Held. Wer bei Rot losläuft, wird von einer Ratte angezeigt.',
-  howto: 'Warte, bis die Ampel GRÜN wird, dann sofort tippen. Zu früh getippt = diese Runde raus. 5 Runden, die Schnellsten kriegen Punkte.',
+  id: 'reflex', name: 'Rot, Gelb, Grün', icon: '🚦', tag: 'Nur bei Grün laufen', minP: 2, duel: true, ctrl: 'tap', gest: ['tap'],
+  story: 'Die Kreuzung am Hitplatz. Das Ordnungsamt hat eine Ratte mit Fernglas eingestellt. Wer bei Rot auch nur zuckt, muss zurück an den Bordstein.',
+  howto: 'Tippe so schnell du kannst, um über die Kreuzung zu laufen, aber NUR bei Grün. Bei Gelb abbremsen, bei Rot komplett still. Wer bei Rot tippt, muss ein Stück zurück. Wer zuerst drüben ist, gewinnt.',
   create(players) {
-    const N = 5; let round = 0, state = 'red', st = 0, goAt = 0; const pts = Object.fromEntries(players.map(p => [p.id, 0])); const best = {}; let times = {}; let early = new Set();
-    function next() { round++; if (round > N) { I.done = true; return; } state = 'red'; st = 0; goAt = rnd(2, 4.8); times = {}; early = new Set(); players.forEach(p => HOST.pushUI(p)); }
+    const LEN = 1200, DUR = 90; const R = players.map((p, i) => ({ p, x: 0, v: 0, fin: 0, caught: 0, stun: 0, taps: 0 })); let light = 'red', lt = 0, ldur = 3, elapsed = 0, finN = 0, started = false;
+    const setLight = (l) => { light = l; lt = 0; ldur = l === 'green' ? rnd(2.2, 4.5) : l === 'yellow' ? 1.1 : rnd(2, 3.6); if (l === 'green') Audio.sfx.go(); if (l === 'red') Audio.sfx.buzz(); players.forEach(p => HOST.pushUI(p)); };
     const I = {
       t: 0, done: false,
-      ui(p) { return { type: 'tap', label: state === 'go' ? 'JETZT!' : state === 'red' ? 'Warten …' : 'Runde vorbei', locked: early.has(p.id) || times[p.id] != null || state === 'done', red: state === 'red', k: round }; },
-      input(p, d) { if (d.a !== 'tap' && d.a !== 'btn') return; if (early.has(p.id) || times[p.id] != null) return; if (state === 'red') { early.add(p.id); Audio.sfx.buzz(); vib(p, [300]); HOST.pushUI(p); } else if (state === 'go') { times[p.id] = st; Audio.sfx.click(); HOST.pushUI(p); } },
-      botTick(p, dt) { if (state === 'go' && times[p.id] == null && !early.has(p.id)) { p._rt = p._rt || rnd(.24, .5); if (st > p._rt) { I.input(p, { a: 'tap' }); p._rt = 0; } } else if (state === 'red' && Math.random() < dt * .02) I.input(p, { a: 'tap' }); },
-      start() { next(); },
-      update(dt) {
-        I.t += dt; st += dt;
-        if (state === 'red' && st > goAt) { state = 'go'; st = 0; Audio.sfx.go(); players.forEach(p => HOST.pushUI(p)); }
-        else if (state === 'go' && (st > 2 || players.every(p => times[p.id] != null || early.has(p.id)))) {
-          state = 'done'; st = 0; const ord = Object.entries(times).sort((a, b) => a[1] - b[1]); ord.forEach(([id, t], i) => { pts[id] += Math.max(1, 3 - i); if (best[id] == null || t < best[id]) best[id] = t; }); early.forEach(id => pts[id] -= 1); players.forEach(p => HOST.pushUI(p));
-        } else if (state === 'done' && st > 2.2) next();
+      ui(p) { const r = R.find(r => r.p === p); return { type: 'tap', k: light + (r.stun > 0 ? 's' : ''), label: r.fin ? `Drüben! Platz ${r.fin}` : r.stun > 0 ? 'Erwischt! Zurück …' : light === 'green' ? 'GRÜN: LAUF!' : light === 'yellow' ? 'GELB: BREMSEN' : 'ROT: NICHT BEWEGEN', red: light === 'red', locked: !!r.fin || r.stun > 0 }; },
+      input(p, d) {
+        if (d.a !== 'tap' && d.a !== 'btn' && d.a !== 'shake') return; const r = R.find(r => r.p === p); if (r.fin || r.stun > 0 || !started) return;
+        if (light === 'red' && lt > .3) { r.caught++; r.stun = 1.6; r.x = Math.max(0, r.x - LEN * .18); r.v = 0; Audio.sfx.siren(); vib(p, [300, 80, 300]); HOST.pushUI(p); return; }
+        r.v = Math.min(r.v + (light === 'yellow' ? 26 : 34), 260); r.taps++;
       },
-      result() { const order = MG.rankBy(players, p => pts[p.id] * 10 - (best[p.id] || 2)); const scores = {}; players.forEach(p => scores[p.id] = `${pts[p.id]} Punkte` + (best[p.id] != null ? ` · bestes ${Math.round(best[p.id] * 1000)} ms` : '')); const recs = players.filter(p => best[p.id] != null).map(p => ({ key: 'reflex', label: 'Ampel-Duell (Reaktion)', v: Math.round(best[p.id] * 1000), p, low: true })); return { order, scores, records: recs }; },
+      botTick(p, dt) { const r = R.find(r => r.p === p); p._tc = (p._tc || 0) + dt; const rate = light === 'green' ? 7 : light === 'yellow' ? 3 : (lt < .3 ? 2 : 0); if (light === 'red' && lt > .3 && Math.random() < dt * .06) I.input(p, { a: 'tap' }); if (rate && p._tc > 1 / rate) { p._tc = 0; I.input(p, { a: 'tap' }); } },
+      start() { started = true; setLight('green'); },
+      update(dt) {
+        I.t += dt; elapsed += dt; lt += dt; if (lt > ldur) setLight(light === 'green' ? 'yellow' : light === 'yellow' ? 'red' : 'green');
+        for (const r of R) { if (r.stun > 0) { r.stun -= dt; if (r.stun <= 0) HOST.pushUI(r.p); } r.v *= Math.pow(.12, dt); if (!r.fin) { r.x += r.v * dt; if (r.x >= LEN) { r.x = LEN; r.fin = ++finN; Audio.sfx.ding(); HOST.pushUI(r.p); } } }
+        if (finN >= R.length || elapsed > DUR || (finN >= 1 && finN >= R.length - 1)) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => { const r = R.find(r => r.p === p); return r.fin ? 10000 - r.fin : r.x; }); const scores = {}; R.forEach(r => scores[r.p.id] = r.fin ? `Drüben als ${r.fin}. · ${r.caught}× erwischt` : `${Math.round(r.x / LEN * 100)} % · ${r.caught}× erwischt`); return { order, scores, records: [] }; },
       scene() {
-        const cam = R3.orthoCam({ target: [0, 60, 0], yaw: .35, pitch: .35, size: 260 }); const L = []; const n = players.length;
-        MG.box(0, -10, 0, 1600, 10, 900, { t: .45 }); for (let k = -6; k <= 6; k++) MG.box(k * 40, 0, 60, 22, .6, 120, { t: 1, noCast: true });
-        MG.box(0, 0, -260, 1600, 220, 60, { t: .6 }); MG.box(0, .5, -10, 1600, .6, 6, { t: .95, noCast: true });
-        MG.cyl(-140, 0, -40, 4, 160, { t: .3 }); MG.box(-140, 150, -40, 36, 100, 30, { t: .2, cham: true });
-        const col = state === 'go' ? 2 : state === 'red' ? (st > goAt - .8 ? 1 : 0) : 0;
-        [[1, .2, .2], [1, .8, .2], [.3, 1, .5]].forEach((c, i) => { const on = i === col || (state === 'red' && i === 0); MG.ball(-140, 230 - i * 30, -24, 11, { tint: on ? [...c, 1] : [.15, .15, .15, 1], emis: on ? c : null }); if (on) { L.push({ x: -140, y: 230 - i * 30, z: 10, r: 420, c, i: 2.4 }); R3.glow(PROPS.M.sphere, MG.m(-140, 230 - i * 30, -20, 0, 26), { tint: [...c, .5] }); } });
-        players.forEach((p, i) => { const x = (i - (n - 1) / 2) * 70; const gone = times[p.id] != null; const z = gone ? -10 + Math.min(1, (state === 'go' ? st - times[p.id] : 1)) * 100 : -30; AV.draw(p.av, x, 0, early.has(p.id) ? -60 : z, 1.2, { t: I.t, ry: 0, mood: early.has(p.id) ? 'sad' : gone ? 'run' : 'phone', ph: I.t * 12, col: p.col, seed: p.seed }); L.push({ x, y: 70, z: 30, r: 120, c: MG.col(p), i: .8 }); });
-        return MG.env(cam, L, { shadowR: 600 });
+        const n = players.length, lane = 90, W = n * lane; const lead = Math.max(...R.map(r => r.x)); const cam = R3.orthoCam({ target: [0, 60, clamp(lead + 150, 450, LEN - 250)], yaw: .45, pitch: .5, size: 560 }); const L = [];
+        MG.box(0, -10, LEN / 2, 2200, 10, LEN + 700, { t: .3 }); for (let z = 40; z < LEN; z += 70) MG.box(0, 0, z, W + 60, .8, 34, { t: .95, noCast: true });
+        MG.box(0, 0, -120, 2200, 14, 200, { t: .55 }); MG.box(0, 0, LEN + 140, 2200, 14, 220, { t: .55 });
+        const lx = W / 2 + 90, lz = LEN + 60; MG.cyl(lx, 0, lz, 8, 300, { t: .25 }); MG.box(lx, 250, lz, 70, 180, 50, { t: .15, cham: true }); MG.box(-lx, 0, lz + 40, 220, 60, 90, { t: .7 });
+        const ci = light === 'red' ? 0 : light === 'yellow' ? 1 : 2; [[1, .15, .15], [1, .75, .15], [.3, 1, .5]].forEach((c, i) => { const on = i === ci; MG.ball(lx, 390 - i * 50, lz - 28, 18, { tint: on ? [...c, 1] : [.12, .12, .12, 1], emis: on ? c : null }); MG.ball(lx, 390 - i * 50, lz + 28, 18, { tint: on ? [...c, 1] : [.12, .12, .12, 1], emis: on ? c : null }); if (on) R3.glow(PROPS.M.sphere, MG.m(lx, 390 - i * 50, lz + 30, 0, 40), { tint: [...c, .35] }); if (on) { L.push({ x: lx, y: 300, z: lz - 160, r: 900, c, i: 1.1 }); R3.glow(PROPS.M.sphere, MG.m(lx, 390 - i * 50, lz - 30, 0, 40), { tint: [...c, .35] }); } });
+        AV.draw({ sp: 0, fur: 2, top: 3, shade: 4, hat: 1, acc: 2 }, lx + 70, 14, lz + 20, 1.3, { t: I.t, ry: Math.PI + Math.sin(I.t * .7) * .4, mood: light === 'red' ? 'phone' : 'idle', col: 7, seed: 3 });
+        R.forEach((r, i) => { const x = (i - (n - 1) / 2) * lane; MG.disc(x, 1.5, LEN, 34, MG.colA(r.p, .35)); AV.draw(r.p.av, x, 0, r.x, 2, { t: I.t, ry: 0, mood: r.fin ? 'cheer' : r.stun > 0 ? 'sad' : r.v > 30 ? 'run' : 'idle', ph: r.x * .06, col: r.p.col, seed: r.p.seed }); L.push({ x, y: 80, z: r.x + 20, r: 160, c: MG.col(r.p), i: .9 }); });
+        return MG.env(cam, L, { shadowR: 1400, shadowCenter: [0, 0, LEN / 2] });
       },
       hud(c) {
-        MG.chips(c, players, p => pts[p.id] + ' Pkt'); G.panel(c, 30, 100, 220, 60, 4); G.text(c, `RUNDE ${Math.min(round, N)}/${N}`, 50, 130, 26, '#fff', 'left', null);
-        if (state === 'go') G.big(c, 'GRÜN!', st, LW, LH * .6, '#9fffb4');
-        if (state === 'done') { const ord = Object.entries(times).sort((a, b) => a[1] - b[1]); ord.slice(0, 4).forEach(([id, t], i) => { const p = players.find(q => q.id == id); G.panel(c, LW / 2 - 220, 380 + i * 64, 440, 54, 4); G.text(c, `${i + 1}. ${p.name.toUpperCase()}`, LW / 2 - 200, 407 + i * 64, 26, '#fff', 'left', null); G.m(c, Math.round(t * 1000) + ' ms', LW / 2 + 200, 407 + i * 64, 22, '#fff', 'right'); }); if (early.size) G.t(c, 'Zu früh: ' + [...early].map(id => players.find(q => q.id == id).name).join(', '), LW / 2, 380 + Math.min(4, ord.length) * 64 + 30, 22, '#ff8a8a', 'center'); }
+        MG.chips(c, players, p => { const r = R.find(r => r.p === p); return r.fin ? `DRÜBEN ${r.fin}.` : Math.round(r.x / LEN * 100) + ' %' + (r.caught ? ` · ${r.caught}×🚨` : ''); }); MG.timer(c, DUR - elapsed, DUR);
+        const txt = light === 'green' ? 'GRÜN: LAUFEN!' : light === 'yellow' ? 'GELB: BREMSEN!' : 'ROT: STILLHALTEN!'; const col = light === 'green' ? '#9fffb4' : light === 'yellow' ? '#ffd77a' : '#ff6a6a';
+        G.text(c, txt, LW / 2, LH - 90, 64, col, 'center');
+        const s = LW / R3.cw; R.forEach(r => { if (r.stun > 0) { const n = players.length, i = R.indexOf(r); const [x, y] = R3.project((i - (n - 1) / 2) * 90, 170, r.x); G.text(c, 'ERWISCHT!', x * s, y * s, 30, '#ff6a6a', 'center'); } });
       }
     };
     return I;

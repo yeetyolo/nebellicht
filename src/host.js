@@ -39,7 +39,7 @@ const HOST = {
   players: [], scene: 'boot', board: null, cam: { x: 1200, z: 750, zoom: .5 }, camT: { x: 1200, z: 750, zoom: .5 }, banners: [], seq: 1,
   round: 0, rounds: 10, mode: 30, cloutNode: null, mg: null, mgState: null, trans: 0, transDir: 0, shakeAmt: 0, fast: 1, ready: false, ticker: [], tickX: 0, clock: 0,
   async init() {
-    this.glc = document.getElementById('gl'); this.cv = document.getElementById('cv'); this.c = this.cv.getContext('2d');
+    this.glc = document.getElementById('gl'); this.cv = document.getElementById('cv'); this.c = this.cv.getContext('2d'); this.initTouch();
     if (NET.qs.has('fast')) this.fast = +NET.qs.get('fast') || 4;
     window.addEventListener('resize', () => this.resize()); this.resize();
     this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
@@ -51,12 +51,35 @@ const HOST = {
   },
   resize() { const d = Math.min(window.devicePixelRatio || 1, 2); this.dpr = d; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.cv.style.width = innerWidth + 'px'; this.cv.style.height = innerHeight + 'px'; if (R3.ok) R3.resize(innerWidth, innerHeight); },
   get cw() { return innerWidth; }, get ch() { return innerHeight; },
+  initTouch() {
+    const cv = this.cv, P = new Map(); let g = null; let lastTap = 0;
+    const ok = () => this.scene === 'board' || this.scene === 'final';
+    const start = () => { const c = this.userCam || { x: this.cam.x, z: this.cam.z, zoom: this.cam.zoom }; const pts = [...P.values()]; const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length; const d = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0; g = { cx, cy, d, x: c.x, z: c.z, zoom: c.zoom }; this.userCam = { x: c.x, z: c.z, zoom: c.zoom, t: now(), down: true }; };
+    const clampU = u => { const o = this.overviewZ(); u.zoom = clamp(u.zoom, o * .85, o * 4); u.x = clamp(u.x, 0, CITY.W); u.z = clamp(u.z, 0, CITY.H); };
+    cv.addEventListener('pointerdown', e => { if (!ok()) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) { } start(); const t = now(); if (P.size === 1 && t - lastTap < .3) { this.userCam = null; g = null; } lastTap = t; });
+    cv.addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !g || !this.userCam) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY }); const pts = [...P.values()]; const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length; const U = this.userCam;
+      if (pts.length > 1 && g.d > 10) { const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y); U.zoom = g.zoom * d / g.d; }
+      U.x = g.x - (cx - g.cx) / U.zoom; U.z = g.z - (cy - g.cy) / (U.zoom * .82); clampU(U); U.t = now(); });
+    const end = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (this.userCam) { this.userCam.t = now(); this.userCam.down = P.size > 0; } if (P.size) start(); else g = null; if (this.userCam && P.size) this.userCam.down = true; };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', e => { if (!ok()) return; e.preventDefault(); const c = this.userCam || { x: this.cam.x, z: this.cam.z, zoom: this.cam.zoom }; const U = this.userCam = { ...c, t: now(), down: false }; U.zoom *= Math.exp(-e.deltaY * .0015); clampU(U); }, { passive: false });
+  },
+  // adaptive render resolution: keep ~30-60 fps on tablets with big high-dpi screens
+  autoQuality(raw) {
+    if (!R3.ok || NET.qs.has('noauto')) return; const Q = this.q || (this.q = { avg: 16, t: 0, cap: 1 });
+    if (raw > 0 && raw < .5) Q.avg = Q.avg * .93 + raw * 1000 * .07; Q.t += raw;
+    const px = (R3.cw * R3.dpr) * (R3.ch * R3.dpr); Q.cap = Math.min(1, Math.sqrt(2.4e6 / Math.max(1, px)));
+    if (!Q.init) { Q.init = 1; R3.setScale(Q.cap); }
+    if (Q.t < 1.5) return; Q.t = 0; let s = R3.scale;
+    if (Q.avg > 26 && s > .5) s = Math.max(.5, s * .87); else if (Q.avg < 15 && s < Q.cap) s = Math.min(Q.cap, s * 1.08); else return;
+    if (Math.abs(s - R3.scale) > .01) R3.setScale(s);
+  },
   overviewZ() { return Math.min(this.cw / 2500, (this.ch - 40) / 1560); },
   focus(x, z, zk = 2.6) { this.camT = { x, z: z - 20, zoom: this.overviewZ() * zk }; },
   overview(snap) { this.camT = { x: CITY.W / 2, z: CITY.H / 2 - 10, zoom: this.overviewZ() }; if (snap) this.cam = { ...this.camT }; },
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
   pickCloutNode(exclude) { const cands = this.board.nodes.filter(n => ['plus', 'event', 'minus', 'card'].includes(n.type) && n.id !== exclude && !this.players.some(p => p.node === n.id) && n.next.length === 1); return pick(cands).id; },
-  news(s) { this.ticker.push(s); if (this.ticker.length > 14) this.ticker.shift(); },
+  news(s) { this.ticker.push(s); if (this.ticker.length > 14) this.ticker.shift(); this.toastQ = this.toastQ || []; this.toastQ.push(s); if (this.toastQ.length > 3) this.toastQ.shift(); },
   /* ---------- networking ---------- */
   onMsg(cid, d) {
     let p = this.players.find(p => p.cid === cid);
@@ -380,15 +403,18 @@ const HOST = {
   },
   /* ---------- loop ---------- */
   loop(ts) {
-    const dt = Math.min(.05, (ts - this.last) / 1000) * (this.fast > 1 ? Math.min(this.fast, 3) : 1); this.last = ts;
+    const raw = (ts - this.last) / 1000; const dt = Math.min(.05, raw) * (this.fast > 1 ? Math.min(this.fast, 3) : 1); this.last = ts;
+    this.autoQuality(raw);
     try { this.update(dt); this.draw(); } catch (e) { console.error(e); }
     requestAnimationFrame(t => this.loop(t));
   },
   update(dt) {
     if (!this.ready) return;
-    FX.update(dt); this.tickX += dt * 70;
+    FX.update(dt); this.tickX += dt; if (this.toast) { this.toast.t += dt; if (this.toast.t > 7) this.toast = null; } if (!this.toast && this.toastQ && this.toastQ.length) { this.toast = { s: this.toastQ.shift(), t: 0 }; Audio.sfx.radio(); } if (this.scene === 'board' && this.tickX > 45) { this.tickX = 0; this.news(pick(NEWS)); }
     if (this.scene !== 'mg') CITY.update(dt, this.scene === 'board' || this.scene === 'final' ? this.players : []);
-    const k = Math.min(1, dt * 2.4); this.cam.x = lerp(this.cam.x, this.camT.x, k); this.cam.z = lerp(this.cam.z, this.camT.z, k); this.cam.zoom = lerp(this.cam.zoom, this.camT.zoom, k);
+    const U = this.userCam, uOn = U && (this.scene === 'board' || this.scene === 'final') && (U.down || now() - U.t < 8);
+    if (uOn) { this.camT = { x: U.x, z: U.z, zoom: U.zoom }; } else if (U) this.userCam = null;
+    const k = Math.min(1, dt * (uOn && U.down ? 14 : 2.4)); this.cam.x = lerp(this.cam.x, this.camT.x, k); this.cam.z = lerp(this.cam.z, this.camT.z, k); this.cam.zoom = lerp(this.cam.zoom, this.camT.zoom, k);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.5); this.flashT = Math.max(0, (this.flashT || 0) - dt);
     this.banners.forEach(b => b.t += dt); this.banners = this.banners.filter(b => b.t < b.dur + .4);
     if (this.transDir) this.trans = clamp(this.trans + dt / .7, 0, 1);
@@ -399,7 +425,7 @@ const HOST = {
     if (this.scene === 'mg' && this.mgState) {
       const ms = this.mgState; ms.t += dt; const I = this.mg.inst;
       if (I && I.idle && ms.phase !== 'play') I.idle(dt);
-      if (ms.phase === 'play' && I) { for (const p of this.mg.players) if (p.bot || !p.connected) try { I.botTick(p, dt); } catch (e) { console.error(e); } I.update(dt); if (I.done && this.mgDone) { const r = this.mgDone; this.mgDone = null; r(); } }
+      if (ms.phase === 'play' && I) { const k = ['drive', 'brawl', 'paint', 'stick', 'aim'].includes(this.mg.def.ctrl) ? (NET.qs.has('tempo') ? +NET.qs.get('tempo') : .8) : 1; const gdt = dt * k; for (const p of this.mg.players) if (p.bot || !p.connected) try { I.botTick(p, gdt); } catch (e) { console.error(e); } I.update(gdt); if (I.done && this.mgDone) { const r = this.mgDone; this.mgDone = null; r(); } }
     }
   },
   playerLights() {
@@ -447,7 +473,7 @@ const HOST = {
     if (this.story) this.drawStory(c, cw, ch);
     if (this.roulette) this.drawRoulette(c, cw, ch);
     if (this.podium) this.drawPodium(c, cw, ch);
-    if (this.scene === 'board' || this.scene === 'lobby' || this.scene === 'final') this.drawTicker(c, cw, ch);
+    if (this.scene === 'board' || this.scene === 'final') this.drawToast(c, cw, ch);
   },
   drawPieces() {
     const groups = {}; this.players.forEach(p => { (groups[p.node] = groups[p.node] || []).push(p); }); const t = CITY.S.t;
@@ -510,10 +536,14 @@ const HOST = {
     if (this.finaleAnnounced) { G.panel(c, 356, 14, 150, 54, 4, 'rgba(120,10,30,.85)'); G.text(c, 'LAST CALL ×2', 431, 41, 22, '#fff', 'center', null); }
     const onAir = (Math.sin(t * 3) > 0); G.panel(c, cw - 196, 14, 180, 54, 4); c.fillStyle = onAir ? '#ff3a4a' : '#5a1a20'; c.beginPath(); c.arc(cw - 176, 41, 7, 0, TAU); c.fill(); G.text(c, 'ON AIR', cw - 160, 34, 18, '#fff', 'left', null); G.m(c, 'HIT-RADIO 66,6', cw - 160, 54, 12, '#aaa');
   },
-  drawTicker(c, cw, ch) {
-    const h = 26, y = ch - h; c.fillStyle = 'rgba(8,8,9,.92)'; c.fillRect(0, y, cw, h); c.fillStyle = '#fff'; c.fillRect(0, y, 96, h); G.text(c, 'HIT NEWS', 48, y + h / 2 + 1, 16, '#000', 'center', null);
-    const txt = this.ticker.join('   +++   ') + '   +++   '; c.font = `600 14px ${FONT_T}`; const tw = c.measureText(txt).width || 1; const off = this.tickX % tw;
-    c.save(); c.beginPath(); c.rect(100, y, cw - 100, h); c.clip(); G.t(c, txt, 104 - off, y + h / 2 + 1, 14, '#ddd'); G.t(c, txt, 104 - off + tw, y + h / 2 + 1, 14, '#ddd'); c.restore();
+  drawToast(c, cw, ch) {
+    if (this.userCam) { const tx = 'FREIE KAMERA · Doppeltippen = zurück zum Spiel'; c.font = `700 14px ${FONT_T}`; const w = c.measureText(tx).width + 30; G.panel(c, cw / 2 - w / 2, 20, w, 32, 16, 'rgba(10,10,12,.8)', 'rgba(255,255,255,.2)'); G.t(c, tx, cw / 2, 37, 14, '#fff', 'center', 700); }
+    const T = this.toast; if (!T) return; const k = clamp(T.t / .35, 0, 1) * (1 - clamp((T.t - 6.4) / .6, 0, 1)); if (k <= 0) return;
+    const w = Math.min(420, cw * .4), x = cw - 16 - w, y = 76 + (1 - ease.out(Math.min(1, T.t / .35))) * -20;
+    c.save(); c.globalAlpha = k; c.font = `500 15px ${FONT_T}`; const words = T.s.split(' '); const lines = []; let ln = '';
+    for (const wd of words) { const tt = ln ? ln + ' ' + wd : wd; if (c.measureText(tt).width > w - 28 && ln) { lines.push(ln); ln = wd; } else ln = tt; } if (ln) lines.push(ln);
+    const h = 34 + lines.length * 20; G.panel(c, x, y, w, h, 4, 'rgba(10,10,12,.86)', 'rgba(255,255,255,.12)'); c.fillStyle = '#ff3a4a'; c.fillRect(x, y, 4, h);
+    G.m(c, 'HIT-RADIO · MELDUNG', x + 16, y + 17, 11, '#ff8a94'); lines.forEach((l, i) => G.t(c, l, x + 16, y + 38 + i * 20, 15, '#eee', 'left', 500)); c.restore();
   },
   drawBanners(c, cw, ch) {
     const b = this.banners[this.banners.length - 1]; if (!b) return; const inT = clamp(b.t / .3, 0, 1), outT = clamp((b.t - b.dur) / .3, 0, 1); const k = ease.out(inT) * (1 - ease.in(outT));

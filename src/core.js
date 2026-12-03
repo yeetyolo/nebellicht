@@ -62,7 +62,7 @@ const Audio = (() => {
     master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(ac.destination);
     const comp = ac.createDynamicsCompressor(); comp.connect(master);
     sfxGain = ac.createGain(); sfxGain.gain.value = .55; sfxGain.connect(comp);
-    musicGain = ac.createGain(); musicGain.gain.value = .16; musicGain.connect(comp);
+    musicGain = ac.createGain(); musicGain.gain.value = .42; musicGain.connect(comp);
     ambGain = ac.createGain(); ambGain.gain.value = .0; ambGain.connect(comp);
     // city ambience: low traffic rumble + distant hiss, slow swell
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -74,7 +74,7 @@ const Audio = (() => {
     src.connect(f); f.connect(wg); wg.connect(ambGain); src.start(); lfo.start();
     // vinyl crackle bed for the lo-fi radio
     const cb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), cd = cb.getChannelData(0); for (let i = 0; i < cd.length; i++) cd[i] = Math.random() < .0009 ? (Math.random() * 2 - 1) : (Math.random() * 2 - 1) * .012;
-    const cs = ac.createBufferSource(); cs.buffer = cb; cs.loop = true; const cf = ac.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1800; const cg = ac.createGain(); cg.gain.value = .5; cs.connect(cf); cf.connect(cg); cg.connect(musicGain); cs.start();
+    const cs = ac.createBufferSource(); cs.buffer = cb; cs.loop = true; const cf = ac.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1800; const cg = ac.createGain(); cg.gain.value = .22; cs.connect(cf); cf.connect(cg); cg.connect(musicGain); cs.start();
     // music lowpass (radio warmth)
     musicLP = ac.createBiquadFilter(); musicLP.type = 'lowpass'; musicLP.frequency.value = 2600; musicLP.connect(musicGain);
     started = true;
@@ -166,7 +166,7 @@ const Audio = (() => {
   return {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
     music(m) { mood = m; if (!ac) return; if (!musicTimer) musicTick(); },
-    amb(v) { if (ambGain) ambGain.gain.setTargetAtTime(muted ? 0 : v, ac.currentTime, .5); },
+    amb(v) { if (ambGain) ambGain.gain.setTargetAtTime(muted ? 0 : v * .28, ac.currentTime, .5); },
     toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .8; return muted; },
     get muted() { return muted; }, get started() { return started; }
   };
