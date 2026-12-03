@@ -276,59 +276,85 @@ MG.reg({
   }
 });
 
-/* ---------- Dachartillerie (simultaneous top-down artillery) ---------- */
+/* ---------- Farb-Artillerie (arcade: everyone fires at will, paint the roofscape) ---------- */
 MG.reg({
-  id: 'cannon', name: 'Dachartillerie', icon: '🎯', tag: 'Zielen · Alle schießen gleichzeitig', minP: 2, ctrl: 'aim', gest: ['aim'],
-  story: 'Nachbarschaftsstreit, Eskalationsstufe 9: Jeder hat eine Wasserbomben-Kanone auf dem Dach. Alle zielen gleichzeitig, alle feuern gleichzeitig. Der Wind ist auf niemandes Seite.',
-  howto: 'Auf dem Handy ziehen und loslassen: Richtung und Kraft wie bei einer Zwille. Dann fliegen alle Bomben gleichzeitig. Treffer auf fremde Dächer geben Punkte. 4 Salven, achte auf den Wind.',
+  id: 'cannon', name: 'Farb-Artillerie', icon: '🎯', tag: 'Zielen · Dauerfeuer · Karte bemalen', minP: 2, ctrl: 'aim', gest: ['aim'],
+  story: 'Das größte Flachdach von Hit. Jeder hat eine Farbkanone, niemand hat eine Genehmigung. Wem am Ende die meiste Fläche gehört, der gewinnt. Der Wind dreht alle zehn Sekunden.',
+  howto: 'Auf dem Handy ziehen und loslassen wie bei einer Zwille: Richtung und Kraft. Danach kurz nachladen und sofort wieder schießen. Farbe übermalt fremde Farbe. Wer eine fremde Kanone trifft, legt sie kurz lahm. Wer am Ende die meiste Fläche hat, gewinnt.',
   create(players) {
-    const VOL = 4, AIMT = 9; const n = players.length; const B = players.map((p, i) => { const a = i / n * TAU + .4; return { p, x: Math.cos(a) * 640, z: Math.sin(a) * 300, hp: 100, dealt: 0, aim: null, locked: false }; });
-    const deco = []; { let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 60; i++) { const x = (r() * 2 - 1) * 900, z = (r() * 2 - 1) * 480; if (B.some(b => Math.hypot(b.x - x, b.z - z) < 140)) continue; deco.push({ x, z, w: 60 + r() * 80, d: 60 + r() * 80, h: 20 + r() * 90, t: .45 + r() * .35 }); } }
-    let vol = 0, phase = 'aim', pt = 0, wind = [0, 0]; const shells = [], booms = [];
-    function newVolley() { vol++; phase = 'aim'; pt = 0; wind = [rnd(-1, 1) * 90, rnd(-1, 1) * 50]; B.forEach(b => { b.locked = false; b.aim = b.aim || { x: 0, y: -.6 }; }); players.forEach(p => HOST.pushUI(p)); }
-    const land = (b) => { const a = b.aim; const m = clamp(Math.hypot(a.x, a.y), 0, 1); const ang = Math.atan2(a.x, a.y); const d = 120 + m * 1000; return [b.x - Math.sin(ang) * d + wind[0], b.z - Math.cos(ang) * d * .9 + wind[1]]; };
-    function fire() { phase = 'fly'; pt = 0; Audio.sfx.cannon(); HOST.shake(.25); B.forEach(b => { if (!b.aim) return; const [tx, tz] = land(b); shells.push({ b, x0: b.x, z0: b.z, tx, tz, t: 0, T: 1.6 + Math.hypot(tx - b.x, tz - b.z) / 1600 }); }); players.forEach(p => HOST.pushUI(p)); }
-    newVolley();
+    const DUR = 50, RELOAD = 1.1, MW = 2000, MD = 1120, CS = 40, GX = MW / CS, GZ = MD / CS; const n = players.length;
+    const grid = new Int8Array(GX * GZ).fill(-1);
+    const B = players.map((p, i) => { const a = i / n * TAU + .4; return { p, i, x: Math.cos(a) * 760, z: Math.sin(a) * 400, aim: { x: -Math.cos(a) * .5, y: -Math.sin(a) * .5 }, rl: 0, stun: 0, shots: 0, hits: 0, cells: 0 }; });
+    let el = 0, wind = [0, 0], windT = 0; const shells = [], booms = [], splats = []; let mesh = null, dirty = false;
+    const newWind = () => { wind = [rnd(-1, 1) * 120, rnd(-1, 1) * 70]; windT = 0; };
+    newWind();
+    const land = (b, a) => { const m = clamp(Math.hypot(a.x, a.y), 0, 1); const ang = Math.atan2(a.x, a.y); const d = 60 + m * 1650; return [clamp(b.x - Math.sin(ang) * d + wind[0] * m, -MW / 2 - 60, MW / 2 + 60), clamp(b.z - Math.cos(ang) * d * .9 + wind[1] * m, -MD / 2 - 60, MD / 2 + 60)]; };
+    const count = () => { B.forEach(b => b.cells = 0); for (const o of grid) if (o >= 0) B[o].cells++; };
+    const pct = b => Math.round(b.cells / grid.length * 100);
+    function paint(b, x, z, r) {
+      for (let gz = 0; gz < GZ; gz++) for (let gx = 0; gx < GX; gx++) { const cx = -MW / 2 + (gx + .5) * CS, cz = -MD / 2 + (gz + .5) * CS; if (Math.hypot(cx - x, cz - z) < r) grid[gz * GX + gx] = b.i; }
+      const pc = pRGB(b.p.col, 52, 80);
+      splats.push({ x, z, r, c: pc, rot: rnd(TAU), drops: Array.from({ length: 6 }, () => { const a = rnd(TAU), d = r * rnd(.9, 1.5); return [Math.cos(a) * d, Math.sin(a) * d, r * rnd(.1, .22)]; }) });
+      if (splats.length > 420) splats.shift(); dirty = true; count();
+    }
+    function rebuild() {
+      if (mesh) R3.free(mesh); const g = new GB(); let y = 1.2;
+      for (const s of splats) { g.color(...s.c, 0); for (let k = 0; k < 3; k++) g.decal(s.x, y, s.z, s.r * 1.55, s.r * 1.55, null, s.rot + k * Math.PI / 6); y += .002; for (const [dx, dz, rr] of s.drops) g.decal(s.x + dx, y, s.z + dz, rr * 2, rr * 2, null, s.rot); y += .002; }
+      mesh = R3.mesh(g); dirty = false;
+    }
+    function fire(b, a) {
+      if (b.rl > 0 || b.stun > 0) return; b.aim = a; b.rl = RELOAD; b.shots++; const [tx, tz] = land(b, a);
+      shells.push({ b, x0: b.x, z0: b.z, tx, tz, t: 0, T: .65 + Math.hypot(tx - b.x, tz - b.z) / 1900 }); Audio.sfx.cannon();
+    }
     const I = {
       t: 0, done: false,
-      ui(p) { const b = B.find(b => b.p === p); return { type: 'aim', k: vol, locked: b.locked || phase !== 'aim', label: phase === 'aim' ? (b.locked ? 'Geladen. Warte auf die anderen …' : `Salve ${vol}/${VOL}: Ziehen und loslassen`) : 'FEUER!', wind: [Math.round(wind[0]), Math.round(wind[1])], hp: b.hp }; },
-      input(p, d) { const b = B.find(b => b.p === p); if (phase !== 'aim' || b.locked) return; if (d.a === 'aim') { b.aim = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1) }; } if (d.a === 'fire') { b.aim = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1) }; b.locked = true; Audio.sfx.click(); HOST.pushUI(p); } },
+      ui(p) { const b = B.find(b => b.p === p); return { type: 'aim', k: 'c' + (b.stun > 0 ? 's' : 'a'), rapid: true, reload: RELOAD * 1000, locked: b.stun > 0, label: b.stun > 0 ? 'Eingesaut! Kanone tropft …' : 'Ziehen, loslassen, nachladen, wieder!', wind: [Math.round(wind[0]), Math.round(wind[1])], foot: `Deine Fläche: ${pct(b)} %` }; },
+      input(p, d) { const b = B.find(b => b.p === p); if (d.a === 'aim') b.aim = { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1) }; if (d.a === 'fire') fire(b, { x: clamp(+d.x || 0, -1, 1), y: clamp(+d.y || 0, -1, 1) }); },
       botTick(p, dt) {
-        const b = B.find(b => b.p === p); if (phase !== 'aim' || b.locked) return; if (!b.botT) { const ts = B.filter(o => o !== b); b.bt = pick(ts); b.botT = rnd(1.5, 5); }
-        if (pt > b.botT) { const tx = b.bt.x - wind[0] + rnd(-70, 70), tz = b.bt.z - wind[1] + rnd(-50, 50); const dx = b.x - tx, dz = (b.z - tz) / .9; const d = Math.hypot(dx, dz); const m = clamp((d - 120) / 1000, 0, 1); const ang = Math.atan2(dx, dz); b.aim = { x: Math.sin(ang) * m, y: Math.cos(ang) * m }; b.locked = true; b.botT = 0; }
+        const b = B.find(b => b.p === p); if (b.rl > 0 || b.stun > 0) return; b.bw = (b.bw || rnd(.2, 1)) - dt; if (b.bw > 0) return; b.bw = rnd(.3, 1.1);
+        let tx, tz; if (Math.random() < .15) { const o = pick(B.filter(o => o !== b)); tx = o.x; tz = o.z; } else { for (let k = 0; k < 12; k++) { const gi = irnd(0, grid.length - 1); if (grid[gi] !== b.i) { tx = -MW / 2 + (gi % GX + .5) * CS; tz = -MD / 2 + (Math.floor(gi / GX) + .5) * CS; break; } } if (tx === undefined) { tx = rnd(-800, 800); tz = rnd(-450, 450); } }
+        // invert land(): aim so that landing ≈ target, ignoring wind's dependence on m (one refinement step)
+        let a = { x: 0, y: 0 }; for (let it = 0; it < 2; it++) { const m = clamp(Math.hypot(a.x, a.y), .2, 1); const dx = b.x - (tx - wind[0] * m), dz = (b.z - (tz - wind[1] * m)) / .9; const d = Math.hypot(dx, dz); const mm = clamp((d - 60) / 1650, 0, 1); const ang = Math.atan2(dx, dz); a = { x: Math.sin(ang) * mm, y: Math.cos(ang) * mm }; }
+        a.x += rnd(-.04, .04); a.y += rnd(-.04, .04); fire(b, a);
       },
       update(dt) {
-        I.t += dt; pt += dt;
-        if (phase === 'aim' && (pt > AIMT || B.every(b => b.locked))) { B.forEach(b => b.locked = true); fire(); }
-        if (phase === 'fly') {
-          for (let i = shells.length - 1; i >= 0; i--) { const s = shells[i]; s.t += dt; if (s.t >= s.T) { shells.splice(i, 1); booms.push({ x: s.tx, z: s.tz, t: 0 }); Audio.sfx.splash(); HOST.shake(.3);
-            for (const o of B) { const d = Math.hypot(o.x - s.tx, o.z - s.tz); if (d < 120) { const dmg = Math.round(d < 45 ? 35 : 35 * (1 - (d - 45) / 75)); if (o === s.b) { o.hp -= Math.round(dmg / 2); s.b.dealt -= 5; } else { o.hp -= dmg; s.b.dealt += dmg; vib(o.p, [200]); FX.float(LW / 2, 220, `${s.b.p.name} trifft ${o.p.name}: ${dmg}`, '#fff', 36); } } } } }
-          if (!shells.length && pt > 1) { phase = 'wait'; pt = 0; }
+        I.t += dt; el += dt; windT += dt; if (windT > 10) { newWind(); players.forEach(p => HOST.pushUI(p)); Audio.sfx.whoosh(); }
+        for (const b of B) { b.rl = Math.max(0, b.rl - dt); if (b.stun > 0) { b.stun -= dt; if (b.stun <= 0) HOST.pushUI(b.p); } }
+        for (let i = shells.length - 1; i >= 0; i--) {
+          const s = shells[i]; s.t += dt; if (s.t < s.T) continue; shells.splice(i, 1); booms.push({ x: s.tx, z: s.tz, t: 0, c: MG.col(s.b.p) }); Audio.sfx.splat();
+          paint(s.b, s.tx, s.tz, rnd(85, 115));
+          for (const o of B) if (o !== s.b && o.stun <= 0 && Math.hypot(o.x - s.tx, o.z - s.tz) < 75) { o.stun = 2.5; s.b.hits++; vib(o.p, [250, 60, 120]); vib(s.b.p, [40, 30, 40]); HOST.shake(.25); FX.float(LW / 2, 220, `${s.b.p.name} saut ${o.p.name} ein!`, '#1c1b1a', 34); HOST.pushUI(o.p); }
         }
-        if (phase === 'wait' && pt > 1.6) { if (vol >= VOL) I.done = true; else newVolley(); }
-        for (const b of booms) b.t += dt; for (let i = booms.length - 1; i >= 0; i--) if (booms[i].t > 1.2) booms.splice(i, 1);
+        for (const bm of booms) bm.t += dt; for (let i = booms.length - 1; i >= 0; i--) if (booms[i].t > .8) booms.splice(i, 1);
+        if (dirty) rebuild();
+        if (el >= DUR && !shells.length) { I.done = true; if (mesh) { R3.free(mesh); mesh = null; } }
       },
-      result() { const order = MG.rankBy(players, p => { const b = B.find(b => b.p === p); return b.dealt * 1000 + b.hp; }); const scores = {}; B.forEach(b => scores[b.p.id] = `${b.dealt} Schaden`); return { order, scores, records: [] }; },
+      result() { count(); const order = MG.rankBy(players, p => { const b = B.find(b => b.p === p); return b.cells * 100 + b.hits; }); const scores = {}; B.forEach(b => scores[b.p.id] = `${pct(b)} % Fläche · ${b.hits} Treffer`); const best = B.slice().sort((a, b) => b.cells - a.cells)[0]; return { order, scores, records: [{ key: 'artillerie', label: 'Farb-Artillerie (% Fläche)', v: pct(best), p: best.p }] }; },
       scene() {
-        const cam = R3.orthoCam({ target: [0, 0, 10], yaw: 0, pitch: 1.2, size: 470 }); const L = [];
-        MG.box(0, -20, 0, 2100, 20, 1200, { t: .3 }); for (let x = -900; x <= 900; x += 300) MG.box(x, 0, 0, 70, 1, 1150, { t: .42, noCast: true }); for (let z = -450; z <= 450; z += 300) MG.box(0, 0, z, 2000, 1, 70, { t: .42, noCast: true });
-        for (const d of deco) MG.box(d.x, 0, d.z, d.w, d.h, d.d, { t: d.t });
+        const cam = R3.orthoCam({ target: [0, 0, 10], yaw: 0, pitch: 1.2, size: 640 }); const L = [];
+        MG.box(0, -30, 0, MW + 600, 30, MD + 500, { t: .55 }); MG.box(0, -2, 0, MW, 3, MD, { t: .74 });
+        for (let x = -MW / 2; x <= MW / 2; x += 200) MG.box(x, 0, 0, 2, 1.4, MD, { t: .66, noCast: true }); for (let z = -MD / 2; z <= MD / 2; z += 160) MG.box(0, 0, z, MW, 1.4, 2, { t: .66, noCast: true });
+        for (const [x, z] of [[-MW / 2 - 140, -300], [-MW / 2 - 160, 260], [MW / 2 + 150, -200], [MW / 2 + 140, 330], [-500, -MD / 2 - 140], [450, MD / 2 + 150], [0, -MD / 2 - 160]]) MG.box(x, 0, z, 120, 60, 90, { t: .8 });
+        if (mesh) R3.draw(mesh, null, { noCast: true });
         for (const b of B) {
-          const dead = b.hp <= 0; MG.box(b.x, 0, b.z, 170, 80, 150, { t: dead ? .3 : .85, cham: true }); MG.box(b.x, 80, b.z, 150, 6, 130, { tint: MG.pastel(b.p, .8), emis: MG.col(b.p, .12) });
-          const a = b.aim || { x: 0, y: -.6 }; const ang = Math.atan2(-a.x, -a.y); R3.draw(PROPS.M.cyl, MG.m(b.x, 100, b.z, ang + Math.PI, 12, 50, 12, -1.0), { tint: [.3, .3, .32, 1] }); MG.ball(b.x, 92, b.z, 22, { t: .4 });
-          AV.draw(b.p.av, b.x + 45, 86, b.z + 30, 1.1, { t: I.t, ry: ang, mood: phase === 'fly' ? 'cheer' : b.locked ? 'idle' : 'phone', col: b.p.col, seed: b.p.seed });
-          L.push({ x: b.x, y: 200, z: b.z, r: 280, c: MG.col(b.p), i: 1.2 });
-          if (phase === 'aim' && b.aim) { const [tx, tz] = land(b); const steps = 10; for (let k = 1; k <= steps; k++) { const u = k / steps; const x = lerp(b.x, tx, u), z = lerp(b.z, tz, u), y = 90 + Math.sin(u * Math.PI) * 160; R3.glow(PROPS.M.sphere, MG.m(x, y, z, 0, 4), { tint: MG.colA(b.p, b.locked ? .4 : .9) }); } MG.disc(tx, 3, tz, 50, MG.colA(b.p, .5)); }
+          const st = b.stun > 0; MG.cyl(b.x, 0, b.z, 70, 30, { tint: MG.pastel(b.p, .5) });
+          const a = b.aim || { x: 0, y: -.6 }; const ang = Math.atan2(-a.x, -a.y); const kick = b.rl > RELOAD - .15 ? 8 : 0;
+          R3.draw(PROPS.M.cyl, MG.m(b.x, 52, b.z, ang + Math.PI, 13, 56 - kick, 13, -1.0 + (st ? .5 : 0)), { tint: st ? [...MG.col(b.p), 1] : [.35, .35, .37, 1] }); MG.ball(b.x, 44, b.z, 24, { t: .5 });
+          AV.draw(b.p.av, b.x + 48, 30, b.z + 32, 1.15, { t: I.t, ry: ang, mood: st ? 'sad' : b.rl > 0 ? 'cheer' : 'phone', col: b.p.col, seed: b.p.seed });
+          if (b.rl <= 0 && !st) { const [tx, tz] = land(b, a); MG.disc(tx, 3, tz, 40, MG.colA(b.p, .45)); }
         }
-        for (const s of shells) { const u = s.t / s.T; const x = lerp(s.x0, s.tx, u), z = lerp(s.z0, s.tz, u), y = 100 + Math.sin(u * Math.PI) * (260 + Math.hypot(s.tx - s.x0, s.tz - s.z0) * .25); MG.ball(x, y, z, 14, { tint: MG.pastel(s.b.p, .9), emis: MG.col(s.b.p, .5) }); L.push({ x, y, z, r: 120, c: MG.col(s.b.p), i: 1 }); }
-        for (const bm of booms) { const k = bm.t / 1.2; R3.glow(PROPS.M.sphere, MG.m(bm.x, 10, bm.z, 0, 30 + k * 110, 20 + k * 30, 30 + k * 110), { tint: [.8, .95, 1, (1 - k) * .7] }); L.push({ x: bm.x, y: 60, z: bm.z, r: 300, c: [.8, .9, 1], i: 2 * (1 - k) }); }
-        return MG.env(cam, L.slice(0, 40));
+        for (const s of shells) { const u = s.t / s.T; const x = lerp(s.x0, s.tx, u), z = lerp(s.z0, s.tz, u), y = 60 + Math.sin(u * Math.PI) * (200 + Math.hypot(s.tx - s.x0, s.tz - s.z0) * .3); MG.ball(x, y, z, 15, { tint: MG.pastel(s.b.p, .9) }); MG.disc(x, 2, z, 18, [0, 0, 0, .12]); }
+        for (const bm of booms) { const k = bm.t / .8; R3.glow(PROPS.M.sphere, MG.m(bm.x, 10, bm.z, 0, 40 + k * 90, 14, 40 + k * 90), { tint: [...bm.c, (1 - k) * .5] }); }
+        return MG.env(cam, L, { exposure: .95, sunCol: [.85, .82, .76] });
       },
       hud(c) {
-        MG.chips(c, players, p => { const b = B.find(b => b.p === p); return `${b.dealt} Schaden · ${Math.max(0, b.hp)} HP`; });
-        G.panel(c, 30, 100, 260, 120, 4); G.text(c, `SALVE ${vol}/${VOL}`, 50, 130, 26, '#fff', 'left', null); G.t(c, 'WIND', 50, 175, 16, '#aaa'); c.save(); c.translate(180, 172); c.rotate(Math.atan2(wind[1], wind[0])); c.strokeStyle = '#fff'; c.lineWidth = 4; const wl = Math.hypot(...wind) / 1.4; c.beginPath(); c.moveTo(-wl / 2, 0); c.lineTo(wl / 2, 0); c.lineTo(wl / 2 - 10, -8); c.moveTo(wl / 2, 0); c.lineTo(wl / 2 - 10, 8); c.stroke(); c.restore();
-        if (phase === 'aim') { MG.timer(c, AIMT - pt, AIMT); G.text(c, 'ZIELEN!', LW / 2, LH - 80, 48, '#fff', 'center'); }
-        const s = LW / R3.cw; for (const b of B) { const [x, y] = R3.project(b.x, 150, b.z); MG.label(c, b.p, x * s, y * s, b.locked && phase === 'aim' ? 'GELADEN' : ''); }
+        MG.chips(c, players, p => { const b = B.find(b => b.p === p); return `${pct(b)} % Fläche` + (b.stun > 0 ? ' · 💦' : ''); });
+        MG.timer(c, DUR - el, DUR);
+        G.panel(c, 30, 100, 220, 92, 4); G.t(c, 'WIND', 50, 128, 16, '#6b6862'); c.save(); c.translate(150, 150); c.rotate(Math.atan2(wind[1], wind[0])); c.strokeStyle = '#1c1b1a'; c.lineWidth = 4; const wl = 20 + Math.hypot(...wind) / 1.6; c.beginPath(); c.moveTo(-wl / 2, 0); c.lineTo(wl / 2, 0); c.lineTo(wl / 2 - 10, -8); c.moveTo(wl / 2, 0); c.lineTo(wl / 2 - 10, 8); c.stroke(); c.restore();
+        // coverage bar
+        const tot = grid.length; let x = LW / 2 - 400; const w = 800; G.panel(c, x - 6, LH - 66, w + 12, 34, 4); const free = tot - B.reduce((s, b) => s + b.cells, 0);
+        for (const b of B.slice().sort((a, b) => b.cells - a.cells)) { const ww = w * b.cells / tot; c.fillStyle = pRGBs(b.p.col, 58); c.fillRect(x, LH - 60, ww, 22); x += ww; } c.fillStyle = '#d8d3c8'; c.fillRect(x, LH - 60, w * free / tot, 22);
+        const s = LW / R3.cw; for (const b of B) { const [x, y] = R3.project(b.x, 120, b.z); MG.label(c, b.p, x * s, y * s, b.stun > 0 ? 'EINGESAUT' : b.rl > 0 ? 'lädt …' : ''); }
       }
     };
     return I;
