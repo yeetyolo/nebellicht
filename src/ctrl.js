@@ -1,209 +1,186 @@
-/* ============ PHONE CONTROLLER ============ */
+/* ============ PHONE CONTROLLER: "HitOS" ============ */
 const CTRL = {
-  ui: null, me: null, net: null, av: null, motion: { ok: false, asked: false, a: 0, b: 0, g: 0, a0: null, b0: 0, g0: 0, acc: 0 }, ax: { x: 0, y: 0, f: 0 }, stickMode: false, lastStroke: 0, side: 1, goSeq: -1, goAt: 0,
+  ui: null, me: null, net: null, av: null, ax: { x: 0, y: 0, f: 0, b: 0 }, mot: { ok: false, asked: false, ax: 0, ay: 0, az: 0, mag: 0 }, gl: false, glReady: null,
   init(code) {
     document.body.classList.add('phone'); this.root = document.getElementById('phone'); this.root.hidden = false;
-    const saved = store.get('myav', null); this.av = saved ? AV.sanitize(saved) : null;
+    const saved = store.get('myav', null); this.av = saved ? AV.sanitize(saved) : AV.sanitize(AV.random());
+    document.addEventListener('pointerdown', () => { this.askMotion(); Audio.init(); }, { once: false, passive: true });
+    this.glReady = this.initGL();
     if (!code) { this.showJoin(); return; }
     this.connect(code);
   },
+  async initGL() {
+    try { const cv = document.getElementById('gl'); if (!R3.init(cv, { low: true })) return false; const at = await ATLAS.build(); R3.uploadAtlas(at); AV.build(); PROPS.build(); DICE.build(); this.gl = true; this.tray = this.mkTray(); return true; } catch (e) { console.error(e); return false; }
+  },
+  mkTray() { const g = new GB(); g.gray(.32); g.box(0, -.5, 0, 6.4, .5, 9.4); g.gray(.5); for (const [x, z, w, d] of [[-3.35, 0, .3, 9.4], [3.35, 0, .3, 9.4], [0, -4.85, 7, .3], [0, 4.85, 7, .3]]) g.box(x, -.5, z, w, 1.6, d); g.gray(.42); for (let i = -4; i <= 4; i += 2) g.box(0, .01, i, 6.2, .02, .06, { faces: 't' }); return R3.mesh(g); },
   showJoin(err) {
-    this.root.innerHTML = `<div class="ph-join"><h1>NEBELLICHT</h1><p>Gib den Code vom Tablet ein:</p><input id="jcode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(store.get('lastcode', ''))}"><button id="jgo" class="big">Beitreten</button>${err ? `<p class="err">${esc(err)}</p>` : ''}</div>`;
+    this.root.innerHTML = `<div class="ph-join"><div class="kick">HitOS · Gast-Zugang</div><h1>HIT THE<br>TOWN</h1><p>Code vom Tablet eingeben</p><input id="jcode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD" value="${esc(store.get('lastcode', ''))}"><button id="jgo" class="bigbtn">Rein da</button>${err ? `<p class="err">${esc(err)}</p>` : ''}</div>`;
     const go = () => { const v = document.getElementById('jcode').value.trim().toUpperCase(); if (v.length === 4) { location.hash = 'join-' + v; this.connect(v); } };
     document.getElementById('jgo').onclick = go; document.getElementById('jcode').onkeydown = e => { if (e.key === 'Enter') go(); };
   },
   connect(code) {
     store.set('lastcode', code); this.code = code;
-    this.root.innerHTML = `<div class="ph-wait"><div class="spinner"></div><p>Verbinde mit Tablet <b>${esc(code)}</b> …</p><p class="small" id="cerr"></p></div>`;
-    this.net = new NET.Client(code, {
-      helloData: () => ({ av: this.av }),
-      onMsg: d => this.onMsg(d),
-      onStatus: ok => { document.body.classList.toggle('offline', !ok); },
-      onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; }
-    });
-    setInterval(() => this.tickAx(), 50);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
-    this.animate();
+    this.root.innerHTML = `<div class="ph-join"><div class="spinner"></div><p>Verbinde mit Tablet <b>${esc(code)}</b> …</p><p class="kick" id="cerr"></p></div>`;
+    this.net = new NET.Client(code, { helloData: () => ({ av: this.av }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
+    setInterval(() => this.tickAx(), 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
+    this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
   },
   wake() { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } },
   vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } },
   send(a, extra = {}) { const k = this.ui && this.ui.k; this.net.send({ t: 'in', a, k, ...extra }); this.vib(8); },
-  onMsg(d) {
-    if (d.t === 'vib') { this.vib(d.p); return; }
-    if (d.t === 'ui') { const prev = this.ui; this.ui = d.ui; if (d.ui.me) { this.me = d.ui.me; } this.render(prev); }
-  },
-  /* -------- motion -------- */
+  onMsg(d) { if (d.t === 'vib') { this.vib(d.p); return; } if (d.t === 'ui') { const prev = this.ui; this.ui = d.ui; if (d.ui.me) this.me = d.ui.me; this.render(prev); } },
+  /* ---------- motion ---------- */
   async askMotion() {
-    const M = this.motion; if (M.asked && M.ok) return true; M.asked = true;
-    try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; } } catch (e) { }
-    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { await DeviceMotionEvent.requestPermission(); } } catch (e) { }
-    if (!M.listening) {
-      M.listening = true;
-      window.addEventListener('deviceorientation', e => { if (e.beta == null) return; M.ok = true; M.a = e.alpha || 0; M.b = e.beta; M.g = e.gamma; if (M.a0 == null) this.calib(); });
-      window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; let mag; if (a) mag = Math.hypot(a.x, a.y, a.z); else if (e.accelerationIncludingGravity) { const g = e.accelerationIncludingGravity; mag = Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81); } else return; M.acc = mag; this.onShake(mag); });
-    }
-    this.wake(); return true;
+    const M = this.mot; if (M.asked) return; M.asked = true;
+    try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
+    window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); this.onShake(M); });
+    this.wake();
   },
-  calib() { const M = this.motion; M.a0 = M.a; M.b0 = M.b; M.g0 = M.g; },
-  orient() { // returns tilt x,y accounting for screen rotation
-    const M = this.motion; const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-    let gx = M.g - (this.ui && this.ui.type === 'tilt' ? 0 : M.g0), by = M.b - M.b0;
-    if (ang === 90) return { x: by, y: -M.g }; if (ang === -90 || ang === 270) return { x: -by, y: M.g };
-    return { x: gx, y: by };
+  onShake(M) {
+    const u = this.ui; if (!u) return; const t = performance.now();
+    if (u.type === 'roll' && this.dice && !this.dice.sent && M.mag > 7) { const b = this.dice.b; const k = Math.min(1, M.mag / 25); DICE.kick(b, [-M.ax * .5 * k, Math.abs(M.az) * .2 + 2 * k, M.ay * .5 * k], [rnd(-25, 25) * k, rnd(-25, 25) * k, rnd(-25, 25) * k]); this.dice.thrown = true; this.dice.shook = (this.dice.shook || 0) + 1; if (t - (this.lastShake || 0) > 300) { this.lastShake = t; this.net.send({ t: 'in', a: 'shake' }); } }
+    if (u.type === 'tap' && u.shake && M.mag > 14 && t - (this.lastShake || 0) > 160 && !u.locked) { this.lastShake = t; this.send('shake'); this.flashBtn(); }
   },
-  onShake(mag) {
-    if (!this.ui) return; const t = performance.now();
-    if (this.ui.type === 'row' && !this.ui.fin && mag > 13 && t - this.lastStroke > 140) { this.lastStroke = t; this.side = -this.side; this.net.send({ t: 'in', a: 'stroke', side: this.side }); this.flash(); }
-    if (this.ui.type === 'roll' && mag > 16 && t - (this.rolledAt || 0) > 1500) { this.rolledAt = t; this.send('roll'); }
+  /* ---------- continuous axis ---------- */
+  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
+  /* ---------- status bar ---------- */
+  bar() {
+    const m = this.me; const tm = new Date(); const clock = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0'); const col = m ? pRGBs(m.col) : '#fff';
+    return `<div class="sbar" style="--pc:${col}"><span class="os">HitOS</span><span class="me"><i></i>${esc(m ? m.name : this.av.name)}</span><span class="st">${m && m.round ? `<span>★ <b>${m.clout}</b></span><span>€ <b>${m.kohle}</b></span><span>▮${m.cards.length}</span>` : ''}<span>${clock}</span></span></div>`;
   },
-  tickAx() {
-    const u = this.ui; if (!u || !['tilt', 'aim', 'stick'].includes(u.type)) return; const M = this.motion;
-    if (u.type === 'tilt' && M.ok && !this.stickMode) { const o = this.orient(); this.ax.x = clamp(o.x / 22, -1, 1); this.ax.y = clamp((o.y - (M.b0 > 10 && M.b0 < 80 ? 0 : 0)) / 22, -1, 1); }
-    if (u.type === 'aim' && M.ok && !this.stickMode) { let dA = angDiff(M.a0 * Math.PI / 180, M.a * Math.PI / 180) * 180 / Math.PI; const dB = M.b - M.b0; this.ax.x = clamp(-dA / 24, -1, 1); this.ax.y = clamp(-dB / 16, -1, 1); }
-    this.net.send({ t: 'ax', x: +this.ax.x.toFixed(3), y: +this.ax.y.toFixed(3), f: this.ax.f ? 1 : 0 });
-    const ind = document.getElementById('ind'); if (ind) ind.style.transform = `translate(${this.ax.x * 60}px,${this.ax.y * 60}px)`;
-  },
-  flash() { const r = document.getElementById('rowfx'); if (r) { r.classList.remove('hit'); void r.offsetWidth; r.classList.add('hit'); } },
-  /* -------- rendering -------- */
-  head() {
-    const m = this.me; if (!m) return '';
-    return `<div class="ph-head" style="--pc:${pc(m.col, 60, 85)}"><canvas class="av" width="96" height="96" data-av="me"></canvas><div class="who"><b>${esc(m.name)}</b><span>${m.rank ? m.rank + '. Platz' : ''}</span></div><div class="stat"><span>✨ ${m.shards}</span><span>🐚 ${m.shells}</span></div></div>`;
-  },
+  wallet(cards, usable) { if (!cards || !cards.length) return '<p class="kick center">Wallet leer. Hinterhof-Deals oder Hitmarkt helfen.</p>'; return `<div class="wallet">${cards.map((c, i) => `<button class="wcard ${usable && c.usable !== false && !c.passive ? '' : 'off'}" data-card="${i}"><span class="ic">${c.icon}</span><b>${esc(c.name)}</b><em>${c.passive ? 'PASSIV' : usable ? 'EINSETZEN' : ''}</em><small>${esc(c.desc)}</small></button>`).join('')}</div>`; },
+  /* ---------- render ---------- */
   render(prev) {
-    const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k && JSON.stringify(prev) === JSON.stringify(u);
-    if (same) return;
-    // keep creator alive while editing
-    if (u.type === 'creator' && prev && prev.type === 'creator' && this.root.querySelector('.ph-creator')) { this.updCreatorReady(u); return; }
-    if (['tilt', 'aim', 'stick', 'sling', 'row'].includes(u.type) && prev && prev.type === u.type && this.root.querySelector('.ctl-' + u.type)) { this.updCtl(u); return; }
-    if (u.type === 'buzzer' && prev && prev.type === 'buzzer' && this.root.querySelector('.ctl-buzzer')) { this.updBuzzer(u); return; }
-    const h = this.head(); let body = '';
-    const t = u.type;
-    if (t === 'msg') body = `<div class="ph-msg"><p>${esc(u.text)}</p></div>`;
-    else if (t === 'creator') { this.renderCreator(u); return; }
-    else if (t === 'wait') body = `<div class="ph-msg"><p class="big">${esc(u.text)}</p><p>${esc(u.sub || '')}</p>${this.cardsHtml(false)}</div>`;
-    else if (t === 'turn') body = `<div class="ph-turn"><h2>Du bist dran!</h2>${u.anchor ? '<p class="warn">⚓ Verankert: nur 1–3 diesmal</p>' : ''}<p>Erst eine Karte spielen? (max. 1)</p>${this.cardsHtml(true, u.cards)}<button class="big go" data-a="roll">🎲 Zum Würfeln</button></div>`;
-    else if (t === 'roll') body = `<div class="ph-roll"><h2>${esc(u.label)}</h2><button class="dice" data-a="roll"><span>🎲</span>Schütteln oder tippen!</button></div>`;
-    else if (t === 'target') body = `<div class="ph-list"><h2>${esc(u.title)}</h2>${u.options.map(o => `<button class="opt" data-a="target" data-id="${o.id}" style="--pc:${pc(o.col, 60, 85)}"><canvas class="av" width="80" height="80" data-avj='${esc(JSON.stringify(o.av))}'></canvas><b>${esc(o.name)}</b><span>✨${o.shards} 🐚${o.shells}</span></button>`).join('')}</div>`;
-    else if (t === 'path') body = `<div class="ph-list"><h2>Welcher Weg?</h2><p>Noch ${u.steps} Felder</p>${u.options.map(o => `<button class="opt" data-a="path" data-i="${o.i}"><b>${esc(o.label)}</b><span>${esc(o.hint || '')}</span></button>`).join('')}</div>`;
-    else if (t === 'yesno') body = `<div class="ph-list"><h2>${esc(u.title)}</h2><p>${esc(u.text)}</p><button class="big go" data-a="yes">${esc(u.yes)}</button><button class="big ghost" data-a="no">${esc(u.no)}</button></div>`;
-    else if (t === 'shop') body = `<div class="ph-list"><h2>⛺ ${esc(u.title)}</h2><p>Du hast 🐚 ${this.me.shells} · Karten ${this.me.cards.length}/3</p>${u.items.map(it => `<button class="opt shopit" data-a="buy" data-id="${it.id}" ${!u.canBuy || it.price > this.me.shells ? 'disabled' : ''}><b>${it.icon} ${esc(it.name)}</b><span>${esc(it.desc)}</span><em>${it.price} 🐚</em></button>`).join('')}<button class="big ghost" data-a="leave">Weiter</button></div>`;
-    else if (t === 'number10') body = `<div class="ph-list"><h2>${esc(u.title)}</h2><div class="grid10">${Array.from({ length: 10 }, (_, i) => `<button data-a="num" data-v="${i + 1}">${i + 1}</button>`).join('')}</div></div>`;
-    else if (t === 'mgintro') body = `<div class="ph-mgi"><h2>${esc(u.name)}</h2><p>${esc(u.howto)}</p>${u.part ? (u.ready ? '<p class="ok big">✔ Bereit! Warte auf die anderen …</p>' : `<button class="big go" data-a="mgready">Bereit!</button>`) : '<p>Du schaust diesmal zu.</p>'}${['tilt', 'aim', 'row'].includes(u.ctrl) && u.part ? '<p class="small">Tipp: „Bereit“ fragt nach dem Bewegungssensor. Bitte erlauben!</p>' : ''}</div>`;
-    else if (t === 'result') body = `<div class="ph-msg"><p class="huge">${u.place ? u.place + '.' : ''}</p><p class="big">${u.place === 1 ? 'Sieg! 🎉' : u.place ? 'Platz ' + u.place : ''}</p>${u.gain ? `<p class="ok big">+${u.gain} 🐚</p>` : ''}</div>`;
-    else if (t === 'tilt') body = this.ctlTilt(u); else if (t === 'aim') body = this.ctlAim(u); else if (t === 'stick') body = this.ctlStick(u); else if (t === 'sling') body = this.ctlSling(u); else if (t === 'row') body = this.ctlRow(u);
-    else if (t === 'abcd') body = `<div class="ctl-abcd"><p class="q">${esc(u.q)}</p>${u.answers.map((a, i) => `<button class="ans a${i} ${u.picked === i ? 'picked' : ''} ${u.reveal === i ? 'right' : ''} ${u.reveal >= 0 && u.reveal !== i ? 'dim' : ''}" data-a="pick" data-i="${i}" ${u.locked ? 'disabled' : ''}><b>${'ABCD'[i]}</b>${esc(a)}</button>`).join('')}<p class="lbl">${esc(u.label || '')}</p></div>`;
-    else if (t === 'number') body = `<div class="ctl-num"><p class="q">${esc(u.q)}</p><div class="disp"><span id="nd">${u.locked ? '✔' : '0'}</span> <small>${esc(u.unit)}</small></div>${u.locked ? `<p class="lbl big">${esc(u.label)}</p>` : `<div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map(k => `<button data-k="${k}" class="${k === 'OK' ? 'go' : ''}">${k}</button>`).join('')}</div>`}</div>`;
-    else if (t === 'buzzer') body = `<div class="ctl-buzzer"><p class="lbl">Runde ${u.round}/${u.N}</p><button id="buzz" class="buzz" data-a="buzz"></button><p class="lbl big" id="bres"></p></div>`;
-    else if (t === 'choice2') body = `<div class="ctl-c2"><h2>Truhe: ${u.pot} 🐚</h2><p class="lbl">${esc(u.label)}</p><button class="big share ${u.picked === 0 ? 'picked' : ''}" data-a="pick" data-i="0" ${u.locked ? 'disabled' : ''}>🤝 Teilen</button><button class="big steal ${u.picked === 1 ? 'picked' : ''}" data-a="pick" data-i="1" ${u.locked ? 'disabled' : ''}>🗡 Stehlen</button><p class="small">Deine Wahl ist geheim, bis Ommo die Truhe öffnet.</p></div>`;
-    else if (t === 'watch') body = `<div class="ph-msg"><p>Schau aufs Tablet!</p></div>`;
-    const gameCtl = ['tilt', 'aim', 'stick', 'sling', 'row', 'buzzer', 'abcd', 'number', 'choice2'].includes(t);
-    this.root.innerHTML = (gameCtl ? '' : h) + `<div class="ph-body">${body}</div>`;
-    this.bind(); if (t === 'buzzer') this.updBuzzer(u); if (gameCtl) this.updCtl(u);
-    if (['turn', 'roll', 'mgintro', 'path', 'target'].includes(t) && (!prev || prev.type !== t)) this.vib(30);
+    const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k;
+    if (same && ['pad', 'aim', 'roll'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
+    if (same && u.type === 'creator' && this.root.querySelector('.creator')) { this.updCreator(); return; }
+    this.teardown(); const col = this.me ? pRGBs(this.me.col) : '#f2efe8'; this.root.style.setProperty('--pc', col);
+    let h = '';
+    switch (u.type) {
+      case 'creator': h = this.creatorHtml(); break;
+      case 'msg': h = `<div class="sheet center"><p class="big">${esc(u.text)}</p></div>`; break;
+      case 'wait': h = `<div class="kick">${esc(u.sub || 'Hit the Town')}</div><h1>${esc(u.text)}</h1>${(u.feed || []).slice().reverse().map(f => `<div class="notif"><span class="ic">📻</span><div><small>HIT-RADIO · gerade eben</small>${esc(f)}</div></div>`).join('')}${u.emotes ? `<div class="emotes">${['😂', '😱', '🖕', '🔥', '💸', '🐀'].map(e => `<button data-emote="${e}">${e}</button>`).join('')}</div>` : ''}${this.me && this.me.cards.length ? `<div class="kick">Deine Wallet</div>${this.wallet(this.me.cards, false)}` : ''}`; break;
+      case 'turn': h = `<div class="kick">Runde ${this.me ? this.me.round : ''} · Platz ${this.me ? this.me.rank : ''}</div><h1>Du bist dran.</h1>${u.anchor ? '<div class="notif"><span class="ic">🔒</span><div><small>ORDNUNGSAMT</small>Parkkralle! Du würfelst nur 1 bis 3.</div></div>' : ''}<div class="kick">Wallet · Karte antippen zum Einsetzen</div>${this.wallet(u.cards, true)}<button class="bigbtn" data-act="roll">Würfeln</button>`; break;
+      case 'roll': h = `<div class="kick">${esc(u.label || 'Würfeln')}${u.anchor ? ' · Parkkralle (1–3)' : ''}</div><div class="tray" id="tray"><div class="val" id="dval"></div><div class="hint" id="dhint">Handy schütteln oder Würfel wegschnippen</div></div>`; break;
+      case 'path': h = `<div class="kick">Navi · noch ${u.steps} Felder</div><h1>Wohin?</h1><div class="list">${u.options.map(o => `<button class="opt" data-path="${o.i}"><span class="ic">${{ Norden: '↑', Süden: '↓', Osten: '→', Westen: '←' }[o.dir] || '↗'}</span><b>${esc(o.label)}</b><em>${esc(o.dir)}</em><small>${esc(o.hint || 'Kein Rampenlicht in Sicht')}</small></button>`).join('')}</div>`; break;
+      case 'target': h = `<div class="kick">Kontakte</div><h1>${esc(u.title)}</h1><div class="list">${u.options.map(o => `<button class="opt" style="--pc:${pRGBs(o.col)}" data-target="${o.id}"><span class="ic">${['🐀', '🐦', '🐈', '🦝', '🐶', '🦊', '🐛', '🐸'][o.av.sp] || '👤'}</span><b>${esc(o.name)}</b><em>★${o.clout} €${o.kohle}</em><small>${esc(AV.speciesName(o.av))}</small></button>`).join('')}</div>`; break;
+      case 'shop': h = `<div class="kick">Hitmarkt Lieferdienst · ${esc(u.deal || '')}</div><h1>Was darf’s sein?</h1><div class="list">${u.items.map(it => `<button class="opt" data-buy="${it.id}" ${!u.canBuy || it.price > (this.me ? this.me.kohle : 0) ? 'disabled' : ''}><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><em>${it.price} €</em><small>${esc(it.desc)}</small></button>`).join('')}</div><button class="bigbtn dark" data-act="leave">Fertig</button>`; break;
+      case 'yesno': h = `<div class="sheet"><div class="kick">Angebot</div><h2>${esc(u.title)}</h2><p>${esc(u.text)}</p></div><button class="bigbtn" data-act="yes">${esc(u.yes || 'Ja')}</button><button class="bigbtn dark" data-act="no">${esc(u.no || 'Nein')}</button>`; break;
+      case 'number10': h = `<div class="kick">Navi-App</div><h1>${esc(u.title)}</h1><div class="grid10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-num="${n}">${n}</button>`).join('')}</div>`; break;
+      case 'mgintro': h = `<div class="kick">${u.duel ? 'BEEF' : 'MINISPIEL'}${u.part ? '' : ' · nur zuschauen'}</div><h1>${esc(u.name)}</h1><canvas class="gest" id="gest" width="340" height="340"></canvas><p class="center">${esc(GES.label(u.gest[0] || u.ctrl))}</p><p class="kick">${esc(u.howto)}</p>${u.part ? `<button class="bigbtn ${u.ready ? 'dark' : ''}" data-act="mgready" ${u.ready ? 'disabled' : ''}>${u.ready ? 'Bereit. Warte …' : 'Bereit'}</button>` : ''}`; break;
+      case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle</h2>` : ''}`; break;
+      case 'pad': h = this.padHtml(u); break;
+      case 'tap': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><button class="tapbtn ${u.red ? 'red' : u.label === 'JETZT!' ? 'go' : ''}" id="tapb" ${u.locked ? 'disabled' : ''}>${u.red ? 'WARTEN' : 'TAP'}</button>${u.shake ? '<p class="kick center">oder Handy schütteln</p>' : ''}`; break;
+      case 'aim': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="aimz" id="aimz"><canvas id="aimc"></canvas></div><p class="kick center">Wind ${u.wind ? (u.wind[0] > 0 ? '→' : '←') + ' ' + Math.round(Math.hypot(...u.wind)) : ''} · Dein Dach: ${u.hp} HP</p>`; break;
+      case 'abcd': h = `<p class="kick">${esc(u.label)}</p><h2>${esc(u.q)}</h2><div class="list">${u.answers.map((a, i) => `<button class="ans ${u.picked === i ? 'picked' : ''} ${u.reveal === i ? 'right' : ''} ${u.reveal >= 0 && u.reveal !== i ? 'dim' : ''}" data-ans="${i}" ${u.locked ? 'disabled' : ''}><b>${'ABCD'[i]}</b>${esc(a)}</button>`).join('')}</div>`; break;
+      case 'number': h = `<p class="kick">${esc(u.label)}</p><h2>${esc(u.q)}</h2><div class="disp" id="disp">${u.locked ? '✓' : '0'}</div>${u.locked ? '' : `<div class="numpad">${[7, 8, 9, 4, 5, 6, 1, 2, 3, '⌫', 0, 'OK'].map(n => `<button data-np="${n}" class="${n === 'OK' ? 'go' : ''}">${n}</button>`).join('')}</div>`}${u.unit ? `<p class="kick center">Einheit: ${esc(u.unit)}</p>` : ''}`; break;
+      case 'text': h = `<p class="kick">Der Hit-Bote · ${esc(u.label)}</p><div class="sheet"><h2>${esc(u.prompt).replace('___', '<u>&nbsp;?&nbsp;</u>')}</h2></div>${u.locked ? '<p class="center">Abgeschickt. Die Redaktion prüft. Nicht.</p>' : `<input class="tinput" id="tin" maxlength="${u.max || 40}" placeholder="Lücke füllen …" autocomplete="off"><button class="bigbtn" data-act="text">Drucken</button>`}`; break;
+      case 'vote': h = `<p class="kick">${esc(u.label)}</p><h2>${esc(u.prompt).replace('___', '…')}</h2><div class="list">${u.options.map(o => `<button class="ans ${u.picked === o.id ? 'picked' : ''}" data-vote="${o.id}" ${u.locked ? 'disabled' : ''}>${esc(u.prompt.replace('___', o.text))}</button>`).join('')}</div>`; break;
+      case 'deal': h = `<p class="kick">${esc(u.label)}</p><h1>Der Koffer.</h1><p>Teilen oder abzocken? Niemand sieht, was du wählst. Bis gleich.</p><div class="deal"><button data-deal="share" class="${u.picked === 'share' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Teilen</button><button data-deal="steal" class="steal ${u.picked === 'steal' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Abzocken</button></div>`; break;
+      default: h = `<h2>…</h2>`;
+    }
+    this.root.innerHTML = this.bar() + `<div class="ph-body">${h}</div>`;
+    this.bind(u);
   },
-  cardsHtml(usable, list) {
-    const cards = list || (this.me ? this.me.cards : []); if (!cards.length) return '<p class="small">Keine Aktionskarten.</p>';
-    return `<div class="cards">${cards.map((c, i) => `<button class="card ${usable && c.usable ? '' : 'off'}" ${usable && c.usable ? `data-a="card" data-i="${c.i ?? i}"` : 'disabled'}><span>${c.icon}</span><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>`;
+  teardown() { this.dice = null; this.preview = false; this.gestOn = false; const cv = document.getElementById('gl'); if (cv && cv.parentElement !== document.body) { cv.style.display = 'none'; document.body.appendChild(cv); } this.ax = { x: 0, y: 0, f: 0, b: 0 }; },
+  bind(u) {
+    const R = this.root; const on = (sel, fn) => R.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => { e.preventDefault(); fn(el); }));
+    on('[data-act="roll"]', () => this.send('roll_req'));
+    on('[data-card]', el => { if (u.type === 'turn' && !el.classList.contains('off')) this.send('card', { i: +el.dataset.card }); });
+    on('[data-path]', el => this.send('path', { i: +el.dataset.path })); on('[data-target]', el => this.send('target', { id: +el.dataset.target }));
+    on('[data-buy]', el => this.send('buy', { id: el.dataset.buy })); on('[data-act="leave"]', () => this.send('leave'));
+    on('[data-act="yes"]', () => this.send('yes')); on('[data-act="no"]', () => this.send('no')); on('[data-num]', el => this.send('num', { v: +el.dataset.num }));
+    on('[data-act="mgready"]', () => this.send('mgready')); on('[data-emote]', el => this.send('emote', { k: el.dataset.emote }));
+    on('[data-ans]', el => this.send('ans', { i: +el.dataset.ans })); on('[data-vote]', el => this.send('vote', { id: +el.dataset.vote })); on('[data-deal]', el => this.send('deal', { v: el.dataset.deal }));
+    on('[data-act="text"]', () => { const v = (document.getElementById('tin') || {}).value || ''; if (v.trim()) this.send('text', { v }); });
+    if (u.type === 'number' && !u.locked) { let v = ''; on('[data-np]', el => { const n = el.dataset.np; if (n === '⌫') v = v.slice(0, -1); else if (n === 'OK') { if (v) this.send('num', { v: +v }); return; } else if (v.length < 9) v += n; document.getElementById('disp').textContent = v ? (+v).toLocaleString('de-DE') : '0'; }); }
+    if (u.type === 'creator') this.bindCreator();
+    if (u.type === 'roll') this.startDice(u);
+    if (u.type === 'pad') this.bindPad(u);
+    if (u.type === 'tap') { const b = document.getElementById('tapb'); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.send('tap'); this.flashBtn(); }); }
+    if (u.type === 'aim') this.bindAim(u);
+    if (u.type === 'mgintro') { this.gestOn = true; this.gestT = 0; }
   },
-  bind() {
-    this.root.querySelectorAll('[data-a]').forEach(b => {
-      const a = b.dataset.a;
-      if (a === 'buzz') { b.addEventListener('pointerdown', e => { e.preventDefault(); this.buzz(); }); return; }
-      b.onclick = async () => {
-        if (b.disabled) return;
-        if (a === 'mgready') { const ctl = this.ui.ctrl; if (['tilt', 'aim', 'row'].includes(ctl)) await this.askMotion(); this.calib(); this.send('mgready'); return; }
-        if (a === 'roll') { this.send('roll'); return; }
-        const ex = {}; if (b.dataset.i != null) ex.i = +b.dataset.i; if (b.dataset.id != null) ex.id = isNaN(+b.dataset.id) ? b.dataset.id : +b.dataset.id; if (b.dataset.v != null) ex.v = +b.dataset.v;
-        this.send(a, ex);
-        if (a === 'pick') { b.classList.add('picked'); this.root.querySelectorAll('[data-a="pick"]').forEach(x => x.disabled = true); }
-      };
-    });
-    const pad = this.root.querySelector('.pad'); if (pad) { let v = ''; const nd = document.getElementById('nd'); pad.onclick = e => { const k = e.target.dataset.k; if (k == null) return; this.vib(8); if (k === '⌫') v = v.slice(0, -1); else if (k === 'OK') { if (v) this.send('num', { v: +v }); return; } else if (v.length < 9) v = (v === '0' ? '' : v) + k; nd.textContent = v ? Number(v).toLocaleString('de-DE') : '0'; }; }
-    if (this.ui.type === 'turn' || this.ui.type === 'roll') this.askMotion();
+  flashBtn() { const b = document.getElementById('tapb'); if (!b) return; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 90); },
+  update(u, prev) {
+    const l = document.getElementById('lbl'); if (l) l.textContent = u.label || '';
+    if (u.type === 'pad') { const it = document.getElementById('itemb'); if (it) { it.disabled = !u.item; it.textContent = u.item ? ({ espresso: '☕ Espresso', pfand: '🍾 Pfandflasche', taube: '🐦 Taube' }[u.item] || u.item) : '★ leer'; } }
+    if (u.type === 'aim') this.aimLocked = u.locked;
   },
-  buzz() { const u = this.ui; if (!u || u.type !== 'buzzer' || u.state === 'done') return; const ms = u.state === 'go' ? Math.round(performance.now() - this.goAt) : 0; this.send('buzz', { ms }); const b = document.getElementById('buzz'); if (b) b.className = 'buzz done'; },
-  updBuzzer(u) {
-    const b = document.getElementById('buzz'); if (!b) return; if (u.state === 'go' && u.go !== this.goSeq) { this.goSeq = u.go; this.goAt = performance.now(); }
-    b.className = 'buzz ' + u.state; b.textContent = u.state === 'go' ? 'JETZT!' : u.state === 'fake' ? 'NICHT!' : u.state === 'wait' ? 'Warten …' : '✔';
-    const r = document.getElementById('bres'); if (r) r.textContent = u.result || '';
+  /* ---------- creator ---------- */
+  creatorHtml() {
+    const rows = Object.keys(AV.OPTS).map(k => `<div class="optrow"><span>${{ sp: 'Tier', fur: 'Fell', top: 'Oberteil', shade: 'Farbe', hat: 'Kopf', acc: 'Extra' }[k]}</span><button data-o="${k}" data-d="-1">‹</button><em id="o_${k}">${esc(AV.OPTS[k][this.av[k]])}</em><button data-o="${k}" data-d="1">›</button></div>`).join('');
+    return `<div class="creator"><div class="kick">Profil anlegen · ${this.ui.ready ? 'bereit' : 'nicht bereit'}</div><div id="avbox" style="position:relative"><canvas class="avprev" id="av2d"></canvas></div><input class="tinput" id="avname" maxlength="14" value="${esc(this.av.name)}"><div class="presets">${AV.PRESETS.map((p, i) => `<button data-pre="${i}">${esc(p.name)}</button>`).join('')}<button data-pre="r">🎲 Zufall</button></div><div class="opts">${rows}</div><button class="bigbtn ${this.ui.ready ? 'dark' : ''}" id="avready">${this.ui.ready ? 'Bereit ✓ (ändern)' : 'Bereit'}</button></div>`;
   },
-  /* -------- motion controls -------- */
-  motionToggle(u) { return `<div class="mtog">${this.motion.ok ? `<button data-x="mode">${this.stickMode ? '🎮 Joystick aktiv · zu Gyro wechseln' : '📱 Gyro aktiv · zu Touch wechseln'}</button><button data-x="cal">🎯 Zentrieren</button>` : `<button data-x="motion">📱 Bewegungssensor aktivieren</button>`}</div>`; },
-  ctlTilt(u) { return `<div class="ctl-tilt"><p class="lbl">${esc(u.label)}</p><div class="pad-area" id="stickpad"><div class="ring"></div><div class="ind" id="ind"></div></div>${u.dash ? `<button class="act" id="act">DASH</button>` : ''}${this.motionToggle(u)}</div>`; },
-  ctlStick(u) { return `<div class="ctl-tilt ctl-stick"><p class="lbl">${esc(u.label)}</p><div class="pad-area" id="stickpad"><div class="ring"></div><div class="ind" id="ind"></div></div><button class="act" id="act">${esc(u.action || 'AKTION')}</button></div>`; },
-  ctlAim(u) { return `<div class="ctl-aim"><p class="lbl">${esc(u.label)}</p><div class="aimpad" id="aimpad"><div class="cross" id="cross"></div><span>${this.motion.ok && !this.stickMode ? 'Handy auf das Tablet richten' : 'Hier wischen = zielen & feuern'}</span></div><div class="row2"><button class="act fire" id="fire">FEUER</button><button class="act bomb" id="bomb">BOMBE</button></div>${this.motionToggle(u)}</div>`; },
-  ctlSling(u) { return `<div class="ctl-sling"><p class="lbl" id="slbl">${esc(u.label)}</p><p class="small">Wind: ${u.wind > 0 ? '→' : u.wind < 0 ? '←' : '·'} ${Math.abs(u.wind)} · Salve ${u.volley}</p><canvas id="sling" width="600" height="600"></canvas></div>`; },
-  ctlRow(u) { return `<div class="ctl-row"><p class="lbl">${esc(u.label)}</p><div id="rowfx" class="rowfx">🚣</div><div class="row2"><button class="act" id="rl">◀ LINKS</button><button class="act" id="rr">RECHTS ▶</button></div><p class="small">${this.motion.ok ? 'Schütteln funktioniert!' : 'Tippen oder Bewegungssensor aktivieren'}</p>${this.motion.ok ? '' : '<div class="mtog"><button data-x="motion">📱 Schütteln aktivieren</button></div>'}</div>`; },
-  updCtl(u) {
-    const lbl = this.root.querySelector('.lbl'); if (lbl && u.label != null && !['abcd', 'number', 'buzzer'].includes(u.type)) lbl.textContent = u.label;
-    const act = document.getElementById('act'); if (act) { act.disabled = u.out || u.actionReady === false; }
-    const bomb = document.getElementById('bomb'); if (bomb) bomb.disabled = !u.bombReady;
-    if (u.type === 'sling') { this.slingLocked = u.locked || u.out; const l = document.getElementById('slbl'); if (l) l.textContent = u.label; this.drawSling(); }
-    if (this.bound === this.root.firstChild) return; this.bound = this.root.firstChild;
-    // generic toggles
-    this.root.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { const x = b.dataset.x; if (x === 'motion') { await this.askMotion(); setTimeout(() => this.render(null), 400); } if (x === 'mode') { this.stickMode = !this.stickMode; this.render(null); } if (x === 'cal') { this.calib(); this.vib(20); } });
-    const sp = document.getElementById('stickpad'); if (sp) this.bindStick(sp);
-    if (act) { const fire = e => { e.preventDefault(); if (!act.disabled) { this.send(u.type === 'tilt' ? 'dash' : 'act'); act.classList.add('hit'); setTimeout(() => act.classList.remove('hit'), 150); } }; act.addEventListener('pointerdown', fire); }
-    const ap = document.getElementById('aimpad'); if (ap) this.bindAim(ap);
-    const fb = document.getElementById('fire'); if (fb) { fb.addEventListener('pointerdown', e => { e.preventDefault(); this.ax.f = 1; fb.classList.add('hit'); }); const up = () => { this.ax.f = 0; fb.classList.remove('hit'); }; fb.addEventListener('pointerup', up); fb.addEventListener('pointercancel', up); fb.addEventListener('pointerleave', up); }
-    if (bomb) bomb.addEventListener('pointerdown', e => { e.preventDefault(); if (!bomb.disabled) { this.send('bomb'); this.vib(60); } });
-    const sl = document.getElementById('sling'); if (sl) this.bindSling(sl);
-    const rl = document.getElementById('rl'), rr = document.getElementById('rr');
-    if (rl) [[rl, -1], [rr, 1]].forEach(([b, s]) => b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.fin) return; this.net.send({ t: 'in', a: 'stroke', side: s }); this.vib(10); this.flash(); }));
-  },
-  bindStick(el) {
-    const ind = el.querySelector('.ind'); let id = null; const R = () => el.getBoundingClientRect();
-    const mv = e => { if (e.pointerId !== id) return; const r = R(); const x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y), k = l > 1 ? 1 / l : 1; this.ax.x = x * k; this.ax.y = y * k; };
-    el.addEventListener('pointerdown', e => { if (this.motion.ok && !this.stickMode && this.ui.type === 'tilt') return; id = e.pointerId; el.setPointerCapture(id); mv(e); });
-    el.addEventListener('pointermove', mv); const end = e => { if (e.pointerId === id) { id = null; this.ax.x = 0; this.ax.y = 0; } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  },
-  bindAim(el) {
-    let id = null; const mv = e => { if (e.pointerId !== id) return; const r = el.getBoundingClientRect(); this.ax.x = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); this.ax.y = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1); const c = document.getElementById('cross'); if (c) { c.style.left = (e.clientX - r.left) + 'px'; c.style.top = (e.clientY - r.top) + 'px'; } };
-    el.addEventListener('pointerdown', e => { if (this.motion.ok && !this.stickMode) return; id = e.pointerId; el.setPointerCapture(id); this.ax.f = 1; mv(e); });
-    el.addEventListener('pointermove', mv); const end = e => { if (e.pointerId === id) { id = null; this.ax.f = 0; } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  },
-  bindSling(cv) {
-    let id = null, sx = 0, sy = 0; this.sling = { ang: -Math.PI / 4, pow: .5, drag: null };
-    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 600, (e.clientY - r.top) / r.height * 600]; };
-    let lastSend = 0;
-    cv.addEventListener('pointerdown', e => { if (this.slingLocked) return; id = e.pointerId; cv.setPointerCapture(id); [sx, sy] = pos(e); this.sling.drag = [sx, sy, sx, sy]; this.drawSling(); });
-    cv.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const [x, y] = pos(e); this.sling.drag[2] = x; this.sling.drag[3] = y; const dx = x - sx, dy = y - sy; let ang = Math.atan2(-dy, -dx); if (ang > 0) ang = ang > Math.PI / 2 ? -Math.PI : 0; this.sling.ang = ang; this.sling.pow = clamp(Math.hypot(dx, dy) / 260, .15, 1); this.drawSling(); const t = performance.now(); if (t - lastSend > 60) { lastSend = t; this.net.send({ t: 'in', a: 'aim', ang: this.sling.ang, pow: this.sling.pow }); } });
-    const end = e => { if (e.pointerId !== id) return; id = null; this.net.send({ t: 'in', a: 'aim', ang: this.sling.ang, pow: this.sling.pow }); if (Math.hypot(this.sling.drag[2] - sx, this.sling.drag[3] - sy) > 30) { this.send('lock'); this.vib(50); } this.sling.drag = null; this.drawSling(); };
-    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-    this.drawSling();
-  },
-  drawSling() {
-    const cv = document.getElementById('sling'); if (!cv || !this.sling) return; const c = cv.getContext('2d'); const s = this.sling; c.clearRect(0, 0, 600, 600);
-    c.fillStyle = this.slingLocked ? 'rgba(60,200,120,.15)' : 'rgba(255,255,255,.06)'; c.beginPath(); c.arc(300, 360, 280, 0, TAU); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,.15)'; c.lineWidth = 2; for (let r = 80; r <= 260; r += 60) { c.beginPath(); c.arc(300, 360, r, Math.PI, TAU); c.stroke(); }
-    const ox = 300, oy = 360; const L = 60 + s.pow * 200; c.strokeStyle = this.slingLocked ? '#5fd38f' : '#ffe14a'; c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox + Math.cos(s.ang) * L, oy + Math.sin(s.ang) * L); c.stroke();
-    c.fillStyle = c.strokeStyle; c.beginPath(); const tx = ox + Math.cos(s.ang) * (L + 26), ty = oy + Math.sin(s.ang) * (L + 26); c.moveTo(tx, ty); c.lineTo(ox + Math.cos(s.ang + .25) * L, oy + Math.sin(s.ang + .25) * L); c.lineTo(ox + Math.cos(s.ang - .25) * L, oy + Math.sin(s.ang - .25) * L); c.fill();
-    if (s.drag) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 4; c.setLineDash([8, 8]); c.beginPath(); c.moveTo(s.drag[0], s.drag[1]); c.lineTo(s.drag[2], s.drag[3]); c.stroke(); c.setLineDash([]); }
-    c.fillStyle = '#fff'; c.font = '800 34px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText(this.slingLocked ? 'Gesperrt ✔' : `Kraft ${Math.round(s.pow * 100)} %`, 300, 450); c.font = '600 24px Nunito, sans-serif'; c.fillText(this.slingLocked ? '' : 'Irgendwo drücken, zurückziehen, loslassen', 300, 500);
-  },
-  /* -------- character creator -------- */
-  renderCreator(u) {
-    if (!this.av) { this.av = this.me && this.me.av ? AV.sanitize(this.me.av) : AV.sanitize(AV.PRESETS[Math.floor(Math.random() * 8)]); }
-    const rows = [['body', 'Körper'], ['hue', 'Farbe'], ['eyes', 'Augen'], ['mouth', 'Mund'], ['hat', 'Kopf'], ['acc', 'Extra'], ['pat', 'Muster']];
-    this.root.innerHTML = `<div class="ph-creator"><h2>Dein Leuchtling</h2><canvas id="bigav" width="360" height="300"></canvas>
-      <input id="avname" maxlength="14" value="${esc(this.av.name)}" placeholder="Name">
-      <div class="presets">${AV.PRESETS.map((p, i) => `<button data-pre="${i}"><canvas width="90" height="90" data-avj='${esc(JSON.stringify(AV.sanitize(p)))}'></canvas><b>${esc(p.name)}</b></button>`).join('')}</div>
-      <div class="opts">${rows.map(([k, n]) => `<div class="optrow"><span>${n}</span><button data-o="${k}" data-d="-1">◀</button><em id="ov-${k}">${k === 'hue' ? '<i class="sw"></i>' : esc(AV.OPTS[k][this.av[k]])}</em><button data-o="${k}" data-d="1">▶</button></div>`).join('')}</div>
-      <div class="row2"><button id="avrand" class="ghost">🎲 Zufall</button><button id="avdone" class="go">${u.ready ? '✔ Bereit' : 'Fertig!'}</button></div>
-      <p class="small">Dein Leuchtling erscheint sofort auf dem Tablet.</p></div>`;
-    const upd = () => { rows.forEach(([k]) => { const e = document.getElementById('ov-' + k); if (e) e.innerHTML = k === 'hue' ? `<i class="sw" style="background:${hsl(AV.OPTS.hue[this.av.hue], 75, 55)}"></i>` : esc(AV.OPTS[k][this.av[k]]); }); store.set('myav', this.av); clearTimeout(this._avT); this._avT = setTimeout(() => this.net.send({ t: 'in', a: 'av', av: this.av, ready: this.ui && this.ui.ready }), 120); };
-    this.root.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const k = b.dataset.o, n = AV.OPTS[k].length; this.av[k] = (this.av[k] + +b.dataset.d + n) % n; this.vib(8); Audio.init(); Audio.sfx.pop(); upd(); });
-    this.root.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = AV.PRESETS[+b.dataset.pre]; this.av = AV.sanitize(p); document.getElementById('avname').value = this.av.name; this.vib(15); Audio.init(); Audio.sfx.ding(); upd(); });
-    document.getElementById('avname').oninput = e => { this.av.name = e.target.value.replace(/[<>]/g, '').slice(0, 14) || 'Leuchtling'; upd(); };
-    document.getElementById('avrand').onclick = () => { const r = AV.random(); r.name = this.av.name; this.av = AV.sanitize(r); this.vib(15); upd(); };
-    document.getElementById('avdone').onclick = () => { this.net.send({ t: 'in', a: 'av', av: this.av, ready: true }); this.vib([30, 30, 60]); this.askMotion(); };
+  bindCreator() {
+    const R = this.root; const upd = (ready) => { store.set('myav', this.av); this.net.send({ t: 'in', a: 'av', av: this.av, ready: ready ?? (this.ui && this.ui.ready) }); this.updCreator(); };
+    R.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const k = b.dataset.o, n = AV.OPTS[k].length; this.av[k] = (this.av[k] + +b.dataset.d + n) % n; this.vib(6); upd(false); });
+    R.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = b.dataset.pre === 'r' ? AV.random() : AV.PRESETS[+b.dataset.pre]; const nm = this.av.name; this.av = AV.sanitize(p); if (b.dataset.pre === 'r' || nm === 'Gast') this.av.name = this.av.name; else this.av.name = p.name; document.getElementById('avname').value = this.av.name; upd(false); });
+    document.getElementById('avname').oninput = e => { this.av.name = e.target.value.replace(/[<>]/g, '').slice(0, 14) || 'Gast'; clearTimeout(this._nt); this._nt = setTimeout(() => upd(false), 300); };
+    document.getElementById('avready').onclick = () => upd(!(this.ui && this.ui.ready));
+    this.preview = true; this.glReady.then(ok => { if (!ok || !this.preview) return; const box = document.getElementById('avbox'); const cv = document.getElementById('gl'); box.appendChild(cv); cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%'; document.getElementById('av2d').style.visibility = 'hidden'; const r = box.getBoundingClientRect(); R3.resize(r.width, r.height); });
     upd();
   },
-  updCreatorReady(u) { const b = document.getElementById('avdone'); if (b) b.textContent = u.ready ? '✔ Bereit' : 'Fertig!'; },
-  animate() {
-    const t = performance.now() / 1000;
-    const big = document.getElementById('bigav'); if (big && this.av) { const c = big.getContext('2d'); c.clearRect(0, 0, 360, 300); const g = c.createRadialGradient(180, 200, 10, 180, 200, 170); g.addColorStop(0, 'rgba(255,240,180,.35)'); g.addColorStop(1, 'rgba(255,240,180,0)'); c.fillStyle = g; c.fillRect(0, 0, 360, 300); AV.draw(c, this.av, 180, 270, 2.6, { t, mood: Math.sin(t * .7) > .85 ? 'cheer' : 'idle' }); }
-    this.root.querySelectorAll('canvas[data-av],canvas[data-avj]').forEach(cv => { const a = cv.dataset.avj ? (cv._a || (cv._a = JSON.parse(cv.dataset.avj))) : this.me && this.me.av; if (!a) return; const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); AV.draw(c, a, cv.width / 2, cv.height - 6, cv.width / 115, { t, seed: cv.width }); });
-    requestAnimationFrame(() => this.animate());
+  updCreator() { for (const k of Object.keys(AV.OPTS)) { const e = document.getElementById('o_' + k); if (e) e.textContent = AV.OPTS[k][this.av[k]]; } const r = document.getElementById('avready'); if (r && this.ui) { r.textContent = this.ui.ready ? 'Bereit ✓ (ändern)' : 'Bereit'; r.classList.toggle('dark', !!this.ui.ready); } },
+  /* ---------- dice ---------- */
+  startDice(u) {
+    this.dice = { b: null, thrown: false, sent: false, t: 0, n: u.n };
+    this.glReady.then(ok => {
+      if (!this.dice) return; const tray = document.getElementById('tray');
+      if (!ok) { tray.innerHTML = '<button class="bigbtn" id="dfall" style="margin:auto;position:absolute;inset:30% 10%">Würfeln</button>'; document.getElementById('dfall').onclick = () => { this.send('roll', { v: irnd(1, 10) }); }; return; }
+      const cv = document.getElementById('gl'); tray.appendChild(cv); cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%'; const r = tray.getBoundingClientRect(); R3.resize(r.width, r.height);
+      this.dice.b = DICE.body(3, 8, 4.5, .9); this.dice.b.p = [0, 1.2, 0];
+      let st = null; tray.addEventListener('pointerdown', e => { st = { x: e.clientX, y: e.clientY, t: performance.now() }; tray.setPointerCapture(e.pointerId); });
+      tray.addEventListener('pointerup', e => { if (!st || !this.dice || this.dice.sent) return; const dt = Math.max(30, performance.now() - st.t); const vx = (e.clientX - st.x) / dt, vy = (e.clientY - st.y) / dt; const sp = Math.hypot(vx, vy); const k = clamp(sp, .4, 4); DICE.kick(this.dice.b, [vx * 6, 6 + k * 3, vy * 6], [rnd(-20, 20) * k, rnd(-20, 20) * k, rnd(-20, 20) * k]); this.dice.thrown = true; this.net.send({ t: 'in', a: 'shake' }); this.vib(15); st = null; });
+    });
+  },
+  stepDice(dt) {
+    const D = this.dice; if (!D || !D.b) return; const b = D.b; let left = dt; while (left > 0) { const h = Math.min(1 / 120, left); const hit = DICE.step(b, h); if (hit > 3 && D.thrown) { this.vib(Math.min(30, hit * 2)); if (performance.now() - (this._clk || 0) > 60) { this._clk = performance.now(); Audio.sfx.dice(); } } left -= h; }
+    if (D.thrown && b.settled && !D.sent) { const f = DICE.topFace(b.q); if (f.d < .8) { DICE.kick(b, [0, 4, 0], [rnd(-6, 6), 0, rnd(-6, 6)]); return; } D.sent = true; D.v = f.v; const shown = this.ui && this.ui.anchor ? Math.ceil(f.v / 10 * 3) : f.v; const dv = document.getElementById('dval'); if (dv) dv.textContent = shown; const hh = document.getElementById('dhint'); if (hh) hh.textContent = 'Läuft …'; this.vib([40, 40, 80]); setTimeout(() => this.send('roll', { v: f.v }), 500); }
+    // render
+    const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.28, size: 5.2, dist: 60 });
+    R3.draw(this.tray, null, {}); R3.draw(DICE.mesh, Q.mat(b.q, b.p, b.s), { tint: [1, 1, 1, 1] });
+    R3.frame({ cam, lights: [{ x: 0, y: 6, z: 2, r: 14, c: AV.rgb(this.me ? this.me.col : 0), i: .7 }], sky: [.45, .45, .5], gnd: [.12, .12, .14], sunCol: [.8, .78, .72], sunDir: [-.4, -1, -.5], bg: [.06, .06, .07], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 8, bloom: .5, ink: .9, edgeUnits: 1 });
+  },
+  /* ---------- pads ---------- */
+  padHtml(u) {
+    const L = u.mode === 'drive' ? 'LENKEN' : 'LAUFEN';
+    let right = '';
+    if (u.mode === 'drive') right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<button class="pbtn" data-hold="f">${esc(u.btnA || 'GAS')}</button><button class="pbtn alt" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button>`;
+    else if (u.mode === 'brawl') right = `<button class="pbtn alt" data-press="B">B<br><small>Sprung</small></button><button class="pbtn" data-press="A">A<br><small>Schlag</small></button>`;
+    else right = `<button class="pbtn" data-press="X">${esc(u.btnA || '!')}</button>`;
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick"><div class="zl">${L}</div><div class="base"></div><div class="knob" id="knob"></div></div><div class="btns">${right}</div></div><p class="kick center">Handy quer halten geht auch</p>`;
+  },
+  bindPad(u) {
+    const z = document.getElementById('stick'), kn = document.getElementById('knob'); let id = null, cx = 0, cy = 0;
+    const set = (x, y) => { const R = 60; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } kn.style.left = `calc(50% + ${dx}px)`; kn.style.top = `calc(50% + ${dy}px)`; this.ax.x = dx / R; this.ax.y = u.mode === 'drive' ? 0 : dy / R; };
+    z.addEventListener('pointerdown', e => { id = e.pointerId; z.setPointerCapture(id); const r = z.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e.clientX, e.clientY); });
+    z.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX, e.clientY); });
+    const end = e => { if (e.pointerId !== id) return; id = null; kn.style.left = '50%'; kn.style.top = '50%'; this.ax.x = 0; this.ax.y = 0; }; z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
+    this.root.querySelectorAll('[data-hold]').forEach(b => { const k = b.dataset.hold; const dn = e => { e.preventDefault(); this.ax[k] = 1; b.classList.add('on'); this.vib(6); }, up = () => { this.ax[k] = 0; b.classList.remove('on'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); });
+    this.root.querySelectorAll('[data-press]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: b.dataset.press }); b.classList.add('on'); this.vib(10); setTimeout(() => b.classList.remove('on'), 100); }));
+    const it = document.getElementById('itemb'); if (it) it.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: 'item' }); this.vib([20, 20, 20]); });
+    this.update(u);
+  },
+  /* ---------- aim (slingshot) ---------- */
+  bindAim(u) {
+    const z = document.getElementById('aimz'), cv = document.getElementById('aimc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2); this.aimLocked = u.locked;
+    let drag = null, vec = { x: 0, y: 0 }; const R = Math.min(r.width, r.height) * .42; const ox = r.width / 2, oy = r.height / 2; let lastSend = 0;
+    const draw = () => { c.clearRect(0, 0, r.width, r.height); c.strokeStyle = 'rgba(255,255,255,.25)'; c.setLineDash([4, 6]); c.beginPath(); c.arc(ox, oy, R, 0, TAU); c.stroke(); c.setLineDash([]); const px = ox + vec.x * R, py = oy + vec.y * R; c.strokeStyle = this.aimLocked ? '#666' : '#f2efe8'; c.lineWidth = 3; c.beginPath(); c.moveTo(ox, oy); c.lineTo(px, py); c.stroke(); c.fillStyle = this.aimLocked ? '#666' : (this.me ? pRGBs(this.me.col) : '#fff'); c.beginPath(); c.arc(px, py, 18, 0, TAU); c.fill(); c.fillStyle = '#f2efe8'; c.beginPath(); c.arc(ox, oy, 6, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(ox, oy); c.lineTo(ox - vec.x * R * 1.6, oy - vec.y * R * 1.6); c.stroke(); G.m(c, Math.round(Math.min(1, Math.hypot(vec.x, vec.y)) * 100) + ' %', 12, 20, 14, '#fff'); };
+    const set = e => { const b = z.getBoundingClientRect(); let x = (e.clientX - b.left - ox) / R, y = (e.clientY - b.top - oy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } vec = { x, y }; draw(); const t = performance.now(); if (t - lastSend > 80) { lastSend = t; this.net.send({ t: 'in', a: 'aim', k: this.ui.k, x: +x.toFixed(3), y: +y.toFixed(3) }); } };
+    z.addEventListener('pointerdown', e => { if (this.aimLocked) return; drag = e.pointerId; z.setPointerCapture(drag); set(e); });
+    z.addEventListener('pointermove', e => { if (e.pointerId === drag) set(e); });
+    z.addEventListener('pointerup', e => { if (e.pointerId !== drag) return; drag = null; if (Math.hypot(vec.x, vec.y) > .12) { this.send('fire', { x: vec.x, y: vec.y }); this.vib([30, 30, 60]); this.aimLocked = true; } draw(); });
+    draw();
+  },
+  /* ---------- frame loop ---------- */
+  frame(ts) {
+    const dt = Math.min(.05, (ts - this.last) / 1000); this.last = ts;
+    try {
+      if (this.dice && this.dice.b && this.gl) this.stepDice(dt);
+      else if (this.preview && this.gl) { const cam = R3.orthoCam({ target: [0, 30, 0], yaw: 0, pitch: .18, size: 54, dist: 400 }); const t = ts / 1000; R3.draw(PROPS.M.glowDisc, M4.trs(new Float32Array(16), 0, .2, 0, 0, 0, 0, 30), { tint: [.3, .3, .32, 1] }); AV.draw(this.av, 0, 0, 0, 1, { t, ry: Math.sin(t * .6) * .9, mood: (this.ui && this.ui.ready) ? 'dance' : 'idle', col: this.me ? this.me.col : 0 }); R3.frame({ cam, lights: [{ x: 0, y: 60, z: 40, r: 140, c: this.me ? AV.rgb(this.me.col) : [1, 1, 1], i: .9 }], sky: [.5, .5, .55], gnd: [.12, .12, .14], sunCol: [.85, .82, .76], sunDir: [-.5, -.7, -.6], bg: [.05, .05, .06], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 80, bloom: .5, ink: .9, edgeUnits: 4 }); }
+      if (this.gestOn) { this.gestT += dt; const g = document.getElementById('gest'); if (g) { const c = g.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 340, 340); GES.draw(c, (this.ui.gest && this.ui.gest[0]) || this.ui.ctrl, this.gestT, 170, 175, .95, 'phone'); } }
+    } catch (e) { console.error(e); }
+    requestAnimationFrame(t => this.frame(t));
   }
 };

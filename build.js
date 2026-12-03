@@ -1,5 +1,5 @@
 const fs=require('fs');
-const order=['core','net','avatar','world','gfx','mg_base','mg_action','mg_mind','host','lobby','ctrl','main'];
+const order=['core','net','r3','atlas','models','city','dice','gfx','gesture','mg_base','mg_arena','mg_mind','host','lobby','ctrl','main'];
 const app=order.map(f=>`// ---- ${f}.js ----\n`+fs.readFileSync(`src/${f}.js`,'utf8')).join('\n');
 const libs=fs.readFileSync('lib/peerjs.min.js','utf8')+'\n'+fs.readFileSync('lib/qrcode.js','utf8');
 const safe=s=>s.replace(/<\/script/gi,'<\\/script');

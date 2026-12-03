@@ -1,260 +1,230 @@
-/* ============ Mind / social minigames ============ */
+/* ============ Mind / social minigames (studio scene) ============ */
 const QUIZ = [
+  ['Was ist ein „Späti“?', 'Ein Spätkauf-Kiosk', 'Ein verspäteter Zug', 'Ein Mitternachtsdöner', 'Eine Bierkiste'],
+  ['Wie hoch ist das Pfand auf eine Einweg-Plastikflasche in Deutschland?', '25 Cent', '8 Cent', '15 Cent', '50 Cent'],
+  ['Welches Tier heißt wissenschaftlich „Rattus norvegicus“?', 'Wanderratte', 'Hausratte', 'Bisamratte', 'Nacktmull'],
+  ['Wie viele Stunden schläft eine Hauskatze im Schnitt pro Tag?', '12 bis 16', '6 bis 8', '20 bis 22', '3 bis 5'],
+  ['Woher stammt der Waschbär ursprünglich?', 'Nordamerika', 'Japan', 'Australien', 'Sibirien'],
+  ['Welche Stadt hat die älteste U-Bahn der Welt?', 'London', 'Paris', 'Berlin', 'New York'],
+  ['Wofür steht „DJ“?', 'Disc Jockey', 'Digital Jukebox', 'Dance Joker', 'Disco-Jäger'],
+  ['Welcher Street-Art-Künstler ist bis heute anonym?', 'Banksy', 'Keith Haring', 'Andy Warhol', 'Jean-Michel Basquiat'],
+  ['Wie heißt die Angst, ohne Handy zu sein?', 'Nomophobie', 'Telefobie', 'Akkuphobie', 'Netzangst'],
+  ['Wie viele Zehen hat eine Katze normalerweise insgesamt?', '18', '16', '20', '22'],
+  ['Was bedeutet „Gentrifizierung“?', 'Aufwertung eines Viertels, Alteingesessene werden verdrängt', 'Ein Gin-Cocktail', 'Ein neues Mietgesetz', 'Ein Fitnesstrend'],
+  ['Bier mit Zitronenlimo heißt im Norden …', 'Alsterwasser', 'Diesel', 'Goaß', 'Krefelder'],
+  ['Wie viele Beine hat der Tausendfüßer-Rekordhalter?', '1306', '1000', '742', '480'],
+  ['Welche Stadt heißt „Big Apple“?', 'New York', 'Chicago', 'Los Angeles', 'Boston'],
+  ['In welchem Jahr kam das erste iPhone auf den Markt?', '2007', '2005', '2009', '2010'],
+  ['Von welcher Wildart stammt die Stadttaube ab?', 'Felsentaube', 'Ringeltaube', 'Turteltaube', 'Hohltaube'],
+  ['Was vergleicht der „Big-Mac-Index“?', 'Die Kaufkraft von Währungen', 'Kalorien pro Euro', 'Burger pro Kopf', 'Die Laune von Kunden'],
+  ['Wofür steht „LOL“ meistens?', 'Laughing out loud', 'Lots of love', 'Lost online', 'Look out left'],
+  ['Wer hat das World Wide Web erfunden?', 'Tim Berners-Lee', 'Bill Gates', 'Steve Jobs', 'Linus Torvalds'],
+  ['Wie viel Alkohol hat ein typisches Pils ungefähr?', '4,8 %', '2,5 %', '7 %', '9 %'],
+  ['Welches Tier ist das Wappentier von Berlin?', 'Bär', 'Adler', 'Löwe', 'Fuchs'],
+  ['Welcher Fluss fließt durch Hamburg?', 'Elbe', 'Rhein', 'Weser', 'Spree'],
+  ['Welche Kryptowährung gab es zuerst?', 'Bitcoin', 'Ethereum', 'Dogecoin', 'Litecoin'],
+  ['Was ist umgangssprachlich der „Lappen“?', 'Der Führerschein', 'Das Fahrrad', 'Ein Bierdeckel', 'Das Sofa'],
+  ['Wie heißt der Kiosk in Köln?', 'Büdchen', 'Späti', 'Trinkhalle', 'Tante-Emma-Box'],
+  ['Wer trägt eine „Maske“ im Gesicht und Ringel am Schwanz?', 'Der Waschbär', 'Der Dachs', 'Der Fuchs', 'Der Marder'],
+  ['Wofür steht „ÖPNV“?', 'Öffentlicher Personennahverkehr', 'Örtlicher Parkplatz-Notverband', 'Öffentliches Pfand-Netz-Verfahren', 'Öko-Personal-Nachtverkehr'],
+  ['Was ist „Ghosting“?', 'Plötzlicher Kontaktabbruch', 'Ein Graffiti-Stil', 'Schwarzfahren', 'Nachtschicht im Späti'],
+  ['Wie viele Stunden am Tag hat der Späti am Eck in Hit offen?', 'Er hat noch nie zugemacht', '12', '18', 'Nur wenn der Chef Lust hat'],
+  ['Was kostet in Hit ein Clout?', '20 Kohle', '10 Kohle', '5 Kohle', 'Deine Würde'],
+  ['Auf welcher Frequenz sendet Hit-Radio?', '66,6', '99,9', '101,3', '42,0'],
+  ['Wem gehören die Laternen in Hit?', 'Der LUMEN AG', 'Der Stadt', 'Den Ratten', 'Niemandem'],
+  ['Was macht ein Waschbär wirklich mit seinem Essen?', 'Er ertastet es gründlich', 'Er wäscht es mit Seife', 'Er friert es ein', 'Er teilt es fair'],
   ['Wie viele Herzen hat ein Oktopus?', '3', '1', '2', '8'],
-  ['Welcher Planet ist der größte unseres Sonnensystems?', 'Jupiter', 'Saturn', 'Neptun', 'Uranus'],
-  ['Welches Tier schläft mit einer wachen Gehirnhälfte?', 'Delfin', 'Koala', 'Faultier', 'Pinguin'],
-  ['Wie heißt die Hauptstadt von Australien?', 'Canberra', 'Sydney', 'Melbourne', 'Perth'],
-  ['Welcher ist der größte Ozean der Erde?', 'Pazifik', 'Atlantik', 'Indischer Ozean', 'Arktischer Ozean'],
-  ['Wie viele Beine hat eine Spinne?', '8', '6', '10', '12'],
-  ['Welches Element hat das Symbol „O“?', 'Sauerstoff', 'Gold', 'Osmium', 'Silber'],
-  ['Welche Farbe hat Hummerblut?', 'Bläulich', 'Rot', 'Grün', 'Gelb'],
-  ['Was ist das schnellste Landtier?', 'Gepard', 'Löwe', 'Gabelbock', 'Windhund'],
-  ['Wie viele Minuten hat ein Tag?', '1440', '1240', '1600', '960'],
-  ['Welcher Vogel kann rückwärts fliegen?', 'Kolibri', 'Spatz', 'Möwe', 'Adler'],
-  ['In welchem Jahr fiel die Berliner Mauer?', '1989', '1990', '1987', '1991'],
-  ['Welches ist ein Holzblasinstrument?', 'Klarinette', 'Trompete', 'Posaune', 'Tuba'],
-  ['Was bildet eine Muschel um ein eingedrungenes Sandkorn?', 'Perle', 'Bernstein', 'Koralle', 'Kristall'],
-  ['Wie viele Zähne hat ein Erwachsener normalerweise?', '32', '28', '36', '30'],
-  ['Welches ist das größte Tier, das je gelebt hat?', 'Blauwal', 'Argentinosaurus', 'Pottwal', 'Mammut'],
-  ['Wer malte „Die Sternennacht“?', 'Vincent van Gogh', 'Claude Monet', 'Pablo Picasso', 'Paul Cézanne'],
-  ['Welcher Fluss durch Deutschland ist insgesamt am längsten?', 'Donau', 'Rhein', 'Elbe', 'Main'],
-  ['Woraus bestehen Korallenriffe hauptsächlich?', 'Kalkskeletten winziger Tiere', 'Vulkangestein', 'Seetang', 'Muschelsand'],
-  ['Was misst ein Barometer?', 'Luftdruck', 'Temperatur', 'Windstärke', 'Luftfeuchte'],
-  ['Welches Gas nehmen Pflanzen zur Photosynthese auf?', 'Kohlendioxid', 'Sauerstoff', 'Stickstoff', 'Helium'],
-  ['Welche ist die größte Insel der Welt?', 'Grönland', 'Neuguinea', 'Borneo', 'Madagaskar'],
-  ['Wie nennt man ein Känguru-Baby?', 'Joey', 'Kitz', 'Welpe', 'Fohlen'],
-  ['Welcher Planet hat die meisten bekannten Monde?', 'Saturn', 'Jupiter', 'Uranus', 'Mars'],
-  ['Wie viele Seiten hat ein Sechseck?', '6', '5', '7', '8'],
-  ['Wo stand der antike Leuchtturm von Pharos?', 'Alexandria', 'Athen', 'Rom', 'Karthago'],
-  ['Welches Tier hat menschenähnliche Fingerabdrücke?', 'Koala', 'Panda', 'Otter', 'Waschbär'],
-  ['Was ist die Hauptzutat von Guacamole?', 'Avocado', 'Erbse', 'Gurke', 'Limette'],
-  ['Welches Meerestier hat kein Gehirn?', 'Qualle', 'Krake', 'Hai', 'Delfin'],
-  ['Was ergibt Blau gemischt mit Gelb?', 'Grün', 'Lila', 'Orange', 'Braun'],
-  ['Wie heißt die Hauptstadt von Kanada?', 'Ottawa', 'Toronto', 'Vancouver', 'Montreal'],
-  ['Wie lange braucht Sonnenlicht bis zur Erde?', 'ca. 8 Minuten', 'ca. 8 Sekunden', 'ca. 1 Stunde', 'ca. 1 Tag'],
-  ['Wie viele Arme hat ein Seestern meistens?', '5', '4', '6', '8'],
-  ['Wer erfand das Basketballspiel?', 'James Naismith', 'Thomas Edison', 'Pierre de Coubertin', 'Walter Camp'],
-  ['Wie heißt der höchste Berg Afrikas?', 'Kilimandscharo', 'Mount Kenya', 'Atlas', 'Ruwenzori'],
-  ['Wie viele Saiten hat eine normale Gitarre?', '6', '4', '5', '7'],
-  ['Welcher Ozean umgibt die Antarktis?', 'Südpolarmeer', 'Arktischer Ozean', 'Atlantik', 'Indischer Ozean'],
-  ['Wie viele Ecken hat ein Würfel?', '8', '6', '12', '4'],
-  ['Welches Tier ist ein Säugetier?', 'Wal', 'Hai', 'Rochen', 'Thunfisch'],
-  ['Wie heißt der Gefrierpunkt von Wasser in Fahrenheit?', '32 °F', '0 °F', '100 °F', '-32 °F']
+  ['Was heißt „Wallah“ auf dem Schulhof?', 'Ich schwöre', 'Hallo', 'Los geht’s', 'Keine Ahnung'],
+  ['Wie heißt die schnelle Graffiti-Signatur?', 'Tag', 'Piece', 'Burner', 'Throw-up'],
+  ['Wie schnell rennt eine Hauskatze maximal (ca.)?', '48 km/h', '15 km/h', '80 km/h', '30 km/h'],
+  ['Wo wurde der Döner im Brot laut Legende populär?', 'In Berlin', 'In Istanbul', 'In Athen', 'In Beirut'],
+  ['Was ist ein „Pfandring“?', 'Eine Halterung für Pfandflaschen am Mülleimer', 'Ein Verlobungsring auf Raten', 'Ein Ring aus Kronkorken', 'Eine Boxliga'],
+  ['Welche Farbe hat die Mittellinie auf deutschen Straßen normalerweise?', 'Weiß', 'Gelb', 'Rot', 'Blau']
 ];
 const ESTIM = [
-  ['Wie hoch ist der Eiffelturm (mit Antennen)?', 330, 'm'], ['Wie viele Knochen hat ein erwachsener Mensch?', 206, 'Knochen'],
-  ['Wie viele Länder sind in der EU (Stand 2025)?', 27, 'Länder'], ['Wie weit ist der Mond im Mittel von der Erde entfernt?', 384400, 'km'],
-  ['Wie tief ist der Marianengraben an seiner tiefsten Stelle (ca.)?', 10935, 'm'], ['Wie viele Tasten hat ein Klavier?', 88, 'Tasten'],
-  ['In welchem Jahr wurde das erste iPhone vorgestellt?', 2007, ''], ['Wie hoch ist der Mount Everest?', 8849, 'm'],
-  ['Wie viele Sekunden hat ein Tag?', 86400, 's'], ['Wie lang ist der Äquator (ca.)?', 40075, 'km'],
-  ['Wie viele Inseln hat Indonesien (ca.)?', 17500, 'Inseln'], ['Wie schnell wird ein Wanderfalke im Sturzflug (ca.)?', 390, 'km/h'],
-  ['In welchem Jahr betraten Menschen erstmals den Mond?', 1969, ''], ['Wie lang ist ein Marathon?', 42195, 'm'],
-  ['Wie viele Sterne hat die Flagge der USA?', 50, 'Sterne'], ['Bei wie viel Grad kocht Wasser auf dem Mount Everest (ca.)?', 71, '°C'],
-  ['Wie viele Beine hat der Tausendfüßer-Rekordhalter?', 1306, 'Beine'], ['Wie viele Stunden schläft ein Koala pro Tag (ca.)?', 20, 'h'],
-  ['Wie viele Millionen Menschen leben in Deutschland (ca.)?', 84, 'Mio.'], ['Wie lang ist ein WM-Fußballfeld?', 105, 'm'],
-  ['Wie viele Liter Blut hat ein Erwachsener (ca.)?', 5, 'Liter'], ['Wie alt wurde der älteste bekannte Baum (ca., Jahre)?', 4850, 'Jahre'],
-  ['Wie viele Tage hat ein Jahr auf dem Mars (ca.)?', 687, 'Erdtage'], ['Wie viel Prozent der Erdoberfläche sind mit Wasser bedeckt (ca.)?', 71, '%']
+  ['Wie hoch ist der Berliner Fernsehturm?', 368, 'm'], ['Wie hoch ist das Empire State Building (bis zum Dach)?', 381, 'm'], ['Wie viele Bezirke hat Berlin?', 12, ''],
+  ['Wie viele Zähne hat eine Ratte?', 16, ''], ['Wie viele Beine hat der Tausendfüßer-Rekordhalter?', 1306, 'Beine'], ['Wie viele Tasten hat ein Klavier?', 88, ''],
+  ['In welchem Jahr fiel die Berliner Mauer?', 1989, ''], ['In welchem Jahr kam das erste iPhone?', 2007, ''], ['Wie lang ist die Chinesische Mauer mit allen Abschnitten (ca.)?', 21196, 'km'],
+  ['Wie viele Stunden schläft ein Koala am Tag (ca.)?', 20, 'h'], ['Wie viele Sekunden hat ein Tag?', 86400, 's'], ['Wie viele Länder sind in der EU?', 27, ''],
+  ['Wie hoch ist der Mount Everest?', 8849, 'm'], ['Wie viele Felder hat ein Schachbrett?', 64, ''], ['Wie lang ist ein Marathon?', 42195, 'm'],
+  ['Wie viele Kalorien hat ein Liter Cola (ca.)?', 420, 'kcal'], ['Wie viel Kohle kostet in Hit ein Clout?', 20, 'Kohle'], ['Wie tief ist der Marianengraben (ca.)?', 10935, 'm'],
+  ['Wie weit ist der Mond im Mittel entfernt?', 384400, 'km'], ['Wie viele Zeichen durfte ein Tweet ursprünglich haben?', 140, ''], ['Wie viele Stockwerke hat der Burj Khalifa?', 163, ''],
+  ['Wie viele Minuten dauert ein Fußballspiel ohne Nachspielzeit?', 90, 'min'], ['Wie viele Stufen hat der Eiffelturm bis ganz oben (ca.)?', 1665, ''], ['Wie viele Herzen hat ein Oktopus?', 3, '']
 ];
-let quizBag = [], estBag = [];
+const HEADLINES = ['EILMELDUNG: Ratte gewinnt ___', 'Bürgermeister verbietet ___', 'LUMEN AG verkauft ab sofort auch ___', 'Taube klaut ___ aus Café', 'Neuer Trend in Hit: ___ to go', 'Polizei sucht ___. Belohnung: 3 Pfandflaschen', 'Waschbär eröffnet ___', 'Studie: ___ macht glücklicher als Clout', 'Späti führt ___ ein', 'Hit-Radio verlost ___', 'Mops wird Chef von ___', 'Skandal: ___ im Döner gefunden', 'Hitmarkt ruft ___ zurück', 'U6 fährt ab sofort nur noch mit ___'];
+const HL_BOT = ['einen Kühlschrank', 'die Stadtverwaltung', 'Gefühle', 'Bürgermeister Hahn', 'WLAN', 'ein Pferd', 'die Steuererklärung', 'Hafermilch', 'die U6', 'tausend Füße', 'Pfandflaschen', 'einen Influencer', 'Rechtsberatung', 'Zahnseide', 'einen Oscar', 'Mietpreisbremse', 'Omas Rezept', 'Clout auf Raten'];
+let quizBag = [], estBag = [], hlBag = [];
 const drawQ = (bag, src) => { if (!bag.length) bag.push(...shuffle(src.map((_, i) => i))); return src[bag.pop()]; };
 
-function stageBG(c, t, hue = 220) {
-  const g = c.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, hsl(hue, 55, 22)); g.addColorStop(1, hsl(hue + 20, 60, 10)); c.fillStyle = g; c.fillRect(0, 0, LW, LH);
-  G.rays(c, LW / 2, LH * .45, 1400, t, hsl(hue, 80, 70, .05), 18);
-  c.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 60; i++) { const x = (i * 331) % LW, y = (i * 173) % (LH * .6); c.globalAlpha = (Math.sin(t * 2 + i) + 1) / 3; c.fillRect(x, y, 2, 2); } c.globalAlpha = 1;
+// Shared TV studio: podiums, big screen, spotlights
+function studio(I, players, moodOf, o = {}) {
+  const n = players.length; const sp = Math.min(150, 1100 / n); const cam = R3.orthoCam({ target: [0, 120, 0], yaw: 0, pitch: .26, size: 330 }); const L = [];
+  MG.box(0, -10, 0, 2400, 10, 1200, { t: .38 }); MG.box(0, 0, -330, 1700, 700, 40, { t: .3 });
+  R3.draw(PROPS.M.cube, MG.m(0, 330, -305, 0, 900, 300, 6), { tint: [.15, .15, .17, 1], emis: o.screen || [.12, .12, .14] });
+  for (let k = 0; k < 9; k++) { const x = -700 + k * 175; MG.box(x, 0, -280, 10, 640, 10, { t: .55 }); }
+  players.forEach((p, i) => {
+    const x = (i - (n - 1) / 2) * sp; const m = moodOf(p) || 'idle';
+    MG.box(x, 0, 60, sp * .7, 70, 60, { t: .88, cham: true }); MG.box(x, 70, 60, sp * .74, 6, 66, { tint: MG.pastel(p, .85), emis: MG.col(p, .35) });
+    AV.draw(p.av, x, 0, 10, 1.6, { t: I.t, ry: 0, mood: m, ph: I.t * 10, col: p.col, seed: p.seed });
+    L.push({ x, y: 260, z: 140, r: 260, c: MG.col(p), i: m === 'cheer' ? 1.8 : .9 });
+  });
+  for (const x of [-500, 0, 500]) { R3.glow(PROPS.M.beam, MG.m(x, 0, 120, 0, 90, 560, 90), { tint: [1, .97, .9, .08] }); }
+  return MG.env(cam, L, { sunDir: [-.2, -1, -.6], shadowCenter: [0, 0, 0], shadowR: 900, exposure: 1 });
+}
+function qCard(c, kicker, text, y = 150, h = 210) {
+  G.paper(c, 260, y, 1400, h, -.006); G.t(c, kicker, 310, y + 40, 20, '#666', 'left', 700); G.wrap(c, text, LW / 2, y + 100, 1240, 50, 44, INK, 'center', 400, FONT_H);
 }
 
-/* ---------- 6. Möwenorakel (quiz) ---------- */
+/* ---------- Hit-Quiz ---------- */
 MG.reg({
-  id: 'quiz', name: 'Das Möwenorakel', icon: '❓', tag: 'Quiz · Tempo', minP: 2, dur: 90, duel: true,
-  story: 'Madame Kreischa, die weiseste Möwe des Archipels, stellt Fragen. Richtig und schnell antworten bringt Punkte!',
-  howto: 'Tippe auf deinem Handy die richtige Antwort. Je schneller, desto mehr Punkte. Falsch gibt nichts.',
-  ctrl: 'abcd',
+  id: 'quiz', name: 'Besserwisser-Show', icon: '❓', tag: 'Quiz · Tempo', minP: 2, duel: true, ctrl: 'abcd', gest: ['abcd'],
+  story: 'Hit-TV präsentiert die einzige Quizshow, bei der der Moderator selbst keine Antworten kennt. Gewinne gibt es trotzdem. Also Kohle. Keine Würde.',
+  howto: 'Frage auf dem Tablet, Antworten auf dem Handy. Richtig und schnell gibt am meisten Punkte. Falsch gibt nichts.',
   create(players, opt = {}) {
-    const N = opt.rounds || 5, QT = 12; let qi = -1, phase = 'q', phaseT = 0, cur = null; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let answers = {};
-    const COLS = ['#ff5a6a', '#2fa7ff', '#ffc93c', '#33c46b'];
-    function next() { qi++; if (qi >= N) { I.done = true; return; } const q = drawQ(quizBag, QUIZ); const order = shuffle([0, 1, 2, 3]); cur = { q: q[0], a: order.map(i => q[1 + i]), correct: order.indexOf(0) }; answers = {}; phase = 'q'; phaseT = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.gull(); }
-    next();
+    const N = opt.rounds || 5, QT = 12; let qi = -1, phase = 'q', pt = 0, cur = null; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let answers = {};
+    function next() { qi++; if (qi >= N) { I.done = true; return; } const q = drawQ(quizBag, QUIZ); const order = shuffle([0, 1, 2, 3]); cur = { q: q[0], a: order.map(i => q[1 + i]), correct: order.indexOf(0) }; answers = {}; phase = 'q'; pt = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.ding(); }
     const I = {
       t: 0, done: false,
-      ui(p) { if (!cur) return { type: 'watch' }; const a = answers[p.id]; return { type: 'abcd', k: qi, q: cur.q, answers: cur.a, locked: a != null || phase !== 'q', picked: a ? a.i : -1, reveal: phase === 'reveal' ? cur.correct : -1, label: phase === 'reveal' ? (a && a.i === cur.correct ? 'Richtig! +' + a.pts : 'Leider nicht') : '' }; },
-      input(p, m) { if (phase !== 'q' || m.a !== 'pick' || answers[p.id]) return; const i = clamp(m.i | 0, 0, 3); const ok = i === cur.correct; const pts_ = ok ? Math.round(500 + 500 * (1 - phaseT / QT)) : 0; answers[p.id] = { i, t: phaseT, pts: pts_ }; Audio.sfx.click(); HOST.pushUI(p); },
-      botTick(p, dt) { if (phase !== 'q' || answers[p.id]) return; p.bthink = (p.bthink ?? rnd(2, 8)) - dt; if (p.bthink <= 0) { p.bthink = undefined; I.input(p, { a: 'pick', i: Math.random() < .6 ? cur.correct : irnd(0, 3) }); } },
+      start() { next(); },
+      ui(p) { if (!cur) return { type: 'wait', text: 'Gleich …' }; const a = answers[p.id]; return { type: 'abcd', k: qi, q: cur.q, answers: cur.a, locked: a != null || phase !== 'q', picked: a ? a.i : -1, reveal: phase === 'reveal' ? cur.correct : -1, label: phase === 'reveal' ? (a && a.i === cur.correct ? 'Richtig! +' + a.pts : 'Leider nein') : `Frage ${qi + 1}/${N}` }; },
+      input(p, d) { if (phase !== 'q' || answers[p.id] || d.a !== 'ans') return; const i = clamp(d.i | 0, 0, 3); answers[p.id] = { i, t: pt, pts: i === cur.correct ? Math.round(50 + 50 * (1 - pt / QT)) : 0 }; Audio.sfx.click(); HOST.pushUI(p); },
+      botTick(p, dt) { if (phase === 'q' && !answers[p.id] && pt > (p._qt || (p._qt = rnd(2, 8)))) { p._qt = 0; I.input(p, { a: 'ans', i: Math.random() < .55 ? cur.correct : irnd(0, 3) }); } },
       update(dt) {
-        I.t += dt; phaseT += dt;
-        if (phase === 'q' && (phaseT > QT || players.every(p => answers[p.id]))) { phase = 'reveal'; phaseT = 0; for (const p of players) { const a = answers[p.id]; if (a && a.i === cur.correct) { pts[p.id] += a.pts; vib(p, [50, 30, 50]); } else vib(p, [200]); } Audio.sfx.ding(); players.forEach(p => HOST.pushUI(p)); }
-        else if (phase === 'reveal' && phaseT > 3.6) next();
+        I.t += dt; pt += dt; if (!cur) return;
+        if (phase === 'q' && (pt > QT || players.every(p => answers[p.id]))) { phase = 'reveal'; pt = 0; for (const p of players) { const a = answers[p.id]; if (a) pts[p.id] += a.pts; vib(p, a && a.pts ? [60, 40, 60] : [200]); } Audio.sfx[players.some(p => answers[p.id] && answers[p.id].pts) ? 'coin' : 'bad'](); players.forEach(p => HOST.pushUI(p)); }
+        else if (phase === 'reveal' && pt > 3.4) next();
       },
-      result() { return { order: MG.rankBy(players, p => pts[p.id]), scores: Object.fromEntries(players.map(p => [p.id, pts[p.id] + ' P'])) }; },
-      draw(c) {
-        stageBG(c, I.t, 230);
-        // the gull oracle
-        const gx = 260, gy = 640 + Math.sin(I.t * 2) * 8; c.save(); c.translate(gx, gy); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 0, 90, 70, 0, 0, TAU); c.fill(); c.fillStyle = '#ccd'; c.beginPath(); c.ellipse(-50, 10, 60, 32, -.4 + Math.sin(I.t * 4) * .1, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(40, -80, 48, 0, TAU); c.fill(); c.fillStyle = '#ffb02e'; c.beginPath(); c.moveTo(80, -84); c.lineTo(130, -74); c.lineTo(80, -64); c.fill(); c.fillStyle = '#1b1530'; c.beginPath(); c.arc(56, -92, 7, 0, TAU); c.fill(); c.fillStyle = '#7a3fd0'; c.beginPath(); c.moveTo(0, -120); c.lineTo(40, -190); c.lineTo(80, -120); c.fill(); c.fillStyle = '#ffe14a'; AV.star(c, 40, -150, 10, 4, 5); c.fill(); c.fillStyle = '#ffb02e'; c.fillRect(-20, 60, 8, 40); c.fillRect(20, 60, 8, 40); c.restore();
-        G.text(c, `Frage ${Math.min(qi + 1, N)} / ${N}`, LW / 2, 140, 30, '#ffe14a');
-        if (cur) {
-          G.panel(c, 460, 180, 1240, 190, 30, 'rgba(255,255,255,.95)'); G.wrap(c, cur.q, 1080, 275 - (G.lines(c, cur.q, 1150, 46, 800, FONT_D) - 1) * 28, 1150, 56, 46, '#1d2350', 'center', 800, FONT_D);
-          cur.a.forEach((a, i) => {
-            const x = 460 + (i % 2) * 630, y = 410 + Math.floor(i / 2) * 150; const rev = phase === 'reveal'; const right = i === cur.correct;
-            c.globalAlpha = rev && !right ? .35 : 1; G.panel(c, x, y, 610, 128, 24, COLS[i]); G.text(c, 'ABCD'[i], x + 50, y + 64, 50, 'rgba(255,255,255,.7)'); G.wrap(c, a, x + 330, y + 64 - (a.length > 26 ? 18 : 0), 470, 38, 36, '#fff', 'center', 800, FONT_D); c.globalAlpha = 1;
-            if (rev) { const who = players.filter(p => answers[p.id] && answers[p.id].i === i); who.forEach((p, k) => AV.draw(c, p.av, x + 60 + k * 70, y + 140, .6, { t: I.t, mood: right ? 'cheer' : 'sad', seed: k })); }
-          });
-          if (phase === 'q') { MG.timer(c, QT - phaseT, QT, 1780, 600); players.forEach((p, k) => { const done = !!answers[p.id]; G.text(c, (done ? '✔ ' : '… ') + p.name, 1780, 700 + k * 36, 24, done ? '#8f8' : 'rgba(255,255,255,.6)'); }); }
-        }
-        MG.hud(c, players, p => pts[p.id] + ' P', I.t);
+      result() { const order = MG.rankBy(players, p => pts[p.id]); const scores = {}; players.forEach(p => scores[p.id] = pts[p.id] + ' Punkte'); return { order, scores }; },
+      scene() { return studio(I, players, p => { const a = answers[p.id]; if (phase === 'reveal') return a && a.pts ? 'cheer' : 'sad'; return a ? 'idle' : 'phone'; }, { screen: phase === 'reveal' ? [.3, .32, .3] : [.12, .12, .14] }); },
+      hud(c) {
+        MG.chips(c, players, p => pts[p.id] + ' Pkt'); if (!cur) return;
+        qCard(c, `FRAGE ${qi + 1} VON ${N}`, cur.q, 110, 200);
+        cur.a.forEach((a, i) => { const x = 260 + (i % 2) * 710, y = 340 + Math.floor(i / 2) * 92; const rv = phase === 'reveal'; const right = rv && i === cur.correct; c.globalAlpha = rv && !right ? .35 : 1; G.panel(c, x, y, 690, 78, 3, right ? 'rgba(242,239,232,.97)' : 'rgba(10,10,12,.88)'); G.text(c, 'ABCD'[i], x + 40, y + 40, 36, right ? INK : '#fff', 'center', null); G.t(c, a, x + 80, y + 40, 26, right ? INK : '#fff', 'left', 600); const who = players.filter(p => answers[p.id] && answers[p.id].i === i); if (rv) who.forEach((p, k) => { c.fillStyle = pRGBs(p.col); c.beginPath(); c.arc(x + 670 - k * 26, y + 40, 10, 0, TAU); c.fill(); }); c.globalAlpha = 1; });
+        if (phase === 'q') MG.timer(c, QT - pt, QT, LW - 110, 210);
       }
     };
     return I;
   }
 });
 
-/* ---------- 7. Ommos Schätzfrage (estimation) ---------- */
+/* ---------- Schätzen ---------- */
 MG.reg({
-  id: 'estimate', name: 'Ommos Schätzfrage', icon: '🔢', tag: 'Schätzen · Bauchgefühl', minP: 2, dur: 100,
-  story: 'Ommo, die uralte Schildkröte, hat schon alles gesehen. Sie stellt Fragen, die niemand genau weiß. Wer am nächsten dran ist, gewinnt!',
-  howto: 'Tippe deine Schätzung als Zahl ein und bestätige. Wer am nächsten liegt, bekommt 3 Punkte, dann 2 und 1.',
-  ctrl: 'number',
+  id: 'estimate', name: 'Pi mal Daumen', icon: '🤏', tag: 'Schätzen', minP: 2, ctrl: 'number', gest: ['number'],
+  story: 'Niemand in Hit weiß irgendwas genau. Aber alle haben eine Meinung. Jetzt wird gemessen, wessen Meinung am wenigsten daneben liegt.',
+  howto: 'Zahl auf dem Handy eintippen und abschicken. Wer am nächsten dran ist, bekommt 3 Punkte, dann 2, dann 1. Genau getroffen: +3 extra.',
   create(players) {
-    const N = 4, QT = 22; let qi = -1, phase = 'q', phaseT = 0, cur = null; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let ans = {}, ranked = [];
-    function next() { qi++; if (qi >= N) { I.done = true; return; } const q = drawQ(estBag, ESTIM); cur = { q: q[0], v: q[1], unit: q[2] }; ans = {}; phase = 'q'; phaseT = 0; players.forEach(p => HOST.pushUI(p)); }
-    next();
+    const N = 4, QT = 20; let qi = -1, phase = 'q', pt = 0, cur = null; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let ans = {}, rank = [];
+    function next() { qi++; if (qi >= N) { I.done = true; return; } cur = drawQ(estBag, ESTIM); ans = {}; rank = []; phase = 'q'; pt = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.ding(); }
     const I = {
       t: 0, done: false,
-      ui(p) { return { type: 'number', k: qi, q: cur ? cur.q : '', unit: cur ? cur.unit : '', locked: ans[p.id] != null || phase !== 'q', label: phase === 'reveal' ? `Richtig: ${fmt(cur.v)} ${cur.unit}` : ans[p.id] != null ? 'Gespeichert: ' + fmt(ans[p.id]) : '' }; },
-      input(p, m) { if (phase !== 'q' || m.a !== 'num' || ans[p.id] != null) return; const v = Number(m.v); if (!isFinite(v)) return; ans[p.id] = v; Audio.sfx.click(); HOST.pushUI(p); },
-      botTick(p, dt) { if (phase !== 'q' || ans[p.id] != null) return; p.bthink = (p.bthink ?? rnd(3, 12)) - dt; if (p.bthink <= 0) { p.bthink = undefined; let g = cur.v * Math.exp(rnd(-.6, .6)); g = cur.v > 1000 && cur.v < 2100 ? Math.round(cur.v + rnd(-15, 15)) : Math.round(g); I.input(p, { a: 'num', v: g }); } },
+      start() { next(); },
+      ui(p) { if (!cur) return { type: 'wait', text: 'Gleich …' }; const a = ans[p.id]; return { type: 'number', k: qi, q: cur[0], unit: cur[2], locked: a != null || phase !== 'q', label: phase === 'reveal' ? `Richtig: ${cur[1].toLocaleString('de-DE')} ${cur[2]}` : a != null ? 'Abgeschickt: ' + a.toLocaleString('de-DE') : `Frage ${qi + 1}/${N}` }; },
+      input(p, d) { if (phase !== 'q' || ans[p.id] != null || d.a !== 'num') return; const v = Math.max(0, Math.min(1e9, Math.round(+d.v || 0))); ans[p.id] = v; Audio.sfx.click(); HOST.pushUI(p); },
+      botTick(p, dt) { if (phase === 'q' && ans[p.id] == null && pt > (p._qt || (p._qt = rnd(3, 12)))) { p._qt = 0; I.input(p, { a: 'num', v: Math.round(cur[1] * Math.exp(rnd(-.5, .5))) }); } },
       update(dt) {
-        I.t += dt; phaseT += dt;
-        if (phase === 'q' && (phaseT > QT || players.every(p => ans[p.id] != null))) {
-          phase = 'reveal'; phaseT = 0; const withA = players.filter(p => ans[p.id] != null).map(p => ({ p, d: Math.abs(ans[p.id] - cur.v) })).sort((a, b) => a.d - b.d);
-          ranked = []; let place = 0, prev = null; withA.forEach((e, i) => { if (prev == null || e.d !== prev) place = i; prev = e.d; const award = [3, 2, 1][place] || 0; pts[e.p.id] += award; ranked.push({ ...e, award }); if (award) vib(e.p, [50, 30, 50]); });
-          Audio.sfx.ding(); players.forEach(p => HOST.pushUI(p));
-        } else if (phase === 'reveal' && phaseT > 5.5) next();
+        I.t += dt; pt += dt; if (!cur) return;
+        if (phase === 'q' && (pt > QT || players.every(p => ans[p.id] != null))) {
+          phase = 'reveal'; pt = 0; const t = cur[1]; rank = players.filter(p => ans[p.id] != null).sort((a, b) => Math.abs(ans[a.id] - t) - Math.abs(ans[b.id] - t));
+          let pl = 0, last = null; rank.forEach((p, i) => { const d = Math.abs(ans[p.id] - t); if (d !== last) pl = i; last = d; pts[p.id] += Math.max(0, 3 - pl) + (d === 0 ? 3 : 0); });
+          Audio.sfx.coin(); players.forEach(p => HOST.pushUI(p));
+        } else if (phase === 'reveal' && pt > 5) next();
       },
-      result() { return { order: MG.rankBy(players, p => pts[p.id]), scores: Object.fromEntries(players.map(p => [p.id, pts[p.id] + ' P'])) }; },
-      draw(c) {
-        stageBG(c, I.t, 165);
-        // Ommo
-        c.save(); c.translate(1660, 820); const b = Math.sin(I.t) * 4; c.fillStyle = '#6f8f4f'; c.beginPath(); c.ellipse(0, b, 200, 110, 0, Math.PI, TAU); c.fill(); c.fillStyle = '#86ad73'; c.beginPath(); c.ellipse(-200, -40 + b, 70, 55, 0, 0, TAU); c.fill(); c.fillStyle = '#1b1530'; c.beginPath(); c.arc(-225, -55 + b, 8, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-222, -58 + b, 3, 0, TAU); c.fill(); c.strokeStyle = '#1b1530'; c.lineWidth = 3; c.beginPath(); c.arc(-215, -25 + b, 16, .1 * Math.PI, .7 * Math.PI); c.stroke(); c.restore();
-        G.text(c, `Schätzfrage ${Math.min(qi + 1, N)} / ${N}`, LW / 2, 140, 30, '#ffe14a');
-        if (!cur) return;
-        G.panel(c, 260, 190, 1400, 170, 30, 'rgba(255,255,255,.95)'); G.wrap(c, cur.q, 960, 275 - (G.lines(c, cur.q, 1300, 46, 800, FONT_D) - 1) * 28, 1300, 56, 46, '#1d2350', 'center', 800, FONT_D);
-        if (phase === 'q') { MG.timer(c, QT - phaseT, QT, LW / 2, 470); players.forEach((p, k) => { const done = ans[p.id] != null; AV.draw(c, p.av, 360 + k * (1200 / players.length), 720, 1.3, { t: I.t, mood: done ? 'happy' : 'idle', seed: k }); G.text(c, done ? '✔ Geschätzt' : 'denkt …', 360 + k * (1200 / players.length), 740, 24, done ? '#8f8' : '#ccc'); }); }
+      result() { const order = MG.rankBy(players, p => pts[p.id]); const scores = {}; players.forEach(p => scores[p.id] = pts[p.id] + ' Punkte'); return { order, scores }; },
+      scene() { return studio(I, players, p => phase === 'reveal' ? (rank[0] === p ? 'cheer' : 'idle') : ans[p.id] != null ? 'idle' : 'phone'); },
+      hud(c) {
+        MG.chips(c, players, p => pts[p.id] + ' Pkt'); if (!cur) return;
+        qCard(c, `SCHÄTZFRAGE ${qi + 1} VON ${N}`, cur[0] + (cur[2] ? ` (in ${cur[2]})` : ''), 110, 200);
+        if (phase === 'q') { MG.timer(c, QT - pt, QT, LW - 110, 210); G.t(c, `${Object.keys(ans).length} von ${players.length} haben geschätzt`, LW / 2, 360, 24, '#fff', 'center'); }
         else {
-          // number line
-          const vals = players.filter(p => ans[p.id] != null).map(p => ans[p.id]).concat([cur.v]); const lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * .12 || Math.max(1, cur.v * .2); const L0 = lo - pad, L1 = hi + pad; const X = v => 220 + (v - L0) / (L1 - L0) * 1480; const k = ease.out(clamp(phaseT / 1.2, 0, 1));
-          c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.moveTo(200, 640); c.lineTo(1720, 640); c.stroke();
-          const tx = X(cur.v); c.fillStyle = '#ffe14a'; c.fillRect(tx - 4, 560, 8, 160); G.text(c, fmt(cur.v) + ' ' + cur.unit, tx, 520, 44, '#ffe14a');
-          players.forEach((p, i) => { if (ans[p.id] == null) return; const x = lerp(tx, X(ans[p.id]), k); const r = ranked.find(r => r.p === p); const up = i % 2; AV.draw(c, p.av, x, up ? 620 : 800, .7, { t: I.t, mood: r && r.award ? 'cheer' : 'idle', seed: i }); G.text(c, fmt(ans[p.id]), x, up ? 470 + (i % 4) * 0 : 840, 26, pc(p.col, 80, 95)); if (r && r.award && phaseT > 1.3) G.text(c, '+' + r.award, x + 40, up ? 540 : 760, 34, '#8f8'); });
+          const k = ease.out(clamp(pt / 1.2, 0, 1)); G.text(c, Math.round(cur[1] * k).toLocaleString('de-DE') + ' ' + cur[2], LW / 2, 380, 72, '#fff', 'center');
+          rank.forEach((p, i) => { if (pt < .8 + i * .3) return; const y = 450 + i * 54; G.panel(c, LW / 2 - 330, y, 660, 46, 3); c.fillStyle = pRGBs(p.col); c.fillRect(LW / 2 - 330, y, 6, 46); G.text(c, `${i + 1}. ${p.name.toUpperCase()}`, LW / 2 - 310, y + 24, 24, '#fff', 'left', null); G.m(c, ans[p.id].toLocaleString('de-DE'), LW / 2 + 310, y + 24, 22, '#fff', 'right'); });
         }
-        MG.hud(c, players, p => pts[p.id] + ' P', I.t);
-      }
-    };
-    return I;
-  }
-});
-function fmt(v) { return Number(v).toLocaleString('de-DE'); }
-
-/* ---------- 8. Leuchtfeuer-Reflex (reaction buzzer) ---------- */
-MG.reg({
-  id: 'reflex', name: 'Leuchtfeuer-Reflex', icon: '⚡', tag: 'Reaktion · Buzzer', minP: 2, dur: 50, duel: true,
-  story: 'Die alte Leuchtturmlampe flackert. Sobald sie GRÜN aufleuchtet: drücken! Aber Vorsicht vor dem roten Fehlalarm.',
-  howto: 'Großen Knopf drücken, sobald die Lampe grün wird. Zu früh = 0 Punkte für die Runde. Bei Rot NICHT drücken!',
-  ctrl: 'buzzer',
-  create(players, opt = {}) {
-    const N = opt.rounds || 5; let round = 0, phase = 'wait', phaseT = 0, waitFor = 0, fake = false, fakeShown = false; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let res = {}; const best = {}; let goSeq = 0;
-    function start() { round++; if (round > N) { I.done = true; return; } phase = 'wait'; phaseT = 0; waitFor = rnd(1.8, 4.6); fake = Math.random() < .35; fakeShown = false; res = {}; players.forEach(p => HOST.pushUI(p)); }
-    start();
-    const I = {
-      t: 0, done: false,
-      ui(p) { const r = res[p.id]; return { type: 'buzzer', state: phase === 'go' && !r ? 'go' : phase === 'wait' && !r ? (fakeShown && phaseT < waitFor ? 'fake' : 'wait') : 'done', go: goSeq, result: r ? (r.early ? 'Zu früh!' : r.ms + ' ms') : '', round, N }; },
-      input(p, m) {
-        if (m.a !== 'buzz' || res[p.id]) return;
-        if (phase === 'wait') { res[p.id] = { early: true }; Audio.sfx.buzz(); vib(p, [300]); FX.float(0, 0, '', '#fff'); HOST.pushUI(p); return; }
-        if (phase === 'go') { const ms = clamp(Math.round(+m.ms || phaseT * 1000), 80, 5000); res[p.id] = { ms }; Audio.sfx.pop(); vib(p, [40]); if (!best[p.id] || ms < best[p.id]) best[p.id] = ms; HOST.pushUI(p); }
-      },
-      botTick(p, dt) { if (res[p.id]) return; if (phase === 'wait' && !p._early) { p._early = Math.random() < .05 ? rnd(.5, 2) : 99; } if (phase === 'wait' && phaseT > p._early) { I.input(p, { a: 'buzz' }); } if (phase === 'go') { p._rt = p._rt ?? rnd(.21, .45); if (phaseT > p._rt) { I.input(p, { a: 'buzz', ms: Math.round(p._rt * 1000) }); p._rt = undefined; } } },
-      update(dt) {
-        I.t += dt; phaseT += dt;
-        if (phase === 'wait') { if (fake && !fakeShown && phaseT > waitFor * .55) { fakeShown = true; players.forEach(p => HOST.pushUI(p)); } if (phaseT > waitFor) { phase = 'go'; phaseT = 0; goSeq++; Audio.sfx.go(); players.forEach(p => { p._early = undefined; HOST.pushUI(p); }); } }
-        else if (phase === 'go') { if (phaseT > 2.5 || players.every(p => res[p.id])) { phase = 'score'; phaseT = 0; const ok = players.filter(p => res[p.id] && !res[p.id].early).sort((a, b) => res[a.id].ms - res[b.id].ms); ok.forEach((p, i) => { const a = Math.max(0, players.length - i); pts[p.id] += a; res[p.id].award = a; }); players.forEach(p => HOST.pushUI(p)); } }
-        else if (phase === 'score' && phaseT > 2.6) start();
-      },
-      result() { return { order: MG.rankBy(players, p => pts[p.id]), scores: Object.fromEntries(players.map(p => [p.id, pts[p.id] + ' P'])), records: players.filter(p => best[p.id]).map(p => ({ p, v: best[p.id], key: 'reflex', label: 'Reflex: schnellste Reaktion (ms)', low: true })) }; },
-      draw(c) {
-        const lit = phase === 'go' ? 'go' : (phase === 'wait' && fakeShown && phaseT < waitFor && phaseT - waitFor * .55 < .7) ? 'fake' : 'off';
-        const g = c.createLinearGradient(0, 0, 0, LH); g.addColorStop(0, '#0b1030'); g.addColorStop(1, '#1d2a5a'); c.fillStyle = g; c.fillRect(0, 0, LW, LH);
-        c.fillStyle = '#fff'; for (let i = 0; i < 80; i++) { c.globalAlpha = (Math.sin(I.t + i) + 1) / 3; c.fillRect((i * 263) % LW, (i * 149) % 600, 2, 2); } c.globalAlpha = 1;
-        c.fillStyle = '#fdf6d8'; c.beginPath(); c.arc(1620, 170, 70, 0, TAU); c.fill(); c.fillStyle = '#0b1030'; c.beginPath(); c.arc(1650, 150, 62, 0, TAU); c.fill();
-        c.fillStyle = '#1a2550'; c.beginPath(); c.moveTo(0, 820); c.quadraticCurveTo(300, 700, 620, 800); c.lineTo(620, 900); c.lineTo(0, 900); c.fill(); c.beginPath(); c.moveTo(1300, 810); c.quadraticCurveTo(1650, 690, 1920, 780); c.lineTo(1920, 900); c.lineTo(1300, 900); c.fill();
-        { const sg = c.createLinearGradient(0, 860, 0, LH); sg.addColorStop(0, '#16306a'); sg.addColorStop(1, '#07122e'); c.fillStyle = sg; c.fillRect(0, 860, LW, 220); c.strokeStyle = 'rgba(180,210,255,.25)'; c.lineWidth = 3; for (let i = 0; i < 26; i++) { const wx = (i * 151 + I.t * 30) % LW, wy = 880 + (i * 37) % 180; c.beginPath(); c.arc(wx, wy, 16, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } }
-        // lighthouse big
-        const x = LW / 2, y = 900; c.fillStyle = '#5b6a7a'; c.beginPath(); c.ellipse(x, y, 260, 60, 0, 0, TAU); c.fill();
-        c.beginPath(); c.moveTo(x - 110, y); c.lineTo(x - 70, y - 520); c.lineTo(x + 70, y - 520); c.lineTo(x + 110, y); c.closePath(); c.fillStyle = '#e8e2d8'; c.fill(); c.save(); c.clip(); c.fillStyle = '#c8453a'; for (let i = 0; i < 4; i++) c.fillRect(x - 200, y - 100 - i * 120, 400, 50); c.restore();
-        c.fillStyle = '#2b2d42'; c.fillRect(x - 95, y - 545, 190, 26);
-        const col = lit === 'go' ? '#3dff7a' : lit === 'fake' ? '#ff3d4d' : '#3a4560'; c.fillStyle = col; c.fillRect(x - 60, y - 640, 120, 96); c.fillStyle = '#2b2d42'; c.beginPath(); c.moveTo(x - 80, y - 640); c.lineTo(x, y - 720); c.lineTo(x + 80, y - 640); c.fill();
-        if (lit !== 'off') { c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(x, y - 590, 10, x, y - 590, 600); gg.addColorStop(0, lit === 'go' ? 'rgba(60,255,120,.7)' : 'rgba(255,60,70,.6)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gg; c.beginPath(); c.arc(x, y - 590, 600, 0, TAU); c.fill(); c.restore(); }
-        G.text(c, phase === 'go' ? 'JETZT!' : lit === 'fake' ? 'NICHT DRÜCKEN!' : phase === 'wait' ? 'Wartet …' : '', x, 170, 80, lit === 'go' ? '#3dff7a' : lit === 'fake' ? '#ff5a6a' : '#fff');
-        G.text(c, `Runde ${Math.min(round, N)} / ${N}`, 140, 130, 30, '#ffe14a');
-        players.forEach((p, i) => { const px = 200 + i * ((LW - 400) / Math.max(1, players.length - 1 || 1)), r = res[p.id]; const side = px < x ? -1 : 1; const ppx = Math.abs(px - x) < 200 ? px + side * 220 : px; AV.draw(c, p.av, ppx, 1010, 1.3, { t: I.t, seed: i, mood: r ? (r.early ? 'sad' : 'cheer') : 'idle' }); if (r) G.text(c, r.early ? 'zu früh!' : r.ms + ' ms' + (r.award ? '  +' + r.award : ''), ppx, 830, 32, r.early ? '#ff7a7a' : '#8f8'); });
-        MG.hud(c, players, p => pts[p.id] + ' P', I.t);
       }
     };
     return I;
   }
 });
 
-/* ---------- 9. Teilen oder Stehlen (betrayal) ---------- */
+/* ---------- Der Deal ---------- */
 MG.reg({
-  id: 'betray', name: 'Ommos Schatztruhe', icon: '🤝', tag: 'Vertrauen · Verrat', minP: 2, dur: 90, payout: true,
-  story: 'Ommo hat eine Truhe voller Muscheln gefunden. Teilt ihr fair? Oder stehlt jemand? Wenn alle stehlen, nimmt Ommo alles zurück.',
-  howto: 'Erst reden, dann geheim wählen: TEILEN oder STEHLEN. Alle teilen: jeder bekommt gleich viel plus Bonus. Einige stehlen: nur die Diebe teilen sich die Truhe. Alle stehlen: niemand bekommt etwas.',
-  ctrl: 'choice2',
+  id: 'deal', name: 'Der Deal', icon: '🤝', tag: 'Vertrauen · Verrat', minP: 3, ctrl: 'deal', gest: ['deal'],
+  story: 'Ein Typ im Hinterhof hat einen Koffer voller Kohle. Wenn alle teilen, kriegen alle was. Wenn einer abzockt, kriegt der alles. Wenn alle abzocken, kriegt die Polizei alles.',
+  howto: 'Wähle geheim TEILEN oder ABZOCKEN. Alle teilen: jeder +4. Ein paar zocken ab: die teilen sich 12, der Rest geht leer aus. Alle zocken ab: alle −2. 3 Runden. Redet ruhig vorher. Lügen ist erlaubt.',
   create(players) {
-    const N = 3; let round = 0, phase = 'talk', phaseT = 0, pot = 0; const got = Object.fromEntries(players.map(p => [p.id, 0])); let ch = {}, last = null;
-    function start() { round++; if (round > N) { I.done = true; return; } pot = players.length * 4 + round * 3; ch = {}; phase = 'talk'; phaseT = 0; last = null; players.forEach(p => HOST.pushUI(p)); }
-    start();
+    const N = 3, QT = 18; let r = 0, phase = 'talk', pt = 0; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let ch = {}, gain = {};
+    function next() { r++; if (r > N) { I.done = true; return; } ch = {}; gain = {}; phase = 'choose'; pt = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.ding(); }
     const I = {
       t: 0, done: false,
-      ui(p) { return { type: 'choice2', k: round, phase, pot, options: ['Teilen', 'Stehlen'], locked: ch[p.id] != null || phase !== 'choose', picked: ch[p.id] ?? -1, label: phase === 'talk' ? 'Redet miteinander! Gleich wird gewählt …' : phase === 'choose' ? 'Geheim wählen!' : (last && last[p.id] != null ? `Du bekommst ${last[p.id]} Muscheln` : '') }; },
-      input(p, m) { if (phase !== 'choose' || m.a !== 'pick' || ch[p.id] != null) return; ch[p.id] = m.i ? 1 : 0; Audio.sfx.card(); HOST.pushUI(p); },
-      botTick(p, dt) { if (phase !== 'choose' || ch[p.id] != null) return; p.bthink = (p.bthink ?? rnd(1, 5)) - dt; if (p.bthink <= 0) { p.bthink = undefined; I.input(p, { a: 'pick', i: Math.random() < .35 ? 1 : 0 }); } },
+      start() { next(); },
+      ui(p) { return { type: 'deal', k: r, locked: ch[p.id] != null || phase !== 'choose', picked: ch[p.id] || '', label: phase === 'reveal' ? (gain[p.id] > 0 ? `+${gain[p.id]} Punkte` : gain[p.id] < 0 ? `${gain[p.id]} Punkte` : 'Leer ausgegangen') : `Runde ${r}/${N}` }; },
+      input(p, d) { if (phase !== 'choose' || ch[p.id] || d.a !== 'deal') return; ch[p.id] = d.v === 'steal' ? 'steal' : 'share'; Audio.sfx.click(); HOST.pushUI(p); },
+      botTick(p, dt) { if (phase === 'choose' && !ch[p.id] && pt > (p._qt || (p._qt = rnd(2, 9)))) { p._qt = 0; I.input(p, { a: 'deal', v: Math.random() < .35 + r * .08 ? 'steal' : 'share' }); } },
       update(dt) {
-        I.t += dt; phaseT += dt;
-        if (phase === 'talk' && phaseT > 10) { phase = 'choose'; phaseT = 0; Audio.sfx.tick(); players.forEach(p => HOST.pushUI(p)); }
-        else if (phase === 'choose' && (phaseT > 10 || players.every(p => ch[p.id] != null))) {
-          phase = 'reveal'; phaseT = 0; for (const p of players) if (ch[p.id] == null) ch[p.id] = 0;
-          const thieves = players.filter(p => ch[p.id] === 1); last = {};
-          if (!thieves.length) { const each = Math.floor(pot / players.length) + 2; players.forEach(p => { last[p.id] = each; got[p.id] += each; vib(p, [60, 40, 60]); }); Audio.sfx.star(); }
-          else if (thieves.length === players.length) { players.forEach(p => { last[p.id] = 0; vib(p, [400]); }); Audio.sfx.lose(); }
-          else { const each = Math.floor(pot / thieves.length); players.forEach(p => { last[p.id] = ch[p.id] ? each : 0; got[p.id] += last[p.id]; vib(p, ch[p.id] ? [60] : [300]); }); Audio.sfx.bad(); }
-          players.forEach(p => HOST.pushUI(p));
-        } else if (phase === 'reveal' && phaseT > 6) start();
+        I.t += dt; pt += dt;
+        if (phase === 'choose' && (pt > QT || players.every(p => ch[p.id]))) {
+          players.forEach(p => { if (!ch[p.id]) ch[p.id] = 'share'; }); const st = players.filter(p => ch[p.id] === 'steal');
+          players.forEach(p => { gain[p.id] = st.length === 0 ? 4 : st.length === players.length ? -2 : ch[p.id] === 'steal' ? Math.floor(12 / st.length) : 0; pts[p.id] += gain[p.id]; });
+          phase = 'reveal'; pt = 0; Audio.sfx[st.length === 0 ? 'star' : st.length === players.length ? 'siren' : 'bad'](); players.forEach(p => { HOST.pushUI(p); vib(p, gain[p.id] > 0 ? [60, 40, 60] : [250]); });
+        } else if (phase === 'reveal' && pt > 5) next();
       },
-      result() { return { order: MG.rankBy(players, p => got[p.id]), scores: Object.fromEntries(players.map(p => [p.id, got[p.id] + ' 🐚'])), payout: got }; },
-      draw(c) {
-        stageBG(c, I.t, 260);
-        // shell back of Ommo
-        c.fillStyle = '#556b3f'; c.beginPath(); c.ellipse(LW / 2, 860, 760, 200, 0, 0, TAU); c.fill(); c.fillStyle = '#6f8f4f'; c.beginPath(); c.ellipse(LW / 2, 840, 720, 170, 0, 0, TAU); c.fill();
-        // chest
-        const cx = LW / 2, cy = 640; const open = phase === 'reveal' ? ease.out(clamp(phaseT * 2, 0, 1)) : 0;
-        if (open) G.rays(c, cx, cy - 40, 500, I.t, 'rgba(255,230,120,.12)');
-        c.fillStyle = '#7a4a28'; G.rr(c, cx - 140, cy - 60, 280, 140, 16); c.fill(); c.fillStyle = '#ffcf3c'; c.fillRect(cx - 140, cy - 10, 280, 14); c.fillRect(cx - 14, cy - 60, 28, 140);
-        c.save(); c.translate(cx, cy - 60); c.rotate(-open * .9); c.fillStyle = '#8b5a2b'; G.rr(c, -140, -60, 280, 64, 20); c.fill(); c.fillStyle = '#ffcf3c'; c.fillRect(-14, -60, 28, 64); c.restore();
-        for (let i = 0; i < 12; i++) G.shell(c, cx - 100 + (i % 6) * 40, cy - 70 - Math.floor(i / 6) * 16 - open * 30, 1.4);
-        G.text(c, pot + ' Muscheln', cx, cy + 130, 44, '#ffe14a');
-        G.text(c, phase === 'talk' ? `Runde ${round}/${N} · Redet miteinander! ${Math.ceil(10 - phaseT)}` : phase === 'choose' ? 'Geheim wählen …' : '', LW / 2, 160, 44, '#fff');
-        players.forEach((p, i) => {
-          const a = Math.PI + (i + .5) / players.length * Math.PI; const x = cx + Math.cos(a) * 640, y = 800 + Math.sin(a) * -140 * -1 - 60;
-          AV.draw(c, p.av, x, y + 80, 1.45, { t: I.t, seed: i, mood: phase === 'reveal' ? (last && last[p.id] > 0 ? 'cheer' : 'sad') : 'idle' });
-          // card above head
-          const cy2 = y - 110; const flip = phase === 'reveal' ? clamp(phaseT * 2 - i * .2, 0, 1) : 0; const sx = Math.abs(Math.cos(flip * Math.PI));
-          c.save(); c.translate(x, cy2); c.scale(sx || .02, 1);
-          if (flip < .5) { c.fillStyle = ch[p.id] != null ? '#3d4a8a' : 'rgba(255,255,255,.15)'; G.rr(c, -40, -55, 80, 110, 12); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); G.text(c, ch[p.id] != null ? '?' : '…', 0, 0, 50, '#fff'); }
-          else { const st = ch[p.id] === 1; c.fillStyle = st ? '#d33a4a' : '#2fae5f'; G.rr(c, -40, -55, 80, 110, 12); c.fill(); G.text(c, st ? '🗡' : '🤝', 0, -8, 46, '#fff', 'center', null); G.text(c, st ? 'Stehlen' : 'Teilen', 0, 36, 16, '#fff', 'center', null, 900, FONT_B); }
-          c.restore();
-          if (phase === 'reveal' && last && phaseT > 1) G.text(c, '+' + last[p.id], x, y + 120, 32, last[p.id] ? '#8f8' : '#f88');
-        });
-        MG.hud(c, players, p => got[p.id] + ' 🐚', I.t);
+      result() { const order = MG.rankBy(players, p => pts[p.id]); const scores = {}; players.forEach(p => scores[p.id] = pts[p.id] + ' Punkte'); return { order, scores }; },
+      scene() { return studio(I, players, p => phase === 'reveal' ? (gain[p.id] > 0 ? 'cheer' : 'sad') : ch[p.id] ? 'idle' : 'phone', { screen: [.08, .08, .09] }); },
+      hud(c) {
+        MG.chips(c, players, p => pts[p.id] + ' Pkt'); G.panel(c, 30, 100, 220, 60, 4); G.text(c, `RUNDE ${Math.min(r, N)}/${N}`, 50, 130, 26, '#fff', 'left', null);
+        if (phase === 'choose') { qCard(c, 'DER KOFFER', 'Teilen oder abzocken?', 160, 160); G.t(c, `${Object.keys(ch).length} von ${players.length} haben sich entschieden`, LW / 2, 380, 26, '#fff', 'center'); MG.timer(c, QT - pt, QT, LW - 110, 210); }
+        if (phase === 'reveal') {
+          const st = players.filter(p => ch[p.id] === 'steal').length; G.text(c, st === 0 ? 'ALLE TEILEN. RÜHREND.' : st === players.length ? 'ALLE ZOCKEN AB. POLIZEI!' : `${st}× ABZOCKE`, LW / 2, 200, 70, '#fff', 'center');
+          const n = players.length, w = Math.min(220, 1600 / n); players.forEach((p, i) => { const flip = clamp((pt - .4 - i * .25) * 3, 0, 1); const x = LW / 2 + (i - (n - 1) / 2) * w; c.save(); c.translate(x, 380); c.scale(Math.abs(Math.cos(flip * Math.PI)), 1); const shown = flip > .5; const steal = ch[p.id] === 'steal'; G.panel(c, -w / 2 + 10, -70, w - 20, 140, 3, shown ? (steal ? '#2a0c10' : PAPER) : 'rgba(10,10,12,.9)', pRGBs(p.col)); if (shown) { G.text(c, steal ? 'ABZOCKEN' : 'TEILEN', 0, -14, 30, steal ? '#ff8a92' : INK, 'center', null); G.m(c, (gain[p.id] > 0 ? '+' : '') + gain[p.id], 0, 34, 26, steal ? '#ff8a92' : INK, 'center'); } else G.text(c, '?', 0, 0, 60, '#fff', 'center', null); c.restore(); G.t(c, p.name, x, 470, 20, '#fff', 'center', 700); });
+        }
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Schlagzeile ---------- */
+MG.reg({
+  id: 'headline', name: 'Der Hit-Bote', icon: '📰', tag: 'Kreativ · Abstimmen', minP: 3, ctrl: 'type', gest: ['type', 'vote'],
+  story: 'Die Lokalzeitung hat keine Journalisten mehr, nur noch Lücken. Ihr füllt die Schlagzeile. Die Stadt stimmt ab, welche Lüge am besten klingt.',
+  howto: 'Füll die Lücke in der Schlagzeile auf deinem Handy. Danach stimmt ihr ab (nicht für dich selbst). Jede Stimme = 1 Punkt, die beliebteste Schlagzeile +2 extra. 2 Runden.',
+  create(players) {
+    const N = 2, WT = 45, VT = 20; let r = 0, phase = 'write', pt = 0, hl = ''; const pts = Object.fromEntries(players.map(p => [p.id, 0])); let txt = {}, votes = {}, order = [];
+    function next() { r++; if (r > N) { I.done = true; return; } hl = drawQ(hlBag, HEADLINES); txt = {}; votes = {}; phase = 'write'; pt = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.ding(); }
+    const vcount = id => Object.values(votes).filter(v => v === id).length;
+    const I = {
+      t: 0, done: false,
+      start() { next(); },
+      ui(p) {
+        if (phase === 'write') return { type: 'text', k: 'w' + r, prompt: hl, locked: txt[p.id] != null, label: txt[p.id] != null ? 'Abgeschickt. Warte auf die anderen …' : 'Lücke füllen', max: 40 };
+        if (phase === 'vote') return { type: 'vote', k: 'v' + r, prompt: hl, options: order.filter(id => id !== p.id).map(id => ({ id, text: txt[id] })), locked: votes[p.id] != null, picked: votes[p.id] ?? -1, label: votes[p.id] != null ? 'Abgestimmt.' : 'Welche ist die beste?' };
+        return { type: 'wait', text: txt[p.id] ? `Deine Schlagzeile: ${vcount(p.id)} Stimmen` : 'Ergebnis auf dem Tablet' };
+      },
+      input(p, d) {
+        if (phase === 'write' && d.a === 'text' && txt[p.id] == null) { const s = String(d.v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); txt[p.id] = s || pick(HL_BOT); Audio.sfx.click(); HOST.pushUI(p); }
+        if (phase === 'vote' && d.a === 'vote' && votes[p.id] == null) { const id = d.id | 0; if (id !== p.id && txt[id] != null) { votes[p.id] = id; Audio.sfx.click(); HOST.pushUI(p); } }
+      },
+      botTick(p, dt) {
+        if (phase === 'write' && txt[p.id] == null && pt > (p._qt || (p._qt = rnd(3, 14)))) { p._qt = 0; I.input(p, { a: 'text', v: pick(HL_BOT) }); }
+        if (phase === 'vote' && votes[p.id] == null && pt > (p._qt || (p._qt = rnd(2, 8)))) { p._qt = 0; const o = order.filter(id => id !== p.id); if (o.length) I.input(p, { a: 'vote', id: pick(o) }); }
+      },
+      update(dt) {
+        I.t += dt; pt += dt;
+        if (phase === 'write' && (pt > WT || players.every(p => txt[p.id] != null))) { players.forEach(p => { if (txt[p.id] == null) txt[p.id] = pick(HL_BOT); }); order = shuffle(players.map(p => p.id)); phase = 'vote'; pt = 0; players.forEach(p => HOST.pushUI(p)); Audio.sfx.card(); }
+        else if (phase === 'vote' && (pt > VT || players.every(p => votes[p.id] != null))) { phase = 'reveal'; pt = 0; let best = 0; players.forEach(p => { const v = vcount(p.id); pts[p.id] += v; best = Math.max(best, v); }); if (best > 0) players.forEach(p => { if (vcount(p.id) === best) pts[p.id] += 2; }); Audio.sfx.star(); players.forEach(p => HOST.pushUI(p)); }
+        else if (phase === 'reveal' && pt > 7) next();
+      },
+      result() { const o = MG.rankBy(players, p => pts[p.id]); const scores = {}; players.forEach(p => scores[p.id] = pts[p.id] + ' Punkte'); return { order: o, scores }; },
+      scene() { return studio(I, players, p => phase === 'reveal' ? (vcount(p.id) > 0 ? 'cheer' : 'sad') : phase === 'write' ? (txt[p.id] != null ? 'idle' : 'phone') : (votes[p.id] != null ? 'idle' : 'phone'), { screen: [.2, .2, .2] }); },
+      hud(c) {
+        MG.chips(c, players, p => pts[p.id] + ' Pkt');
+        G.paper(c, 300, 100, 1320, phase === 'write' ? 260 : 170, .004); G.text(c, 'DER HIT-BOTE', LW / 2, 140, 40, INK, 'center', null, 400, FONT_G); c.fillStyle = INK; c.fillRect(340, 170, 1240, 3);
+        if (phase === 'write') { G.wrap(c, hl, LW / 2, 240, 1200, 56, 50, INK, 'center', 400, FONT_H); MG.timer(c, WT - pt, WT, LW - 110, 220); G.t(c, `${Object.keys(txt).length} von ${players.length} haben geschrieben`, LW / 2, 420, 24, '#fff', 'center'); }
+        else {
+          G.t(c, hl.replace('___', '…'), LW / 2, 220, 26, '#444', 'center', 600); if (phase === 'vote') MG.timer(c, VT - pt, VT, LW - 110, 220);
+          const n = order.length, cols = n > 4 ? 2 : 1; order.forEach((id, i) => { const col = i % cols, row = Math.floor(i / cols); const w = cols > 1 ? 720 : 1000; const x = cols > 1 ? 220 + col * 760 : LW / 2 - 500; const y = 300 + row * 92; const p = players.find(q => q.id === id); const rv = phase === 'reveal';
+            G.panel(c, x, y, w, 78, 3, 'rgba(242,239,232,.96)'); G.text(c, hl.replace('___', txt[id]).toUpperCase(), x + 20, y + 39, Math.min(30, 1400 / Math.max(20, hl.length + txt[id].length)), INK, 'left', null);
+            if (rv) { c.fillStyle = pRGBs(p.col); c.fillRect(x, y, 8, 78); G.t(c, p.name, x + w - 20, y + 22, 15, '#555', 'right', 700); G.m(c, '★'.repeat(vcount(id)) || '–', x + w - 20, y + 54, 20, INK, 'right'); } });
+        }
       }
     };
     return I;

@@ -11,34 +11,34 @@ const LOBBY = {
   render() {
     if (!this.el || this.el.hidden) return; const H = HOST; const url = H.net.joinUrl();
     const st = H.net.status; const stTxt = st === 'online' ? '<span class="ok">● Online – Handys können beitreten</span>' : st === 'offline' ? '<span class="bad">● Nur lokal (kein WebRTC). Testhandy-Tabs funktionieren.</span>' : '<span class="warn">● Verbinde mit dem Vermittlungsserver …</span>';
-    const hof = store.get('hof', { games: [], records: {}, wins: {} });
+    const hof = store.get('hof2', { games: [], records: {}, wins: {} });
     const openD = [...this.el.querySelectorAll('details')].map(d => d.open); const scr = (this.el.querySelector('.lb-right') || {}).scrollTop || 0;
     this.el.innerHTML = `
     <div class="lb-left">
-      ${window.NL_PREVIEW ? `<div class="lb-card join"><h2>Vorschau</h2><p class="hint">Dies ist die Vorschau-Version. Handys können hier nicht beitreten, weil die Vorschau keine direkten Verbindungen erlaubt.</p><p class="hint">Füge rechts <b>Computer-Spieler</b> hinzu und starte ein Spiel oder ein einzelnes Minispiel. Die Handy-Version folgt auf GitHub Pages.</p></div>` : ''}
-      <div class="lb-card join" ${window.NL_PREVIEW ? 'hidden' : ''}>
+      ${window.NL_PREVIEW ? `<div class="lb-card paper join"><h2>Vorschau</h2><p class="hint">Dies ist die Vorschau-Version. Handys können hier nicht beitreten, weil die Vorschau keine direkten Verbindungen erlaubt.</p><p class="hint">Füge rechts <b>Computer-Spieler</b> hinzu und starte ein Spiel oder ein einzelnes Minispiel. Die Handy-Version folgt auf GitHub Pages.</p></div>` : ''}
+      <div class="lb-card paper join" ${window.NL_PREVIEW ? 'hidden' : ''}>
         <h2>Mitspielen</h2>
         <div class="qr">${this.qrSvg(url)}</div>
         <p class="hint">QR-Code mit der Handykamera scannen<br>oder <b>${esc(location.host + location.pathname)}</b> öffnen und Code eingeben:</p>
         <div class="code">${esc(H.net.code)}</div>
         <p class="status">${stTxt}</p>
-        <div class="row"><button data-act="testphone" class="ghost">📱 Testhandy-Tab öffnen</button><button data-act="newcode" class="ghost">Neuer Code</button></div>
+        <div class="row"><button data-act="testphone" class="ghost">Testhandy öffnen</button><button data-act="newcode" class="ghost">Neuer Code</button></div>
       </div>
     </div>
     <div class="lb-right">
       <div class="lb-card">
-        <h2>Leuchtlinge <small>${H.players.length}/8</small></h2>
-        <ul class="plist">${H.players.map(p => `<li style="--pc:${pc(p.col, 60, 85)}"><span class="dot"></span><b>${esc(p.name)}</b> <em>${p.bot ? 'Computer' : p.connected ? (p.ready ? 'bereit ✔' : 'gestaltet …') : 'getrennt ⚠'}</em><button data-act="kick" data-id="${p.id}" title="Entfernen">✕</button></li>`).join('') || '<li class="empty">Noch niemand da. Scannt den QR-Code!</li>'}</ul>
-        <div class="row"><button data-act="bot" ${H.players.length >= 8 ? 'disabled' : ''}>+ Computer-Spieler</button></div>
+        <h2>Crew <small>${H.players.length}/8</small></h2>
+        <ul class="plist">${H.players.map(p => `<li style="--pc:${pRGBs(p.col)}"><span class="dot"></span><b>${esc(p.name)}</b> <em>${p.bot ? 'Bot' : p.connected ? (p.ready ? 'bereit ✔' : 'baut Figur …') : 'getrennt ⚠'}</em><button data-act="kick" data-id="${p.id}" title="Entfernen">✕</button></li>`).join('') || '<li class="empty">Noch niemand da. QR-Code scannen, Handy wird Controller.</li>'}</ul>
+        <div class="row"><button data-act="bot" ${H.players.length >= 8 ? 'disabled' : ''}>+ Bot</button></div>
       </div>
       <div class="lb-card">
-        <h2>Spieldauer</h2>
-        <div class="modes">${[[10, 'Kurz', '≈ 10 Min'], [30, 'Abend', '≈ 30 Min'], [60, 'Großes Fest', '≈ 60 Min']].map(([m, n, d]) => `<button data-act="mode" data-m="${m}" class="${H.mode === m ? 'on' : ''}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
-        <button data-act="start" class="start" ${H.players.length < 2 ? 'disabled' : ''}>${H.players.length < 2 ? 'Mindestens 2 Spieler' : '▶ Spiel starten'}</button>
-        <details><summary>🎮 Minispiel-Arcade (einzeln testen)</summary><div class="arc">${MG.list.map(m => `<button data-act="arcade" data-id="${m.id}" ${H.players.length < m.minP ? 'disabled' : ''}>${m.icon} ${esc(m.name)}</button>`).join('')}</div></details>
-        <details><summary>🏆 Ruhmeshalle</summary>${this.hofHtml(hof)}</details>
+        <h2>Wie lange?</h2>
+        <div class="modes">${[[10, 'Ein Bier', '≈ 10 Min'], [30, 'Feierabend', '≈ 30 Min'], [60, 'Bis zum Morgen', '≈ 60 Min']].map(([m, n, d]) => `<button data-act="mode" data-m="${m}" class="${H.mode === m ? 'on' : ''}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+        <button data-act="start" class="start" ${H.players.length < 2 ? 'disabled' : ''}>${H.players.length < 2 ? 'Mindestens 2 Spieler' : 'Ab in die Stadt'}</button>
+        <details><summary>Minispiel-Arcade</summary><div class="arc">${MG.list.filter(m => !m.hidden).map(m => `<button data-act="arcade" data-id="${m.id}" ${H.players.length < m.minP ? 'disabled' : ''}>${m.icon} ${esc(m.name)}</button>`).join('')}</div></details>
+        <details><summary>Hall of Fame</summary>${this.hofHtml(hof)}</details>
       </div>
-      <div class="row tools"><button data-act="fs" class="ghost">⛶ Vollbild</button><button data-act="mute" class="ghost">${Audio.muted ? '🔇 Ton aus' : '🔊 Ton an'}</button><button data-act="rules" class="ghost">📜 Regeln</button></div>
+      <div class="row tools"><button data-act="fs" class="ghost">Vollbild</button><button data-act="mute" class="ghost">${Audio.muted ? 'Ton aus' : 'Ton an'}</button><button data-act="rules" class="ghost">Regeln</button></div>
     </div>`;
     this.el.querySelectorAll('details').forEach((d, i) => { if (openD[i]) d.open = true; }); const rr = this.el.querySelector('.lb-right'); if (rr) rr.scrollTop = scr;
   },
@@ -47,7 +47,7 @@ const LOBBY = {
     const recs = Object.values(h.records || {});
     return `<div class="hof"><h3>Meiste Siege</h3>${wins.length ? '<ol>' + wins.map(([n, w]) => `<li>${esc(n)} – ${w}</li>`).join('') + '</ol>' : '<p>Noch keine Siege.</p>'}
       <h3>Rekorde</h3>${recs.length ? '<ul>' + recs.map(r => `<li>${esc(r.label)}: <b>${esc(r.v)}</b> von ${esc(r.n)}</li>`).join('') + '</ul>' : '<p>Noch keine Rekorde.</p>'}
-      <h3>Letzte Spiele</h3>${(h.games || []).slice(0, 5).map(g => `<p>${esc(g.d)} · ${g.rounds} Runden · Sieg: <b>${esc(g.res[0].n)}</b> (${g.res[0].s} ✨)</p>`).join('') || '<p>–</p>'}</div>`;
+      <h3>Letzte Spiele</h3>${(h.games || []).slice(0, 5).map(g => `<p>${esc(g.d)} · ${g.rounds} Runden · Sieg: <b>${esc(g.res[0].n)}</b> (${g.res[0].s} ★)</p>`).join('') || '<p>–</p>'}</div>`;
   },
   click(e) {
     const b = e.target.closest('button'); if (!b) return; Audio.init(); Audio.sfx.click(); const H = HOST;

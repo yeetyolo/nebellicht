@@ -87,10 +87,10 @@ const NET = (() => {
         };
         this.bc.postMessage({ to: 'host', from: this.cid, d: { t: 'ping' } });
       } catch (e) { }
-      setTimeout(() => { if (!answered) { try { this.bc && this.bc.close(); } catch (e) { } this.bc = null; this.connectPeer(); } }, 450);
+      setTimeout(() => { if (!answered) { try { this.bc && this.bc.close(); } catch (e) { } this.bc = null; this.connectPeer(); } }, 1200);
     }
     connectPeer(tries = 0) {
-      if (!hasPeer()) { this.h.onError('Keine Verbindung möglich (WebRTC nicht verfügbar).'); return; }
+      if (!hasPeer()) { this.h.onError('Suche Tablet im selben Browser …'); setTimeout(() => this.tryBC(), 800); return; }
       this.mode = 'peer';
       const go = () => {
         const c = this.conn = this.peer.connect('nebellicht-' + this.code, { reliable: true, serialization: 'raw' });

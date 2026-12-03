@@ -54,7 +54,7 @@ function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = 
 
 /* ============ Audio: synthesized SFX + ambient music ============ */
 const Audio = (() => {
-  let ac = null, master, musicGain, sfxGain, ambGain, started = false, musicTimer = null, mood = 'day';
+  let musicLP = null, ac = null, master, musicGain, sfxGain, ambGain, started = false, musicTimer = null, mood = 'day';
   let muted = store.get('muted', false);
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -64,14 +64,19 @@ const Audio = (() => {
     sfxGain = ac.createGain(); sfxGain.gain.value = .55; sfxGain.connect(comp);
     musicGain = ac.createGain(); musicGain.gain.value = .16; musicGain.connect(comp);
     ambGain = ac.createGain(); ambGain.gain.value = .0; ambGain.connect(comp);
-    // ocean ambience: filtered noise with slow LFO
+    // city ambience: low traffic rumble + distant hiss, slow swell
     const len = ac.sampleRate * 4, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let last = 0; for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
     const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
-    const lfo = ac.createOscillator(); lfo.frequency.value = .12; const lg = ac.createGain(); lg.gain.value = .5;
-    const wg = ac.createGain(); wg.gain.value = .6; lfo.connect(lg); lg.connect(wg.gain);
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+    const lfo = ac.createOscillator(); lfo.frequency.value = .07; const lg = ac.createGain(); lg.gain.value = .3;
+    const wg = ac.createGain(); wg.gain.value = .7; lfo.connect(lg); lg.connect(wg.gain);
     src.connect(f); f.connect(wg); wg.connect(ambGain); src.start(); lfo.start();
+    // vinyl crackle bed for the lo-fi radio
+    const cb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), cd = cb.getChannelData(0); for (let i = 0; i < cd.length; i++) cd[i] = Math.random() < .0009 ? (Math.random() * 2 - 1) : (Math.random() * 2 - 1) * .012;
+    const cs = ac.createBufferSource(); cs.buffer = cb; cs.loop = true; const cf = ac.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1800; const cg = ac.createGain(); cg.gain.value = .5; cs.connect(cf); cf.connect(cg); cg.connect(musicGain); cs.start();
+    // music lowpass (radio warmth)
+    musicLP = ac.createBiquadFilter(); musicLP.type = 'lowpass'; musicLP.frequency.value = 2600; musicLP.connect(musicGain);
     started = true;
   }
   function env(g, t, a, d, peak = 1, sus = 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(Math.max(.0001, sus || .0001), t + a + d); }
@@ -110,27 +115,53 @@ const Audio = (() => {
     thunder() { noise(2.2, .8, 120, 'lowpass', 0, .5); noise(.4, .5, 900, 'bandpass', .05); },
     splash() { noise(.5, .5, 900, 'bandpass', 0, .8); tone(300, .25, 'sine', .2, 0, .3); },
     row() { noise(.15, .25, 700, 'bandpass', 0, 2); },
-    whale() { tone(220, 1.4, 'sine', .25, 0, .55); tone(330, 1.2, 'sine', .12, .3, .6); },
-    gull() { tone(1500, .18, 'sine', .08, 0, .7); tone(1400, .22, 'sine', .08, .2, .65); }
+    whale() { tone(220, 1.4, 'sine', .25, 0, .55); },
+    gull() { tone(1500, .18, 'sine', .08, 0, .7); tone(1400, .22, 'sine', .08, .2, .65); },
+    crash() { noise(.5, .7, 900, 'bandpass', 0, .6); noise(.25, .5, 3500, 'highpass', .03); tone(90, .3, 'square', .25, 0, .4); },
+    fall() { tone(900, .9, 'sine', .2, 0, .15); },
+    swing() { noise(.14, .3, 1400, 'bandpass', 0, 1.5); },
+    punch() { noise(.08, .6, 500, 'lowpass'); tone(120, .12, 'sine', .55, 0, .4); },
+    ko() { tone(N(72), .1, 'square', .15); tone(N(60), .5, 'square', .15, .1, .5); noise(.4, .5, 300, 'lowpass'); },
+    boost() { tone(200, .5, 'sawtooth', .14, 0, 4); noise(.5, .2, 2000, 'bandpass', 0, 2); },
+    glass() { for (let i = 0; i < 6; i++) tone(rnd(2400, 5200), .25, 'sine', .08, i * .025, .9); noise(.2, .3, 5000, 'highpass'); },
+    bump() { tone(rnd(80, 110), .12, 'sine', .4, 0, .5); },
+    spray() { noise(.25, .25, 5500, 'highpass', 0, .7); },
+    cannon() { noise(.5, .8, 220, 'lowpass'); tone(55, .35, 'sine', .7, 0, .4); },
+    flap() { for (let i = 0; i < 3; i++) noise(.06, .2, 900, 'bandpass', i * .07, 2); },
+    train() { [0, .22, .5, .72].forEach(w => noise(.08, .3, 600, 'bandpass', w, 3)); tone(N(64), .9, 'triangle', .08, 0); tone(N(68), .9, 'triangle', .08, 0); },
+    tram() { tone(N(88), .5, 'triangle', .2); tone(N(88), .5, 'triangle', .2, .18); },
+    heli() { for (let i = 0; i < 10; i++) noise(.05, .22, 180, 'lowpass', i * .075); },
+    honk() { tone(N(65), .3, 'square', .12); tone(N(69), .3, 'square', .1); },
+    radio() { noise(.35, .2, 2500, 'bandpass', 0, .4); tone(N(81), .08, 'sine', .15, .35); tone(N(86), .1, 'sine', .15, .45); },
+    power() { [0, 7, 12, 19].forEach((n, i) => tone(N(67 + n), .14, 'square', .1, i * .05)); },
+    flash() { noise(.08, .5, 6000, 'highpass'); tone(N(100), .2, 'sine', .15, 0, .5); },
+    siren() { for (let i = 0; i < 3; i++) { tone(N(76), .3, 'triangle', .14, i * .6, 1.12); tone(N(78), .3, 'triangle', .14, i * .6 + .3, .9); } },
   };
-  // Generative music: pentatonic arpeggios with bass, mood-dependent
-  const scales = { day: [0, 2, 4, 7, 9], night: [0, 3, 5, 7, 10], tense: [0, 1, 5, 7, 8], party: [0, 2, 4, 7, 9, 12] };
-  let step = 0, root = 60;
+  // Hit-Radio lo-fi: swung drums, jazzy 7th chords, Rhodes-ish keys, crackle. Moods: day/chill/night/party/tense
+  const CH = { chill: [[0, 4, 7, 11, 14], [-3, 0, 4, 7, 10], [2, 5, 9, 12, 16], [-5, -1, 2, 5, 9]], day: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]], night: [[0, 3, 7, 10, 14], [-4, 0, 3, 7], [-7, -3, 0, 3, 7], [-2, 2, 5, 9]], party: [[0, 3, 7, 10], [0, 3, 7, 10], [-4, 0, 3, 7], [-2, 2, 5, 10]], tense: [[0, 3, 6, 10], [1, 4, 8], [0, 3, 6, 10], [-1, 3, 6]] };
+  let step = 0, root = 57;
+  function key(n, dur, vol, when) { const t = ac.currentTime + when; for (const [m, ty, v] of [[1, 'sine', 1], [2, 'triangle', .25], [3.01, 'sine', .08]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.value = N(n) * m; o.detune.value = rnd(-8, 8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(musicLP); o.start(t); o.stop(t + dur + .05); } }
+  function drum(kind, when, vol = 1) {
+    const t = ac.currentTime + when;
+    if (kind === 'k') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); g.gain.setValueAtTime(.9 * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(musicLP); o.start(t); o.stop(t + .35); return; }
+    const len = Math.ceil(ac.sampleRate * (kind === 's' ? .2 : .05)), b = ac.createBuffer(1, len, ac.sampleRate), dd = b.getChannelData(0); for (let i = 0; i < len; i++) dd[i] = Math.random() * 2 - 1;
+    const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1700 : 7000; f.Q.value = kind === 's' ? .8 : 1; const g = ac.createGain(); g.gain.setValueAtTime((kind === 's' ? .5 : .16) * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + (kind === 's' ? .18 : .04)); s.connect(f); f.connect(g); g.connect(musicLP); s.start(t);
+  }
   function musicTick() {
-    if (!ac || muted) return;
-    const sc = scales[mood] || scales.day; const bpm = mood === 'tense' ? 150 : mood === 'party' ? 132 : mood === 'night' ? 84 : 104;
-    const spb = 60 / bpm / 2;
-    const chordRoots = mood === 'night' ? [0, -4, -2, -5] : [0, 5, -3, 7];
-    const cr = chordRoots[Math.floor(step / 16) % 4];
-    if (step % 8 === 0) tone(N(root - 24 + cr), spb * 6, 'triangle', .5, 0, 0, musicGain);
-    if (step % 2 === 0 || mood === 'party' || mood === 'tense') {
-      const deg = sc[(step * 3 + Math.floor(step / 4)) % sc.length]; const oct = (step % 16 > 11) ? 12 : 0;
-      tone(N(root + cr + deg + oct), spb * 1.6, mood === 'night' ? 'sine' : 'triangle', mood === 'night' ? .28 : .22, 0, 0, musicGain);
+    if (!ac || muted) { musicTimer = setTimeout(musicTick, 500); return; }
+    const m = mood === 'day' ? 'day' : mood; const bpm = { chill: 78, day: 88, night: 70, party: 112, tense: 128 }[m] || 80;
+    const s16 = 60 / bpm / 4, sw = (step % 2) ? s16 * .28 : 0; // swing
+    const bar = Math.floor(step / 16), b = step % 16, chord = (CH[m] || CH.chill)[bar % 4];
+    if (b === 0) { chord.forEach((n, i) => key(root + n, s16 * 15, .09, i * .018)); key(root + chord[0] - 24, s16 * 8, .32, 0); }
+    if (b === 8 && m !== 'night') key(root + chord[0] - 24 + (bar % 2 ? 7 : 0), s16 * 6, .26, 0);
+    if (m !== 'night' || bar % 2) {
+      if (b === 0 || b === 10 || (m === 'party' && b % 4 === 0) || (m === 'tense' && b % 2 === 0)) drum('k', sw);
+      if (b === 4 || b === 12) drum('s', sw, m === 'chill' || m === 'night' ? .6 : 1);
+      if (b % 2 === 0 || m === 'tense') drum('h', sw, b % 4 === 2 ? 1 : .6);
     }
-    if ((mood === 'party' || mood === 'tense') && step % 4 === 2) noise(.05, .12, 6000, 'highpass');
-    if ((mood === 'party' || mood === 'tense') && step % 8 === 0) tone(60, .15, 'sine', .5, 0, .5, musicGain);
-    step++;
-    musicTimer = setTimeout(musicTick, spb * 1000);
+    // sparse melody
+    if ((b === 6 || b === 14 || (b === 3 && bar % 2)) && Math.random() < .7) { const n = chord[irnd(1, chord.length - 1)] + 12; key(root + n, s16 * 4, .07, sw); }
+    step++; musicTimer = setTimeout(musicTick, s16 * 1000);
   }
   return {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
