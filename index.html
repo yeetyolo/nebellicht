@@ -2550,7 +2550,7 @@ var qrcode = function() {
 }));
 </script>
 <script>// ---- core.js ----
-const BUILD = 'mx7nv0it';
+const BUILD = 'mx7nyk0e';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
@@ -2688,40 +2688,106 @@ const Audio = (() => {
     flash() { noise(.08, .5, 6000, 'highpass'); tone(N(100), .2, 'sine', .15, 0, .5); },
     siren() { for (let i = 0; i < 3; i++) { tone(N(76), .3, 'triangle', .14, i * .6, 1.12); tone(N(78), .3, 'triangle', .14, i * .6 + .3, .9); } },
   };
-  // Hit-Radio lo-fi: swung drums, jazzy 7th chords, Rhodes-ish keys, crackle. Moods: day/chill/night/party/tense
-  const CH = { chill: [[0, 4, 7, 11, 14], [-3, 0, 4, 7, 10], [2, 5, 9, 12, 16], [-5, -1, 2, 5, 9]], day: [[0, 4, 7, 11], [5, 9, 12, 16], [-3, 0, 4, 7], [7, 11, 14, 17]], night: [[0, 3, 7, 10, 14], [-4, 0, 3, 7], [-7, -3, 0, 3, 7], [-2, 2, 5, 9]], party: [[0, 3, 7, 10], [0, 3, 7, 10], [-4, 0, 3, 7], [-2, 2, 5, 10]], tense: [[0, 3, 6, 10], [1, 4, 8], [0, 3, 6, 10], [-1, 3, 6]] };
-  let step = 0, root = 57;
-  function key(n, dur, vol, when) { const t = ac.currentTime + when; for (const [m, ty, v] of [[1, 'sine', 1], [2, 'triangle', .25], [3.01, 'sine', .08]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.value = N(n) * m; o.detune.value = rnd(-8, 8); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(musicLP); o.start(t); o.stop(t + dur + .05); } }
+  // Hit-Radio 66,6: ONE theme ("Hit the Town") played in rotating styles, with radio static, jingles and a squeaky synth DJ between them.
+  const PROG = [[0, 3, 7], [-4, 0, 3, 7], [3, 7, 10], [-2, 2, 5, 9]]; // Am F C G
+  const THEME = [[0, 7, 2], [2, 10, 2], [4, 12, 3], [8, 10, 2], [10, 7, 2], [12, 5, 4], [16, 3, 2], [18, 5, 2], [20, 7, 4], [26, 5, 2], [28, 3, 4],
+    [32, 7, 2], [34, 10, 2], [36, 12, 2], [38, 15, 3], [42, 12, 2], [44, 10, 4], [48, 7, 3], [52, 5, 2], [54, 3, 2], [56, 2, 4], [60, -2, 2], [62, 0, 2]];
+  const STY = {
+    hiphop: { bpm: 88, swing: .3, lead: 'keys', chords: 'rhodes', bass: 'sine', kick: [0, 7, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], name: 'Boom-Bap' },
+    rock: { bpm: 132, swing: 0, lead: 'square', chords: 'power', bass: 'saw', kick: [0, 6, 8], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], name: 'Garagenrock' },
+    pop: { bpm: 116, swing: 0, lead: 'pluck', chords: 'stab', bass: 'tri', kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], name: 'Synthpop' },
+    lofi: { bpm: 72, swing: .35, lead: 'keys', chords: 'rhodes', bass: 'sine', kick: [0, 10], snare: [8], hat: [0, 4, 8, 12], name: 'Nacht-Lofi', half: true }
+  };
+  const POOL = { day: ['pop', 'hiphop', 'rock'], chill: ['hiphop', 'pop', 'rock'], night: ['lofi', 'hiphop'], party: ['pop', 'rock', 'hiphop'], tense: ['rock'] };
+  const DJ = ['Hit-Radio 66,6. Der einzige Sender, den die Tauben freiwillig hören.', 'Verkehr: Stau auf der Neonmeile. Grund: Leute, die stehen bleiben, um Graffiti zu fotografieren.', 'Wetter: grau. Aber nicht mehr lange, wenn ihr so weitermacht.',
+    'Ein Hörer fragt: Ist Sprühen Kunst? Wir sagen: Ist Grau eine Farbe?', 'Gleich: dasselbe Lied. Nur anders. Wie jeder Montag.', 'Grüße an die Ratte vom Ordnungsamt. Wir wissen, dass du zuhörst.', 'Werbung: Hitmarkt. Kasse 3 öffnet gleich. Versprochen.', 'Unser Musikredakteur hat nur ein Lied. Aber er hat viele Hüte.'];
+  let step = 0, root = 57, style = 'hiphop', styleBars = 0, pause = 0, djI = 0, shaper = null;
+  const dst = () => musicLP;
+  function voice(n, dur, vol, when, kind) {
+    const t = ac.currentTime + when; const f = N(n);
+    const mk = (ty, mul, v, det = 0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.value = f * mul; o.detune.value = det; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + (kind === 'pad' ? .05 : .008)); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); return [o, g]; };
+    let parts;
+    if (kind === 'keys') parts = [mk('sine', 1, 1, rnd(-6, 6)), mk('triangle', 2, .22), mk('sine', 3.01, .06)];
+    else if (kind === 'square') parts = [mk('square', 1, .55, -7), mk('square', 1, .55, 7)];
+    else if (kind === 'pluck') parts = [mk('sawtooth', 1, .5, -5), mk('triangle', 2, .35)];
+    else if (kind === 'saw') parts = [mk('sawtooth', 1, .7)];
+    else if (kind === 'tri') parts = [mk('triangle', 1, 1)];
+    else parts = [mk('sine', 1, 1)];
+    for (const [o, g] of parts) {
+      if (kind === 'square' || kind === 'saw') { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'saw' ? 700 : 2200; g.connect(lp); lp.connect(kind === 'saw' ? dst() : shaper); }
+      else if (kind === 'pluck') { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(3500, t); lp.frequency.exponentialRampToValueAtTime(500, t + dur); g.connect(lp); lp.connect(dst()); }
+      else g.connect(dst());
+      o.start(t); o.stop(t + dur + .05);
+    }
+  }
+  function power(n, dur, vol, when) { for (const s of [0, 7, 12]) { const t = ac.currentTime + when; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = N(n + s); o.detune.value = rnd(-10, 10); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(shaper); o.start(t); o.stop(t + dur + .05); } }
   function drum(kind, when, vol = 1) {
     const t = ac.currentTime + when;
-    if (kind === 'k') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); g.gain.setValueAtTime(.9 * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(musicLP); o.start(t); o.stop(t + .35); return; }
+    if (kind === 'k') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(.95 * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(musicLP); o.start(t); o.stop(t + .35); return; }
     const len = Math.ceil(ac.sampleRate * (kind === 's' ? .2 : .05)), b = ac.createBuffer(1, len, ac.sampleRate), dd = b.getChannelData(0); for (let i = 0; i < len; i++) dd[i] = Math.random() * 2 - 1;
-    const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1700 : 7000; f.Q.value = kind === 's' ? .8 : 1; const g = ac.createGain(); g.gain.setValueAtTime((kind === 's' ? .5 : .16) * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + (kind === 's' ? .18 : .04)); s.connect(f); f.connect(g); g.connect(musicLP); s.start(t);
+    const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1700 : 7000; f.Q.value = kind === 's' ? .8 : 1; const g = ac.createGain(); g.gain.setValueAtTime((kind === 's' ? .5 : .14) * vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + (kind === 's' ? .18 : .04)); s.connect(f); f.connect(g); g.connect(musicLP); s.start(t);
+  }
+  // radio between songs: static sweep, jingle, squeaky DJ
+  function staticSweep(when, dur = 1.1) {
+    const t = ac.currentTime + when; const len = Math.ceil(ac.sampleRate * dur), b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .02 ? 3 : 1);
+    const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(4500, t + dur * .6); f.frequency.exponentialRampToValueAtTime(900, t + dur);
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .08); g.gain.linearRampToValueAtTime(0, t + dur); s.connect(f); f.connect(g); g.connect(musicGain); s.start(t);
+    const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(400, t + dur); og.gain.setValueAtTime(.03, t); og.gain.linearRampToValueAtTime(0, t + dur); o.connect(og); og.connect(musicGain); o.start(t); o.stop(t + dur);
+  }
+  function jingle(when) { [[81, 0, .22], [86, .2, .22], [93, .4, .5]].forEach(([n, w, d]) => { voice(n - 12, d + .3, .16, when + w, 'keys'); voice(n, d, .07, when + w, 'pluck'); }); voice(57 - 12, 1, .3, when, 'sine'); }
+  function djVoice(when, syll = 14) {
+    let w = when; const base = rnd(520, 700);
+    for (let i = 0; i < syll; i++) {
+      const t = ac.currentTime + w, d = rnd(.06, .12); const o = ac.createOscillator(); o.type = 'sawtooth';
+      const p0 = base * (1 + Math.sin(i * 1.7) * .18) * (i === syll - 1 ? 1.35 : 1); o.frequency.setValueAtTime(p0, t); o.frequency.linearRampToValueAtTime(p0 * rnd(.85, 1.2), t + d);
+      const [f1, f2] = pick([[800, 1200], [400, 2000], [300, 2400], [600, 1000], [350, 900]]);
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .012); g.gain.linearRampToValueAtTime(0, t + d);
+      for (const ff of [f1 * 1.6, f2 * 1.6]) { const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = 6; o.connect(bp); bp.connect(g); }
+      g.connect(musicGain); o.start(t); o.stop(t + d + .02); w += d + (Math.random() < .2 ? .09 : .015);
+    }
+    return w - when;
+  }
+  function changeStyle() {
+    const pool = POOL[mood] || POOL.chill; const opts = pool.filter(s => s !== style); style = opts.length ? pick(opts) : pool[0]; styleBars = 0;
+    staticSweep(0); jingle(.9); let len = 2.2;
+    if (Math.random() < .7) { const txt = DJ[djI++ % DJ.length]; len += djVoice(2.1, Math.min(22, 8 + Math.round(txt.length / 9))) + .2; try { api.onDj && api.onDj(txt, STY[style].name); } catch (e) { } }
+    pause = len;
   }
   function musicTick() {
     if (!ac || muted) { musicTimer = setTimeout(musicTick, 500); return; }
-    const m = mood === 'day' ? 'day' : mood; const bpm = { chill: 78, day: 88, night: 70, party: 112, tense: 128 }[m] || 80;
-    const s16 = 60 / bpm / 4, sw = (step % 2) ? s16 * .28 : 0; // swing
-    const bar = Math.floor(step / 16), b = step % 16, chord = (CH[m] || CH.chill)[bar % 4];
-    if (b === 0) { chord.forEach((n, i) => key(root + n, s16 * 15, .09, i * .018)); key(root + chord[0] - 24, s16 * 8, .32, 0); }
-    if (b === 8 && m !== 'night') key(root + chord[0] - 24 + (bar % 2 ? 7 : 0), s16 * 6, .26, 0);
-    if (m !== 'night' || bar % 2) {
-      if (b === 0 || b === 10 || (m === 'party' && b % 4 === 0) || (m === 'tense' && b % 2 === 0)) drum('k', sw);
-      if (b === 4 || b === 12) drum('s', sw, m === 'chill' || m === 'night' ? .6 : 1);
-      if (b % 2 === 0 || m === 'tense') drum('h', sw, b % 4 === 2 ? 1 : .6);
+    if (!shaper) { shaper = ac.createWaveShaper(); const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * 4) * .5; } shaper.curve = c; const g = ac.createGain(); g.gain.value = .55; shaper.connect(g); g.connect(musicLP); }
+    if (pause > 0) { const p = pause; pause = 0; step = 0; musicTimer = setTimeout(musicTick, p * 1000); return; }
+    const S = STY[style] || STY.hiphop; const bpm = S.bpm * (mood === 'tense' ? 1.1 : 1);
+    const s16 = 60 / bpm / 4, sw = (step % 2) ? s16 * S.swing : 0;
+    const st = step % 64, bar = Math.floor(st / 16), b = st % 16, chord = PROG[bar];
+    // chords
+    if (S.chords === 'rhodes' && b === 0) chord.forEach((n, i) => voice(root + n, s16 * 15, .075, i * .02, 'keys'));
+    if (S.chords === 'power' && b % 2 === 0) power(root + chord[0] - 12, s16 * 1.8, b % 8 === 0 ? .11 : .08, 0);
+    if (S.chords === 'stab' && (b === 2 || b === 6 || b === 10 || b === 14)) chord.forEach(n => voice(root + n + 12, s16 * 1.6, .045, sw, 'pluck'));
+    // bass
+    if (S.bass === 'sine' && (b === 0 || b === 10)) voice(root + chord[0] - 24, s16 * 6, .3, sw, 'sine');
+    if (S.bass === 'saw' && b % 2 === 0) voice(root + chord[0] - 24, s16 * 1.8, .22, 0, 'saw');
+    if (S.bass === 'tri' && b % 2 === 0) voice(root + chord[0] - 24 + (b % 4 === 2 ? 12 : 0), s16 * 1.5, .3, 0, 'tri');
+    // drums
+    if (!S.half || Math.floor(step / 16) % 2) {
+      if (S.kick.includes(b)) drum('k', sw); if (S.snare.includes(b)) drum('s', sw, S.lead === 'keys' ? .7 : 1); if (S.hat.includes(b)) drum('h', sw, b % 4 === 2 ? 1 : .6);
+      if (style === 'rock' && b === 15 && bar === 3) { drum('s', 0, .8); drum('s', s16 * .5, .9); }
     }
-    // sparse melody
-    if ((b === 6 || b === 14 || (b === 3 && bar % 2)) && Math.random() < .7) { const n = chord[irnd(1, chord.length - 1)] + 12; key(root + n, s16 * 4, .07, sw); }
-    step++; musicTimer = setTimeout(musicTick, s16 * 1000);
+    // the theme (every other pass an octave up / sparser in lofi)
+    const pass = Math.floor(step / 64);
+    for (const [s, n, l] of THEME) if (s === st && !(S.half && pass % 2 === 0 && Math.random() < .4)) voice(root + 12 + n + (S.lead === 'pluck' && pass % 2 ? 12 : 0), s16 * l * (S.lead === 'square' ? .9 : 1.2), S.lead === 'keys' ? .09 : S.lead === 'square' ? .05 : .06, sw, S.lead);
+    step++; if (step % 16 === 0) { styleBars++; if (styleBars >= 8) { changeStyle(); } }
+    musicTimer = setTimeout(musicTick, s16 * 1000);
   }
-  return {
+  const api = {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
-    music(m) { mood = m; if (!ac) return; if (!musicTimer) musicTick(); },
+    music(m) { const ch = m !== mood; mood = m; if (!ac) return; if (ch && !(POOL[m] || POOL.chill).includes(style) && musicTimer && ac && !muted) changeStyle(); if (!musicTimer) musicTick(); },
     amb(v) { this._amb = v; if (ambGain) ambGain.gain.setTargetAtTime(muted || !ch.a ? 0 : v * .28, ac.currentTime, .5); },
     ch, setCh(k, on) { ch[k] = on; store.set('snd', ch); if (!ac) return; if (k === 's') sfxGain.gain.value = on ? .55 : 0; if (k === 'm') musicGain.gain.value = on ? .42 : 0; if (k === 'a') this.amb(this._amb ?? .5); },
     toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .7; return muted; },
-    get muted() { return muted; }, get started() { return started; }
+    get muted() { return muted; }, get started() { return started; }, get style() { return style; }, set style(v) { style = v; }, nextStyle() { changeStyle(); }, onDj: null
   };
+  return api;
 })();
 
 // ---- net.js ----
@@ -5160,7 +5226,7 @@ const HOST = {
     this.glc = document.getElementById('gl'); this.cv = document.getElementById('cv'); this.c = this.cv.getContext('2d'); this.initTouch();
     if (NET.qs.has('fast')) this.fast = +NET.qs.get('fast') || 4; if (NET.qs.has('teams')) this.teams = true;
     window.addEventListener('resize', () => this.resize()); this.resize();
-    this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
+    Audio.onDj = (txt, st) => { if (this.ticker) { this.ticker.push('📻 ' + txt); if (this.ticker.length > 14) this.ticker.shift(); } }; this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
     this.scene = 'boot'; this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     if (!R3.init(this.glc, { low: NET.qs.has('low') })) { this.fatal = 'Dein Browser kann kein WebGL2. Bitte Chrome, Edge oder Safari (aktuell) verwenden.'; return; }
     const at = await ATLAS.build(); R3.uploadAtlas(at); AV.build(); PROPS.build(); LIFE.build(); DICE.build();

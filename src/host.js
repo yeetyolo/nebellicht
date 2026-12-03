@@ -51,7 +51,7 @@ const HOST = {
     this.glc = document.getElementById('gl'); this.cv = document.getElementById('cv'); this.c = this.cv.getContext('2d'); this.initTouch();
     if (NET.qs.has('fast')) this.fast = +NET.qs.get('fast') || 4; if (NET.qs.has('teams')) this.teams = true;
     window.addEventListener('resize', () => this.resize()); this.resize();
-    this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
+    Audio.onDj = (txt, st) => { if (this.ticker) { this.ticker.push('📻 ' + txt); if (this.ticker.length > 14) this.ticker.shift(); } }; this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
     this.scene = 'boot'; this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     if (!R3.init(this.glc, { low: NET.qs.has('low') })) { this.fatal = 'Dein Browser kann kein WebGL2. Bitte Chrome, Edge oder Safari (aktuell) verwenden.'; return; }
     const at = await ATLAS.build(); R3.uploadAtlas(at); AV.build(); PROPS.build(); LIFE.build(); DICE.build();
