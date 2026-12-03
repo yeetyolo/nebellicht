@@ -2690,9 +2690,9 @@ const NET = (() => {
         p.on('open', () => { this.status = 'online'; store.set('hostcode', this.code); this.h.onStatus && this.h.onStatus(); });
         p.on('error', err => {
           if (err.type === 'unavailable-id') { this.code = mkCode(); store.set('hostcode', null); this.startBC(); setTimeout(() => this.startPeer(tries + 1), 300); }
-          else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { this.status = 'reconnecting'; this.h.onStatus && this.h.onStatus(); setTimeout(() => this.startPeer(tries + 1), Math.min(10000, 1500 * (tries + 1))); }
+          else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { this.status = 'reconnecting'; this.h.onStatus && this.h.onStatus(); setTimeout(() => this.brokerRetry(tries + 1), Math.min(10000, 1500 * (tries + 1))); }
         });
-        p.on('disconnected', () => { this.status = 'reconnecting'; this.h.onStatus && this.h.onStatus(); setTimeout(() => { try { p.reconnect(); } catch (e) { this.startPeer(tries + 1); } }, 1500); });
+        p.on('disconnected', () => { this.status = 'reconnecting'; this.h.onStatus && this.h.onStatus(); setTimeout(() => this.brokerRetry(1), 1500); });
         p.on('connection', conn => {
           conn.on('open', () => { });
           conn.on('data', d => {
@@ -2708,11 +2708,18 @@ const NET = (() => {
         });
       } catch (e) { this.status = 'offline'; }
     }
+    // Only the signalling socket is lost: keep the peer (and every open phone connection) alive and just reconnect the socket.
+    brokerRetry(tries) {
+      const p = this.peer; if (!p) return this.startPeer(tries);
+      if (p.open) { this.status = 'online'; this.h.onStatus && this.h.onStatus(); return; }
+      if (!p.destroyed) { try { p.reconnect(); } catch (e) { } setTimeout(() => { if (this.peer === p && !p.open) this.brokerRetry(tries + 1); }, Math.min(15000, 2000 * tries)); return; }
+      this.startPeer(tries);
+    }
     heartbeat() {
       const t = now();
       for (const [cid, c] of this.clients) {
         c.send({ t: 'ping' });
-        if (t - (c.last || t) > 9) { this.clients.delete(cid); this.h.onLeave(cid); }
+        if (t - (c.last || t) > 25) { this.clients.delete(cid); this.h.onLeave(cid); }
       }
     }
     send(cid, d) { const c = this.clients.get(cid); if (c) c.send(d); }
@@ -2725,7 +2732,8 @@ const NET = (() => {
       this.code = code.toUpperCase(); this.h = handlers; this.cid = store.get('cid', null) || uid(); store.set('cid', this.cid);
       this.mode = null; this.conn = null; this.last = now(); this.connected = false; this.queue = [];
       this.tryBC();
-      setInterval(() => { if (this.connected && now() - this.last > 7) { this.connected = false; this.h.onStatus(false); this.reconnect(); } }, 1500);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && this.mode && now() - this.last > 4) { this.connected = false; this.h.onStatus(false); this.reconnect(); } });
+      setInterval(() => { if (this.connected && now() - this.last > 12) { this.connected = false; this.h.onStatus(false); this.reconnect(); } }, 1500);
     }
     tryBC() {
       let answered = false;
@@ -2756,9 +2764,10 @@ const NET = (() => {
       try { this.peer && this.peer.destroy(); } catch (e) { }
       this.peer = new Peer(undefined, peerOpts());
       this.peer.on('open', go);
+      this.peer.on('disconnected', () => { const pp = this.peer; setTimeout(() => { try { if (pp && !pp.destroyed && !pp.open) pp.reconnect(); } catch (e) { } }, 1500); });
       this.peer.on('error', err => {
         if (err.type === 'peer-unavailable') { this.h.onError('Kein Spiel mit Code ' + this.code + ' gefunden. Läuft das Tablet?'); setTimeout(() => this.reconnect(), 3000); }
-        else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type)) { this.h.onError('Netzwerkproblem, verbinde neu …'); setTimeout(() => this.connectPeer(tries + 1), 2500); }
+        else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type)) { if (this.connected) return; /* broker hiccup, data channel still fine */ this.h.onError('Netzwerkproblem, verbinde neu …'); setTimeout(() => this.connectPeer(tries + 1), 2500); }
       });
     }
     reconnect() { if (this.mode === 'bc') { this.send({ t: 'hello', cid: this.cid, ...this.h.helloData() }); } else this.connectPeer(); }
