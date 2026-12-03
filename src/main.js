@@ -2,7 +2,7 @@
 window.addEventListener('DOMContentLoaded', () => {
   const m = location.hash.match(/join-([A-Za-z]{4})/i);
   if (m || location.hash === '#join') { document.getElementById('cv').hidden = true; CTRL.init(m && m[1].toUpperCase()); return; }
-  HOST.init(); LOBBY.init();
+  document.body.classList.add('host'); HOST.init(); LOBBY.init(); MENU.init();
   const cv = document.getElementById('cv');
   cv.addEventListener('pointerdown', () => {
     Audio.init();

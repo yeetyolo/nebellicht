@@ -114,6 +114,13 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 
 .seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px}.seats button{padding:10px 4px;font-size:13px}.seats button.on{background:var(--pc);color:var(--ink);outline:2px solid #1c1b1a}
 .camz{background:#000}.camz video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tray.arz{height:58vh;min-height:58vh}
+#menubtn{position:fixed;left:10px;top:50%;margin-top:-26px;width:52px;height:52px;border-radius:50%;z-index:40;font-size:24px;padding:0;background:rgba(255,253,248,.92);border:2px solid #1c1b1a;color:#1c1b1a;box-shadow:0 3px 0 #b9b2a3}
+#menu{position:fixed;inset:0;z-index:50;background:rgba(28,27,26,.55);display:flex;align-items:center;justify-content:center}#menu[hidden]{display:none}
+#menu .mcard{background:#f6f3ec;color:#1c1b1a;border-radius:10px;padding:22px 26px;width:min(900px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.35)}#menu h2{margin:0 0 12px;font-family:var(--fh);font-size:40px}
+#menu .mgrid{display:grid;grid-template-columns:260px 1fr;gap:22px}#menu .qr svg{width:100%;height:auto;background:#fff}#menu .code{font-family:var(--fh);font-size:46px;letter-spacing:.3em;text-align:center}
+#menu .mside{display:flex;flex-direction:column;gap:10px}#menu button{font-size:18px;padding:14px;text-align:left}#menu button.big{font-size:24px;background:#1c1b1a;color:#fff}#menu button.warn{background:#ffd9d9;color:#b0202c}
+#menu .mplayers{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}#menu .mp{display:flex;align-items:center;gap:8px;background:#fff;padding:6px 10px;border-left:6px solid var(--pc)}#menu .mp em{margin-left:auto;font-style:normal;font-size:13px}#menu .mp em.ok{color:#2f9a52}#menu .mp em.bad{color:#b0202c;font-weight:700}
+#reco{position:fixed;left:50%;transform:translateX(-50%);top:40px;z-index:60;font-size:16px;padding:10px 16px}
 pre.report{white-space:pre-wrap;font-family:var(--fm);font-size:12px;line-height:1.35;background:#fffdf8;border:1px solid var(--line);padding:10px;max-height:52vh;overflow:auto;user-select:text;-webkit-user-select:text}
 .tray .hint{z-index:2;position:absolute;left:0;right:0;bottom:12px;text-align:center;color:var(--dim);font-family:var(--fm);font-size:13px;pointer-events:none}
 .tray .val{z-index:2;position:absolute;left:0;right:0;top:12px;text-align:center;font-family:var(--fh);font-size:64px;pointer-events:none;text-shadow:0 4px 0 #000}

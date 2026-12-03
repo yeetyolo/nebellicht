@@ -71,3 +71,40 @@ const LOBBY = {
     this.render();
   }
 };
+
+/* ============ MENU (tablet): Esc or ☰ — pause, reconnect phones via QR, end minigame, back to main menu ============ */
+const MENU = {
+  el: null, btn: null, open: false,
+  init() {
+    this.el = document.createElement('div'); this.el.id = 'menu'; this.el.hidden = true; document.body.appendChild(this.el);
+    this.btn = document.createElement('button'); this.btn.id = 'menubtn'; this.btn.textContent = '☰'; this.btn.title = 'Menü (Esc)'; document.body.appendChild(this.btn);
+    this.btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('host')) { e.preventDefault(); this.toggle(); } });
+    this.el.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) { if (e.target === this.el) this.toggle(false); return; } this.act(b.dataset.m); });
+    setInterval(() => { if (this.open) this.render(); this.btn.hidden = !document.body.classList.contains('host') || HOST.scene === 'lobby' || HOST.scene === 'boot'; }, 1000);
+  },
+  toggle(v) { this.open = v ?? !this.open; this.el.hidden = !this.open; HOST.paused = this.open && HOST.scene === 'mg'; this.confirm = false; if (this.open) this.render(); },
+  act(k) {
+    const H = HOST;
+    if (k === 'resume') this.toggle(false);
+    if (k === 'endmg' && H.mg && H.mg.inst) { H.mg.inst.done = true; this.toggle(false); }
+    if (k === 'home') { if (!this.confirm) { this.confirm = true; this.render(); return; } location.replace(location.pathname + location.search.replace(/[?&](autostart|arcade=[^&]*)/g, '')); }
+    if (k === 'full') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { } }
+    if (k === 'sound') { Audio.toggle && Audio.toggle(); this.render(); }
+  },
+  render() {
+    const H = HOST; const url = H.net.joinUrl(); const inMG = H.scene === 'mg' && H.mg;
+    this.el.innerHTML = `<div class="mcard">
+      <h2>Pause</h2>
+      <div class="mgrid">
+        <div class="mjoin"><div class="qr">${LOBBY.qrSvg(url)}</div><div class="code">${esc(H.net.code)}</div><p class="hint">Handy rausgeflogen? QR-Code neu scannen (oder Seite auf dem Handy neu laden). Danach „Wer bist du?“ antippen.</p></div>
+        <div class="mside">
+          <div class="mplayers">${H.players.map(p => `<div class="mp" style="--pc:${pRGBs(p.col)}"><i></i><b>${esc(p.name)}</b><em class="${p.bot ? '' : p.connected ? 'ok' : 'bad'}">${p.bot ? 'Bot' : p.connected ? 'verbunden' : 'getrennt'}</em></div>`).join('')}</div>
+          <button data-m="resume" class="big">▶ Weiter</button>
+          ${inMG ? `<button data-m="endmg">⏭ Minispiel beenden (${esc(H.mg.def.name)})</button>` : ''}
+          <button data-m="full">⛶ Vollbild an/aus</button>
+          <button data-m="home" class="${this.confirm ? 'warn' : ''}">${this.confirm ? 'Wirklich? Das laufende Spiel endet. Nochmal tippen.' : '🏠 Hauptmenü (Spiel beenden)'}</button>
+        </div>
+      </div></div>`;
+  }
+};

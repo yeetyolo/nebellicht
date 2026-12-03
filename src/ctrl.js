@@ -21,7 +21,7 @@ const CTRL = {
   connect(code) {
     store.set('lastcode', code); this.code = code;
     this.root.innerHTML = `<div class="ph-join"><div class="spinner"></div><p>Verbinde mit Tablet <b>${esc(code)}</b> …</p><p class="kick" id="cerr"></p></div>`;
-    this.net = new NET.Client(code, { helloData: () => ({ av: this.av, v: BUILD, ua: navigator.userAgent.slice(0, 120), seat: store.get('seat', 0) }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
+    this.net = new NET.Client(code, { helloData: () => ({ av: this.av, v: BUILD, ua: navigator.userAgent.slice(0, 120), seat: store.get('seat', 0) }), onMsg: d => this.onMsg(d), onStatus: ok => { document.body.classList.toggle('offline', !ok); clearTimeout(this._recoT); let b = document.getElementById('reco'); if (ok) { if (b) b.remove(); return; } this._recoT = setTimeout(() => { if (!document.body.classList.contains('offline') || document.getElementById('reco')) return; b = document.createElement('button'); b.id = 'reco'; b.className = 'bigbtn'; b.textContent = '↻ Neu verbinden'; b.onclick = () => location.reload(); document.body.appendChild(b); }, 4000); }, onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
     setInterval(() => this.tickAx(), 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
   },
@@ -35,7 +35,7 @@ const CTRL = {
     try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
     try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) { }
     if (!M.rosTried) { M.rosTried = true; try { if (typeof RelativeOrientationSensor !== 'undefined') { const S = new RelativeOrientationSensor({ frequency: 60, referenceFrame: 'device' }); S.addEventListener('reading', () => { const q = S.quaternion; if (!q) return; const [x, y, z, w] = q; const vx = 2 * (x * y - w * z), vy = 1 - 2 * (x * x + z * z), vz = 2 * (y * z + w * x); M.oa = Math.atan2(-vx, vy) * 180 / Math.PI; M.ob = Math.asin(clamp(vz, -1, 1)) * 180 / Math.PI; M.oOk = true; M.ot = performance.now(); M.src = 'gyro-fusion'; M.rosT = M.ot; }); S.addEventListener('error', () => { M.rosT = 0; }); S.start(); } } catch (e) { } }
-    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; if (M.rosT && performance.now() - M.rosT < 300) return; M.src = e.absolute ? 'orientation-abs' : 'orientation'; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
+    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; M.tb = e.beta || 0; M.tg = e.gamma || 0; M.tt = performance.now(); if (M.rosT && performance.now() - M.rosT < 300) return; M.src = e.absolute ? 'orientation-abs' : 'orientation'; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
     if (M.listening) return; M.listening = true;
     window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); const rr = e.rotationRate; if (rr) { M.rb = rr.beta || 0; M.rg = rr.gamma || 0; M.ra = rr.alpha || 0; } this.onShake(M); });
     this.wake();
@@ -229,7 +229,7 @@ const CTRL = {
     const loop = () => {
       if (!document.body.contains(cv) || this.tl !== T) return; const now = performance.now(); let x = 0, y = 0;
       if (T.touch) { x = T.touch.x; y = T.touch.y; }
-      else if (M.oOk && now - (M.ot || 0) < 500) { if (!T.zero) T.zero = { b: M.ob, g: M.og }; const db = M.ob - T.zero.b, dg = M.og - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? 1 : -1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
+      else if (M.tt && now - M.tt < 500) { if (!T.zero) T.zero = { b: M.tb, g: M.tg }; const db = M.tb - T.zero.b, dg = M.tg - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? 1 : -1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
       T.x = lerp(T.x, x, .5); T.y = lerp(T.y, y, .5);
       if (now - T.last > 40) { T.last = now; this.net.send({ t: 'ax', x: +T.x.toFixed(3), y: +T.y.toFixed(3), f: T.f ? 1 : 0, b: 0 }); }
       const w = r.width, h = r.height, R = Math.min(w, h) * .42; c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(28,27,26,.4)'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, h / 2, R, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(w / 2 - R, h / 2); c.lineTo(w / 2 + R, h / 2); c.moveTo(w / 2, h / 2 - R); c.lineTo(w / 2, h / 2 + R); c.stroke();
@@ -398,7 +398,7 @@ const CAMT = {
     if (!this.cv) { this.cv = document.createElement('canvas'); this.ctx = this.cv.getContext('2d', { willReadFrequently: true }); }
     const W = this.W, H = Math.round(W * v.videoHeight / v.videoWidth); this.H = H; if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     this.ctx.drawImage(v, 0, 0, W, H); const d = this.ctx.getImageData(0, 0, W, H).data; const cls = new Int8Array(W * H).fill(-1);
-    for (let i = 0, p = 0; i < W * H; i++, p += 4) { const [h, s, l] = this.hue(d[p], d[p + 1], d[p + 2]); if (s < .5 || l < .35) continue; for (let k = 0; k < 4; k++) { let dh = Math.abs(h - this.K[k].h); if (dh > 180) dh = 360 - dh; if (dh < 20) { cls[i] = k; break; } } }
+    for (let i = 0, p = 0; i < W * H; i++, p += 4) { const [h, s, l] = this.hue(d[p], d[p + 1], d[p + 2]); if (s < .34 || l < .26) continue; for (let k = 0; k < 4; k++) { let dh = Math.abs(h - this.K[k].h); if (dh > 180) dh = 360 - dh; if (dh < 26) { cls[i] = k; break; } } }
     // largest connected blob per colour
     const seen = new Uint8Array(W * H), stack = new Int32Array(W * H); const best = [null, null, null, null];
     const V = (x, y) => { x = clamp(Math.round(x), 0, W - 1); y = clamp(Math.round(y), 0, H - 1); const q = (y * W + x) * 4; return Math.max(d[q], d[q + 1], d[q + 2]) / 255; };
@@ -407,7 +407,7 @@ const CAMT = {
       if (n >= 4 && CAMT.dbg) CAMT.dbg.push({ k, n, x0, x1, y0, y1 });
       if (n < 4) continue; const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (bw * bh), asp = bw / bh; if (fill < .5 || asp < .4 || asp > 2.5) continue;
       // real markers sit in a black frame: most samples just outside the blob must be dark
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ex = bw * .5 + Math.max(1, bw * .26), ey = bh * .5 + Math.max(1, bh * .26); let dark = 0; for (let a = 0; a < 8; a++) { const an = a / 8 * TAU; if (V(cx + Math.cos(an) * ex, cy + Math.sin(an) * ey) < .38) dark++; } if (CAMT.dbg) CAMT.dbg.push({ k, n, fill: +fill.toFixed(2), dark }); if (dark < 5) continue;
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ex = bw * .5 + Math.max(1, bw * .26), ey = bh * .5 + Math.max(1, bh * .26); let dark = 0; for (let a = 0; a < 8; a++) { const an = a / 8 * TAU; if (V(cx + Math.cos(an) * ex, cy + Math.sin(an) * ey) < .5) dark++; } if (CAMT.dbg) CAMT.dbg.push({ k, n, fill: +fill.toFixed(2), dark }); if (dark < 4) continue;
       const sc = n * fill * dark; if (!best[k] || sc > best[k].sc) best[k] = { n, sc, x: sx / n + .5, y: sy / n + .5 }; }
     const found = best.map((b, k) => b ? { ...b, k } : null).filter(Boolean); let Hm = null;
     if (found.length === 4) Hm = this.homog(found.map(f => [f.x, f.y]), found.map(f => [this.K[f.k].u, this.K[f.k].v]));
@@ -432,7 +432,7 @@ const CAMT = {
       c.font = `${rad * 1.6}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.e || '✨', x, y - rad * .6 + bob);
     }
     c.strokeStyle = col; c.lineWidth = 3; const cx = w / 2, cy = h / 2; c.beginPath(); c.arc(cx, cy, 22, 0, TAU); c.moveTo(cx - 34, cy); c.lineTo(cx - 10, cy); c.moveTo(cx + 10, cy); c.lineTo(cx + 34, cy); c.moveTo(cx, cy - 34); c.lineTo(cx, cy - 10); c.moveTo(cx, cy + 10); c.lineTo(cx, cy + 34); c.stroke();
-    const n = T ? T.n : 0; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(8, 8, 150, 24); G.t(c, n >= 3 ? `✓ Tablet erkannt (${n}/4)` : `Ecken suchen … ${n}/4`, 16, 25, 13, n >= 3 ? '#9dffb0' : '#fff');
+    const n = T ? T.n : 0; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(8, 8, 220, 24); G.t(c, n >= 3 ? `✓ Tablet erkannt (${n}/4)` : `Ecken suchen … ${n}/4`, 16, 25, 13, n >= 3 ? '#9dffb0' : '#fff'); const got = new Set(T ? T.found.map(f => f.k) : []); ['#ff00c8', '#00e5ff', '#ffe600', '#5dff00'].forEach((col, k) => { c.fillStyle = col; c.globalAlpha = got.has(k) ? 1 : .25; c.fillRect(150 + k * 18, 13, 14, 14); }); c.globalAlpha = 1; if (!T || !this.vid || !this.vid.videoWidth) G.t(c, 'Kamera startet …', w / 2, h - 20, 14, '#fff', 'center'); else if (n < 3) G.t(c, 'Weiter weg halten: alle 4 Farb-Ecken ins Bild', w / 2, h - 20, 14, '#fff', 'center');
   }
 };
 

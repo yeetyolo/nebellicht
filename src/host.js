@@ -103,10 +103,11 @@ const HOST = {
         if (this.scene === 'lobby' || this.scene === 'title' || this.scene === 'boot') {
           if (this.players.length >= 8) { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Voll. 8 Leute sind genug für eine Stadt.' } }); return; }
           p = this.addPlayer({ cid, av: d.av ? AV.sanitize(d.av) : null }); p.dev = d.dev || null; Audio.sfx.pop();
-        } else { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Hier läuft schon eine Runde. Hol dir ein Getränk und schau aufs Tablet.' } }); return; }
+        } else { this.offerClaim(cid, d); return; }
       }
       if (d.ua) p.ua = String(d.ua).slice(0, 120); if (d.seat != null) p.seat = (d.seat | 0) & 3; p.connected = true; p.uiStr = null; this.pushUI(p); LOBBY.render(); return;
     }
+    if (!p && d.t === 'in' && d.a === 'pick' && this.claims && this.claims[cid]) { const lost = this.claims[cid]; const q = lost[d.i]; delete this.claims[cid]; if (q && !q.connected) { q.cid = cid; q.connected = true; q.uiStr = null; if (this.claims[cid + '_dev']) q.dev = this.claims[cid + '_dev']; this.pushUI(q); FX.float && FX.float(LW / 2, 160, `${q.name} ist wieder da`, '#1c1b1a', 34); MENU.render(); } else this.offerClaim(cid, {}); return; }
     if (!p) return;
     if (d.t === 'pong') return;
     if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
@@ -121,6 +122,12 @@ const HOST = {
     if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); if (!this.dice.rat || performance.now() - this.dice.rat > 900) { this.dice.rat = performance.now(); Audio.sfx.rattle(); } return; }
     if (this.scene === 'mg' && this.mg && this.mg.inst && this.mgState && this.mgState.phase === 'play' && this.mg.players.includes(p)) { this.mg.inst.input(p, d); return; }
     if (p.pending && (d.k == null || d.k === p.pending.k)) { const r = p.pending.resolve; p.pending = null; r(d); }
+  },
+  offerClaim(cid, d) {
+    const lost = this.players.filter(q => !q.bot && !q.connected);
+    if (!lost.length) { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Hier läuft schon eine Runde und alle sind verbunden. Hol dir ein Getränk und schau aufs Tablet.' } }); return; }
+    this.claims = this.claims || {}; this.claims[cid] = lost; if (d.dev) this.claims[cid + '_dev'] = d.dev;
+    this.net.send(cid, { t: 'ui', ui: { type: 'list', k: 'claim', kick: 'Wieder rein', title: 'Wer bist du?', text: 'Diese Spieler haben gerade keine Verbindung. Tipp auf dich, dann geht es weiter.', options: lost.map((q, i) => ({ i, icon: '↩', label: q.name, tag: 'getrennt', col: q.col })) } });
   },
   onLeave(cid) { const p = this.players.find(p => p.cid === cid); if (p) { p.connected = false; LOBBY.render(); } },
   addPlayer({ cid = null, bot = false, av = null }) {
@@ -512,6 +519,7 @@ const HOST = {
     requestAnimationFrame(t => this.loop(t));
   },
   update(dt) {
+    if (this.paused) return;
     if (!this.ready) return;
     FX.update(dt); this.tickX += dt; if (this.toast) { this.toast.t += dt; if (this.toast.t > 7) this.toast = null; } if (!this.toast && this.toastQ && this.toastQ.length) { this.toast = { s: this.toastQ.shift(), t: 0 }; Audio.sfx.radio(); } if (this.scene === 'board' && this.tickX > 45) { this.tickX = 0; this.news(pick(NEWS)); }
     if (this.scene !== 'mg') CITY.update(dt, this.scene === 'board' || this.scene === 'final' ? this.players : []);
