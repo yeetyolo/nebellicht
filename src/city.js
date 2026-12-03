@@ -450,7 +450,7 @@ const CITY = (() => {
     { const la = A.lamp * Math.max(0, 1 - A.day * 1.7) * (1 - S.fog * .3); if (la > .03) R3.glow(M.glow, null, { attrAnc: true, tint: [1, 1, 1, la] }); }
     const nf = (Math.sin(t * 23) > .96 ? .2 : 1) * (1 - S.blackout) * (1 - A.day * .6); R3.draw(M.neon, null, { lift: .93, attrAnc: true, texGlow: 2.4 * nf, tint: [1, 1, 1, 1], noCast: true });
     for (const tl of traffic) { const st = lightState(tl); const cols = [[.3, 1, .5], [1, .8, .2], [1, .2, .15]]; for (let k = 0; k < 3; k++) { const on = 2 - k === st || (k === 1 && st === 1); const c = cols[2 - k]; R3.draw(PROPS.M.tlamp, M4.trs(new Float32Array(16), tl.x, 52 + k * 6.4, tl.z, 0), { anchor: [tl.x, tl.z], tint: on ? [c[0], c[1], c[2], 1] : [.15, .15, .15, 1], emis: on ? c.map(v => v * .8) : [0, 0, 0], noCast: true }); } }
-    if (cam && cam.mode === 'field') { S.camX = cam.x; S.camZ = cam.z; S.vw = R3.cw / cam.zoom; S.vh = R3.ch / cam.zoom; }
+    if (cam && cam.zoom) { S.camX = cam.x; S.camZ = cam.z; S.vw = R3.cw / cam.zoom; S.vh = R3.ch / cam.zoom; }
     if (M.grass) R3.draw(M.grass, null, { attrAnc: true, wind: 1 + S.rain * .8, noCast: true });
     storyDraw(t);
     const hl = A.lamp > .2; const carL = [];
@@ -485,7 +485,7 @@ const CITY = (() => {
     const tow = S.towerOn; lights.push({ x: CX, y: 340, z: CZ, r: 420 + tow * 900, c: S.towerCol, i: (.25 + tow * 1.6) * (1 - A.day * .7) });
     for (const n of neon) lights.push({ x: n.x, y: n.y, z: n.z, r: n.roof ? 120 : 150, c: hslRGB(n.hue, 90, 60), i: (n.roof ? .9 : 1.1) * nf });
     // keep the most relevant lights: extra (players) first, then nearest to camera
-    let L = lights; if (cam && cam.mode === 'field' && lights.length + (extraLights || []).length > 48) { const vw = R3.cw / cam.zoom, vh = R3.ch / cam.zoom; L = lights.filter(l => Math.abs(l.x - cam.x) < vw * .6 + l.r && Math.abs(l.z - cam.z) < vh * .6 + l.r + 150).sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z)); }
+    let L = lights; if (cam && cam.zoom && lights.length + (extraLights || []).length > 48) { const vw = R3.cw / cam.zoom, vh = R3.ch / cam.zoom; L = lights.filter(l => Math.abs(l.x - cam.x) < vw * .6 + l.r && Math.abs(l.z - cam.z) < vh * .6 + l.r + 150).sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z)); }
     R3.setLift(0); return { lights: (extraLights || []).concat(L), A };
   }
   return {

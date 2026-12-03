@@ -39,6 +39,9 @@ const NEWS = [
   'Wetter: Nachts dunkel. Tagsüber auch irgendwie.', 'Hitmarkt startet Sonderangebot: Zwei kaufen, zwei bezahlen.', 'Mops gewinnt Schönheitswettbewerb. Jury „konnte nicht anders“.',
   'Späti am Eck feiert 30 Jahre Öffnungszeit. Hat noch nie zugemacht.', 'Fuchs zieht in Penthouse. Nachbarn bemerken es erst am fehlenden Hühnchen.', 'Kröte wird Finanzberaterin: „Ich hab Kröten, du hast Kröten.“'
 ];
+// table seats: 0 = bottom edge (default), 1 = right, 2 = top, 3 = left. Maps a direction as the player sees it to tablet space.
+function seatRot(seat, x, y) { return seat === 1 ? [y, -x] : seat === 2 ? [-x, -y] : seat === 3 ? [-y, x] : [x, y]; }
+const SEAT_ANG = [0, -Math.PI / 2, Math.PI, Math.PI / 2];
 function vib(p, pat) { if (p && !p.bot && HOST.net) HOST.net.send(p.cid, { t: 'vib', p: pat }); }
 const wait = s => new Promise(r => setTimeout(r, s * 1000 / (HOST.fast || 1)));
 const MO = { 'idle': 'idle' };
@@ -102,12 +105,14 @@ const HOST = {
           p = this.addPlayer({ cid, av: d.av ? AV.sanitize(d.av) : null }); p.dev = d.dev || null; Audio.sfx.pop();
         } else { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Hier läuft schon eine Runde. Hol dir ein Getränk und schau aufs Tablet.' } }); return; }
       }
-      p.connected = true; p.uiStr = null; this.pushUI(p); LOBBY.render(); return;
+      if (d.ua) p.ua = String(d.ua).slice(0, 120); if (d.seat != null) p.seat = (d.seat | 0) & 3; p.connected = true; p.uiStr = null; this.pushUI(p); LOBBY.render(); return;
     }
     if (!p) return;
     if (d.t === 'pong') return;
-    if (d.t === 'ax') { p.ax = { x: +d.x || 0, y: +d.y || 0, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
+    if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
+    if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
     if (d.t !== 'in') return;
+    if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); return; }
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
     if (d.a === 'preview' && this.route && this.route.p === p && !this.route.go) { this.route.sel = clamp(d.i | 0, 0, this.route.opts.length - 1); return; }
     if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
@@ -435,9 +440,9 @@ const HOST = {
     else await this.banner('Unentschieden', 'Beide gehen nach Hause und posten was Passiv-Aggressives.', 2);
   },
   async minigameRound() {
-    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : (() => { const off = store.get('mgoff', []); let l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden && !off.includes(m.id)); if (!l.length) l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden); return shuffle(l.map(m => m.id)); })();
+    const n = this.players.length; this.bag = this.bag && this.bag.length ? this.bag : (() => { const off = store.get('mgoff', []); let l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden && !m.lab && !off.includes(m.id)); if (!l.length) l = MG.list.filter(m => n >= m.minP && !m.duelOnly && !m.hidden); return shuffle(l.map(m => m.id)); })();
     const id = this.bag.pop(); this.overview();
-    this.roulette = { t: 0, items: shuffle(MG.list.filter(m => !m.duelOnly)), target: MG.get(id), stop: 3.2 / this.fast }; Audio.sfx.dice();
+    this.roulette = { t: 0, items: shuffle(MG.list.filter(m => !m.duelOnly && !m.lab)), target: MG.get(id), stop: 3.2 / this.fast }; Audio.sfx.dice();
     await wait(4.2); this.roulette = null;
     await this.playMG(id, this.players);
   },
@@ -523,7 +528,7 @@ const HOST = {
     if (this.scene === 'mg' && this.mgState) {
       const ms = this.mgState; ms.t += dt; const I = this.mg.inst;
       if (I && I.idle && ms.phase !== 'play') I.idle(dt);
-      if (ms.phase === 'play' && I) { const k = ['drive', 'brawl', 'paint', 'stick', 'aim'].includes(this.mg.def.ctrl) ? (NET.qs.has('tempo') ? +NET.qs.get('tempo') : .8) : 1; const gdt = dt * k; for (const p of this.mg.players) if (p.bot || !p.connected) try { I.botTick(p, gdt); } catch (e) { console.error(e); } I.update(gdt); if (I.done && this.mgDone) { const r = this.mgDone; this.mgDone = null; r(); } }
+      if (ms.phase === 'play' && I) { const k = ['drive', 'brawl', 'paint', 'stick', 'aim', 'shoot'].includes(this.mg.def.ctrl) ? (NET.qs.has('tempo') ? +NET.qs.get('tempo') : .8) : 1; const gdt = dt * k; for (const p of this.mg.players) if (p.pt) { const q = p.ps || (p.ps = { x: p.pt.x, y: p.pt.y }); const a = Math.min(1, dt * 22); q.x += (p.pt.x - q.x) * a; q.y += (p.pt.y - q.y) * a; } for (const p of this.mg.players) if (p.bot || !p.connected) try { I.botTick(p, gdt); } catch (e) { console.error(e); } I.update(gdt); if (I.done && this.mgDone) { const r = this.mgDone; this.mgDone = null; r(); } }
     }
   },
   playerLights() {
@@ -544,7 +549,7 @@ const HOST = {
   drawBoot(c, cw, ch) { c.fillStyle = '#060607'; c.fillRect(0, 0, cw, ch); const t = performance.now() / 1000; G.text(c, 'HIT THE TOWN', cw / 2, ch / 2 - 20, Math.min(110, cw / 9), `rgba(255,255,255,${.6 + Math.sin(t * 7) * .2})`, 'center', null); G.t(c, 'Stadt wird gebaut … Laternen werden privatisiert …', cw / 2, ch / 2 + 50, 18, '#6b6862', 'center'); },
   drawWorld(c, cw, ch) {
     const S = CITY.S; const sh = this.shakeAmt * 14;
-    const cam = { mode: 'field', x: this.cam.x + rnd(-sh, sh), z: this.cam.z + rnd(-sh, sh), zoom: this.cam.zoom };
+    const cf = { mode: 'field', x: this.cam.x + rnd(-sh, sh), z: this.cam.z + rnd(-sh, sh), zoom: this.cam.zoom }; const cam = NET.qs.has('escher') ? cf : R3.topCam(cf);
     const showPieces = this.scene === 'board' || this.scene === 'final';
     const extra = showPieces ? this.playerLights() : [];
     // glowing graffiti: owned spots, street tags, route preview

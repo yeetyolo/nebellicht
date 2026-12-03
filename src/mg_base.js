@@ -37,7 +37,9 @@ const MG = {
     c.strokeStyle = left < 5 ? '#d0333f' : '#1c1b1a'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.arc(0, 0, 38, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left / total, 0, 1)); c.stroke();
     G.m(c, String(Math.ceil(Math.max(0, left))), 0, 2, 32, '#1c1b1a', 'center'); c.restore();
   },
-  label(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(255,253,248,.92)'; c.fill(); c.fillStyle = pRGBs(p.col, 45); c.fillRect(x - w / 2, y + 10, w, 3); G.t(c, p.name, x, y + 1, 15, '#1c1b1a', 'center', 700); if (sub) G.text(c, sub, x, y + 28, 16, '#1c1b1a', 'center', 'rgba(255,253,248,.9)', 600, FONT_T); },
+  // labels turn towards the player's seat at the table, so everyone can read their own name
+  label(c, p, x, y, sub) { if (p.seat) { c.save(); c.translate(x, y); c.rotate(SEAT_ANG[p.seat]); this.label0(c, p, 0, 0, sub); c.restore(); } else this.label0(c, p, x, y, sub); },
+  label0(c, p, x, y, sub) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 18; G.rr(c, x - w / 2, y - 12, w, 24, 4); c.fillStyle = 'rgba(255,253,248,.92)'; c.fill(); c.fillStyle = pRGBs(p.col, 45); c.fillRect(x - w / 2, y + 10, w, 3); G.t(c, p.name, x, y + 1, 15, '#1c1b1a', 'center', 700); if (sub) G.text(c, sub, x, y + 28, 16, '#1c1b1a', 'center', 'rgba(255,253,248,.9)', 600, FONT_T); },
   rankBy(players, key, desc = true) {
     const s = players.slice().sort((a, b) => desc ? key(b) - key(a) : key(a) - key(b)); const g = [];
     for (const p of s) { const last = g[g.length - 1]; if (last && key(last[0]) === key(p)) last.push(p); else g.push([p]); }
@@ -52,5 +54,31 @@ const MG = {
   },
   // simple bot steering toward a point, writes p.ax
   steer(p, tx, tz, x, z, noise = .2) { const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1; p.ax = { x: clamp(dx / d + rnd(-noise, noise), -1, 1), y: clamp(dz / d + rnd(-noise, noise), -1, 1), f: 0, b: 0 }; },
+  // recurring props from the board world, so things are recognised across games (the 🥫 Dose, Pfandflasche, Döner, Hit-Cola, Karton)
+  prop(k, x, y, z, s = 1, o = {}) {
+    const ry = o.ry || 0, nc = { noCast: o.noCast };
+    if (k === 'can') { this.cyl(x, y, z, 6 * s, 16 * s, { tint: [.86, .2, .18, 1], ...nc }); this.cyl(x, y + 6 * s, z, 6.2 * s, 4 * s, { tint: [.97, .96, .92, 1], ...nc }); this.cyl(x, y + 16 * s, z, 5 * s, 1.2 * s, { t: .75, ...nc }); }
+    else if (k === 'gold') { this.cyl(x, y, z, 6 * s, 16 * s, { tint: [1, .8, .2, 1], emis: [.35, .25, 0], ...nc }); }
+    else if (k === 'bottle') { this.cyl(x, y, z, 5 * s, 18 * s, { tint: [.35, .62, .4, 1], ...nc }); this.cyl(x, y + 18 * s, z, 2.2 * s, 8 * s, { tint: [.35, .62, .4, 1], ...nc }); this.cyl(x, y + 7 * s, z, 5.2 * s, 5 * s, { tint: [.96, .94, .86, 1], ...nc }); }
+    else if (k === 'cola') { this.cyl(x, y, z, 5 * s, 20 * s, { tint: [.22, .14, .12, 1], ...nc }); this.cyl(x, y + 8 * s, z, 5.2 * s, 5 * s, { tint: [.9, .2, .2, 1], ...nc }); this.cyl(x, y + 20 * s, z, 2 * s, 5 * s, { tint: [.9, .2, .2, 1], ...nc }); }
+    else if (k === 'doner') { R3.draw(PROPS.M.cyl, this.m(x, y, z, ry, 7 * s, 22 * s, 7 * s), { tint: [.78, .55, .3, 1], ...nc }); this.cyl(x, y + 22 * s, z, 1.2 * s, 6 * s, { t: .6, ...nc }); }
+    else if (k === 'box') { this.box(x, y, z, 20 * s, 26 * s, 8 * s, { tint: [.95, .78, .3, 1], ry, ...nc }); this.box(x, y + 10 * s, z + 4.1 * s, 14 * s, 8 * s, .4, { tint: [.85, .25, .2, 1], ry, ...nc }); }
+    else if (k === 'milk') { this.box(x, y, z, 10 * s, 20 * s, 10 * s, { tint: [.97, .97, .95, 1], ry, ...nc }); this.box(x, y + 6 * s, z + 5.1 * s, 10 * s, 5 * s, .4, { tint: [.3, .5, .85, 1], ry, ...nc }); R3.draw(PROPS.M.cube, this.m(x, y + 22 * s, z, ry, 10 * s, 4 * s, 7 * s, .0, .7), { tint: [.97, .97, .95, 1], ...nc }); }
+  },
+  // phone pointer ("Zeiger"): p.pt = {x,y} in 0..1 of the tablet screen
+  ptUI(o = {}) { return Object.assign({ type: 'point', k: 'pt' }, o); },
+  ptScreen(p) { const q = p.ps || p.pt; return q ? [q.x * LW, q.y * LH] : null; },
+  ptGround(p, y = 0) { const q = p.ps || p.pt; if (!q) return null; return R3.unproject(q.x * R3.cw, q.y * R3.ch, y); },
+  // crosshair on the 2D overlay (LW x LH space)
+  cursor(c, p, x, y, o = {}) {
+    const col = pRGBs(p.col), r = o.r || 26; c.save(); c.translate(x, y); if (p.seat) c.rotate(SEAT_ANG[p.seat]);
+    c.lineWidth = 7; c.strokeStyle = 'rgba(28,27,26,.85)'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.lineWidth = 4; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    for (let k = 0; k < 4; k++) { c.rotate(Math.PI / 2); c.lineWidth = 6; c.strokeStyle = 'rgba(28,27,26,.85)'; c.beginPath(); c.moveTo(r - 8, 0); c.lineTo(r + 12, 0); c.stroke(); c.lineWidth = 3; c.strokeStyle = col; c.beginPath(); c.moveTo(r - 8, 0); c.lineTo(r + 12, 0); c.stroke(); }
+    if (o.fire) { c.fillStyle = col; c.beginPath(); c.arc(0, 0, r * .55, 0, TAU); c.fill(); }
+    c.fillStyle = '#1c1b1a'; c.beginPath(); c.arc(0, 0, 3.5, 0, TAU); c.fill();
+    if (o.name !== false) { c.font = `700 15px ${FONT_T}`; const w = c.measureText(p.name).width + 14; G.rr(c, r + 6, -r - 16, w, 22, 4); c.fillStyle = col; c.fill(); G.t(c, p.name, r + 13, -r - 4, 15, '#1c1b1a', 'left', 700); }
+    if (p.pt && !p.pt.on && !p.bot && o.hint !== false) G.t(c, 'Handy zeigen?', 0, r + 24, 14, '#1c1b1a', 'center', 600);
+    c.restore();
+  },
   padUI(mode, o = {}) { return Object.assign({ type: 'pad', mode }, o); }
 };

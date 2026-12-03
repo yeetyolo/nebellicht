@@ -3,7 +3,7 @@ const GES = {
   L: {
     tap: 'Tippen. So schnell du kannst.', shake: 'Handy schütteln. Kräftig. Festhalten!', tilt: 'Handy kippen zum Lenken', stick: 'Daumen-Stick zum Bewegen, Knopf für Action',
     drive: 'Links lenken, rechts Gas. Item-Knopf oben.', brawl: 'Stick bewegen · A schlagen · B springen', aim: 'Ziehen zum Zielen, loslassen zum Feuern', abcd: 'Antwort antippen. Schnell sein lohnt sich.',
-    type: 'Tippen auf der Tastatur. Kreativ sein.', vote: 'Favoriten antippen', swipe: 'Wischen!', hold: 'Gedrückt halten … und im richtigen Moment loslassen', number: 'Zahl eintippen und abschicken', deal: 'Teilen oder Abzocken. Geheim.', paint: 'Stick bewegen, Spur sprühen. Knopf = Sprint', touch: 'Finger aufs Handy. Dein Finger ist deine Figur.', sing: 'Ton anhören, dann ins Handy summen. Gleiche Höhe!', blow: 'Ins Mikro pusten! (Ohne Mikro: tippen)'
+    type: 'Tippen auf der Tastatur. Kreativ sein.', vote: 'Favoriten antippen', swipe: 'Wischen!', hold: 'Gedrückt halten … und im richtigen Moment loslassen', number: 'Zahl eintippen und abschicken', deal: 'Teilen oder Abzocken. Geheim.', paint: 'Stick bewegen, Spur sprühen. Knopf = Sprint', touch: 'Finger aufs Handy. Dein Finger ist deine Figur.', sing: 'Ton anhören, dann ins Handy summen. Gleiche Höhe!', blow: 'Ins Mikro pusten! (Ohne Mikro: tippen)', point: 'Handy wie eine Fernbedienung aufs Tablet richten. A = Aktion', shoot: 'Stick = Fadenkreuz · FEUER gedrückt halten', dig: 'Stick laufen · GRABEN hämmern!', fly: 'Handy flach halten und kippen: hoch, runter, links, rechts'
   },
   label(k) { return this.L[k] || 'Schau aufs Handy'; },
   phone(c, w, h) { G.rr(c, -w / 2, -h / 2, w, h, w * .16); c.fillStyle = '#0c0c0e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#f2efe8'; c.stroke(); G.rr(c, -w / 2 + 8, -h / 2 + 18, w - 16, h - 36, w * .09); c.fillStyle = '#1c1c20'; c.fill(); c.fillStyle = '#f2efe8'; c.fillRect(-12, -h / 2 + 8, 24, 4); },
@@ -24,11 +24,13 @@ const GES = {
       case 'shake': { const sh = Math.sin(t * 22) * 22 * (Math.sin(t * 2) > -.3 ? 1 : 0); c.save(); c.translate(sh, Math.abs(sh) * .2); c.rotate(sh * .012); this.phone(c, W, H); this.die(c, 0, 0, t); c.restore(); if (Math.abs(sh) > 10) { lines(0, 3, 110); lines(Math.PI, 3, 110); } break; }
       case 'tilt': { const a = Math.sin(t * 1.6) * .45; c.save(); c.rotate(a); this.phone(c, H * .9, W * .9); c.fillStyle = '#f2efe8'; c.beginPath(); c.arc(Math.sin(t * 1.6) * 60, 0, 12, 0, TAU); c.fill(); c.restore(); G.t(c, '↺', -150, 0, 40, '#f2efe8', 'center'); G.t(c, '↻', 150, 0, 40, '#f2efe8', 'center'); break; }
       case 'drive': { c.save(); this.phone(c, H * 1.05, W * .95); c.restore(); const st = Math.sin(t * 2) * 30; c.strokeStyle = '#f2efe8'; c.lineWidth = 3; c.beginPath(); c.arc(-70, 10, 34, 0, TAU); c.stroke(); c.beginPath(); c.arc(-70 + st, 10, 14, 0, TAU); c.fillStyle = '#f2efe8'; c.fill(); const g = (t * 1.3) % 1 < .6; this.btn(c, 80, 20, 26, 'GAS', g); this.btn(c, 60, -36, 16, '★', (t * .7) % 1 < .15); this.finger(c, -70 + st, 30, true); this.finger(c, 80, 40, g); break; }
-      case 'stick': case 'paint': case 'brawl': {
+      case 'stick': case 'paint': case 'brawl': case 'shoot': case 'dig': {
         this.phone(c, H * 1.05, W * .95); const a = t * 2.2; const sx = Math.cos(a) * 24, sy = Math.sin(a) * 24;
         c.strokeStyle = '#f2efe8'; c.lineWidth = 3; c.beginPath(); c.arc(-70, 8, 36, 0, TAU); c.stroke(); c.beginPath(); c.arc(-70 + sx, 8 + sy, 15, 0, TAU); c.fillStyle = '#f2efe8'; c.fill();
         const p1 = (t * 1.6) % 1 < .25, p2 = (t * 1.1 + .5) % 1 < .2;
         if (k === 'brawl') { this.btn(c, 92, 26, 22, 'A', p1); this.btn(c, 52, -18, 18, 'B', p2); this.finger(c, 92, 44, p1); }
+        else if (k === 'dig') { const pp = (t * 8) % 1 < .5; this.btn(c, 80, 14, 26, '⛏', pp); this.finger(c, 80, 34, pp); }
+        else if (k === 'shoot') { this.btn(c, 80, 14, 30, '●', true); this.finger(c, 80, 34, true); }
         else { this.btn(c, 80, 14, 26, k === 'paint' ? '»' : '!', p1); this.finger(c, 80, 34, p1); }
         this.finger(c, -70 + sx, 28 + sy, true); break;
       }
@@ -63,6 +65,8 @@ const GES = {
         else { for (let i = 0; i < 4; i++) { const u = (t * .9 + i / 4) % 1; c.globalAlpha = 1 - u; c.beginPath(); c.arc(Math.sin(i * 2 + t) * 10, -10 - u * 110, 6 + u * 10, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
         break;
       }
+      case 'point': { G.rr(c, -120, -150, 240, 130, 8); c.strokeStyle = '#f2efe8'; c.lineWidth = 3; c.stroke(); const px = Math.sin(t * 1.3) * 80, py = -85 + Math.cos(t * 1.7) * 35; c.fillStyle = '#f2efe8'; c.beginPath(); c.arc(px, py, 9, 0, TAU); c.fill(); c.save(); c.translate(0, 110); c.rotate(Math.atan2(px, 195 + py * 0) * .9); c.scale(.55, .55); this.phone(c, W, H); c.restore(); c.setLineDash([5, 7]); c.strokeStyle = 'rgba(242,239,232,.6)'; c.beginPath(); c.moveTo(0, 40); c.lineTo(px, py); c.stroke(); c.setLineDash([]); break; }
+      case 'fly': { const ax = Math.sin(t * 1.4) * .35, ay = Math.cos(t * 1.1) * .3; c.save(); c.transform(1, ay * .3, ax * .3, 1, 0, 0); c.rotate(ax); this.phone(c, H * .9, W * .9); c.restore(); G.t(c, '↑', 0, -120, 40, '#f2efe8', 'center'); G.t(c, '↓', 0, 140, 40, '#f2efe8', 'center'); G.t(c, '↺', -170, 0, 40, '#f2efe8', 'center'); G.t(c, '↻', 170, 0, 40, '#f2efe8', 'center'); break; }
       case 'swipe': { this.phone(c, W, H); const u = (t * 1.5) % 1; this.finger(c, lerp(-40, 40, ease.inOut(u)), 30, true); break; }
       default: this.phone(c, W, H);
     }

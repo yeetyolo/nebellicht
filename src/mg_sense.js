@@ -2,34 +2,36 @@
 
 /* ---------- Rampenlicht (touchpad: finger = position, stay in the shrinking spotlight) ---------- */
 MG.reg({
-  id: 'spot', name: 'Rampenlicht', icon: '🔦', tag: 'Finger = Figur · Bleib im Licht', minP: 2, ctrl: 'touch', gest: ['touch'],
+  id: 'spot', name: 'Rampenlicht', icon: '🔦', tag: 'Handy zeigen · Bleib im Licht', minP: 2, ctrl: 'point', gest: ['point'],
   story: 'Ein Polizeihubschrauber kreist über dem Hitplatz und sucht „irgendwen“. Ihr wollt alle gefunden werden. Endlich Aufmerksamkeit.',
-  howto: 'Lege den Finger aufs Handy und bewege ihn: Dein Finger ist deine Figur auf dem Platz. Bleib im Lichtkegel, er wandert und wird immer kleiner. Andere kannst du rausschubsen. Jede Sekunde im Licht zählt.',
+  howto: 'Zeig mit dem Handy auf den Platz: Deine Figur läuft dorthin, wo du hinzeigst. Bleib im Lichtkegel, er wandert und wird immer kleiner. A = Rempler: kurzer Sprint, der andere rausschubst. Jede Sekunde im Licht zählt. (Ohne Sensor: TOUCH, dann ist dein Finger die Figur.)',
   create(players) {
     const DUR = 40, W = 1400, D = 780; const n = players.length;
     const P = players.map((p, i) => ({ p, x: (i - (n - 1) / 2) * 160, z: 280, vx: 0, vz: 0, tx: null, tz: null, down: false, sec: 0, inL: false }));
     let el = 0; const S = { x: 0, z: 0, r: 300, tx: 0, tz: 0, rt: 0 };
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'touch', k: 'spot', label: o.inL ? '🔦 IM LICHT!' : 'Ab ins Licht!', hint: 'Finger drauf und bewegen' }; },
-      input(p, d) { if (d.a !== 'pos') return; const o = P.find(o => o.p === p); o.down = !!d.down; if (d.down) { o.tx = (d.x - .5) * W; o.tz = (d.y - .5) * D; } },
+      ui(p) { const o = P.find(o => o.p === p); return MG.ptUI({ k: 'spot', label: o.inL ? '🔦 IM LICHT!' : 'Ab ins Licht!', btn: '💥' }); },
+      input(p, d) { const o = P.find(o => o.p === p); if (d.a === 'btn' && (o.dash || 0) <= -1.2 && o.tx != null) { o.dash = .22; const ax = o.tx - o.x, az = o.tz - o.z, a = Math.hypot(ax, az) || 1; o.vx = ax / a * 1500; o.vz = az / a * 1500; Audio.sfx.whoosh(); } },
       botTick(p, dt) { const o = P.find(o => o.p === p); o.bl = (o.bl || 0) - dt; if (o.bl <= 0) { o.bl = rnd(.15, .5); o.down = true; o.tx = S.x + rnd(-1, 1) * S.r * .6; o.tz = S.z + rnd(-1, 1) * S.r * .6; } },
       update(dt) {
         I.t += dt; el += dt; const k = el / DUR;
         S.r = lerp(320, 85, clamp(k, 0, 1)); S.rt -= dt; if (S.rt <= 0) { S.rt = rnd(1.2, 2.6); S.tx = rnd(-W / 2 + S.r, W / 2 - S.r); S.tz = rnd(-D / 2 + S.r * .6, D / 2 - S.r * .6); }
         const sp = 140 + k * 220; const dx = S.tx - S.x, dz = S.tz - S.z, dd = Math.hypot(dx, dz); if (dd > 1) { const m = Math.min(dd, sp * dt); S.x += dx / dd * m; S.z += dz / dd * m; }
         for (const o of P) {
-          if (o.tx != null) { const ax = o.tx - o.x, az = o.tz - o.z; const a = Math.hypot(ax, az); const vmax = 820; const want = Math.min(vmax, a * 9); o.vx = lerp(o.vx, a > 1 ? ax / a * want : 0, Math.min(1, dt * 12)); o.vz = lerp(o.vz, a > 1 ? az / a * want : 0, Math.min(1, dt * 12)); }
+          o.dash = (o.dash ?? -2) - dt; if (!o.p.bot) { const g = o.p.pt && o.p.pt.on ? MG.ptGround(o.p, 0) : null; if (g) { o.down = true; o.tx = clamp(g[0], -W / 2, W / 2); o.tz = clamp(g[2], -D / 2, D / 2); } else o.down = false; }
+          if (o.dash > 0) { }
+          else if (o.tx != null) { const ax = o.tx - o.x, az = o.tz - o.z; const a = Math.hypot(ax, az); const vmax = 820; const want = Math.min(vmax, a * 9); o.vx = lerp(o.vx, a > 1 ? ax / a * want : 0, Math.min(1, dt * 12)); o.vz = lerp(o.vz, a > 1 ? az / a * want : 0, Math.min(1, dt * 12)); }
           else { o.vx *= .9; o.vz *= .9; }
           o.x = clamp(o.x + o.vx * dt, -W / 2, W / 2); o.z = clamp(o.z + o.vz * dt, -D / 2, D / 2);
         }
-        for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (MG.collide(P[i], P[j], 34, 34, 1.6) > 300) { Audio.sfx.bump(); vib(P[i].p, [40]); vib(P[j].p, [40]); }
+        for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (MG.collide(P[i], P[j], 34, 34, P[i].dash > 0 || P[j].dash > 0 ? 3 : 1.6) > 300) { Audio.sfx.bump(); vib(P[i].p, [40]); vib(P[j].p, [40]); }
         for (const o of P) { const inL = Math.hypot(o.x - S.x, o.z - S.z) < S.r; if (inL) o.sec += dt; if (inL !== o.inL) { o.inL = inL; HOST.pushUI(o.p); if (inL) vib(o.p, [25]); } }
         if (el >= DUR) I.done = true;
       },
       result() { const order = MG.rankBy(players, p => Math.round(P.find(o => o.p === p).sec * 10)); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.sec.toFixed(1)} s im Licht`); const best = P.slice().sort((a, b) => b.sec - a.sec)[0]; return { order, scores, records: [{ key: 'spot', label: 'Rampenlicht (s)', v: +best.sec.toFixed(1), p: best.p }] }; },
       scene() {
-        const cam = R3.orthoCam({ target: [0, 0, 20], yaw: 0, pitch: .95, size: 480 }); const L = [];
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 470 }); const L = [];
         MG.box(0, -20, 0, 2600, 20, 1700, { t: .42 }); MG.box(0, -1, 0, W + 80, 2, D + 80, { t: .6 });
         for (let x = -W / 2; x <= W / 2; x += 100) MG.box(x, 0, 0, 2, 1.2, D, { t: .5, noCast: true }); for (let z = -D / 2; z <= D / 2; z += 100) MG.box(0, 0, z, W, 1.2, 2, { t: .5, noCast: true });
         for (const [x, z, h] of [[-W / 2 - 160, -200, 260], [-W / 2 - 140, 250, 180], [W / 2 + 150, -260, 300], [W / 2 + 160, 200, 200], [-300, -D / 2 - 160, 240], [320, -D / 2 - 150, 340]]) MG.box(x, 0, z, 160, h, 140, { t: .5 });
@@ -42,7 +44,7 @@ MG.reg({
       },
       hud(c) {
         MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.sec.toFixed(1)} s` + (o.inL ? ' 🔦' : ''); }); MG.timer(c, DUR - el, DUR);
-        const s = LW / R3.cw; for (const o of P) { const [x, y] = R3.project(o.x, 120, o.z); MG.label(c, o.p, x * s, y * s, o.down || o.p.bot ? '' : 'Finger drauf!'); }
+        const s = LW / R3.cw; for (const o of P) { const [x, y] = R3.project(o.x, 120, o.z); MG.label(c, o.p, x * s, y * s, o.down || o.p.bot ? '' : 'Handy zeigen!'); if (!o.p.bot) { const q = MG.ptScreen(o.p); if (q && o.p.pt.on) MG.cursor(c, o.p, q[0], q[1], { r: 16, name: false, hint: false }); } }
       }
     };
     return I;
@@ -134,102 +136,158 @@ MG.reg({
   }
 });
 
-/* ---------- Containern (rub the touchpad to dig through the bin; find the golden can) ---------- */
+
+/* ---------- Containern (dig tunnels through a screen full of trash, find hidden stuff) ---------- */
 MG.reg({
-  id: 'dig', name: 'Containern', icon: '🗑️', tag: 'Rubbeln · Graben · Finden', minP: 2, ctrl: 'touch', gest: ['touch'],
-  story: 'Hinter dem Hitmarkt stehen die Container. Irgendwo darin liegt die legendäre goldene Dose. Und eine Ratte, die sie bewacht. Hoffentlich nicht in deinem.',
-  howto: 'Rubbel mit dem Finger schnell hin und her über das Handy: So gräbst du dich durch deinen Container. Pass auf die Ratte auf, sie hält dich kurz auf. Wer zuerst die goldene Dose findet, gewinnt. Danach zählt die Tiefe.',
+  id: 'dig', name: 'Containern', icon: '🗑️', tag: 'Graben · Hämmern · Schätze finden', minP: 2, ctrl: 'stick', gest: ['dig'],
+  story: 'Der Wertstoffhof hat geöffnet. Also, eigentlich nicht. Ihr seid trotzdem drin. Irgendwo zwischen Pizzakartons und Sperrmüll liegen Pfanddosen, goldene Dosen und ein paar Ratten.',
+  howto: 'Stick: laufen und Richtung wählen. GRABEN so schnell wie möglich hämmern: So frisst du dich durch den Müll vor dir. Im Müll stecken Dosen (+1), goldene Dosen (+5, glitzern manchmal), Turbo-Schaufeln, Böller und Ratten. Gegrabene Tunnel kann jeder benutzen.',
   create(players) {
-    const DUR = 40; const n = players.length; const JUNK = ['🍌', '🍕', '🥫', '🧦', '📦', '🥡', '🧃', '🦴', '📰', '🩴'];
-    const P = players.map((p, i) => ({ p, i, depth: 0, gold: 60 + rnd(0, 50), rat: rnd(15, 45), ratHit: false, stun: 0, lx: null, ly: null, found: 0, fly: [], dug: 0, rate: 0 }));
-    let el = 0, foundN = 0;
-    const dig = (o, amt) => {
-      if (o.found || o.stun > 0) return; o.depth += amt; o.dug += amt;
-      if (o.dug > 3) { o.dug = 0; o.fly.push({ e: pick(JUNK), t: 0, vx: rnd(-160, 160), vy: rnd(260, 420) }); if (o.fly.length > 14) o.fly.shift(); if (Math.random() < .3) Audio.sfx.pop(); }
-      if (!o.ratHit && o.depth > o.rat) { o.ratHit = true; o.stun = 1.8; Audio.sfx.bad(); vib(o.p, [300, 80, 300]); HOST.pushUI(o.p); FX.float(LW / 2, 230, `🐀 Ratte bei ${o.p.name}!`, '#1c1b1a', 34); }
-      if (o.depth >= o.gold) { o.found = ++foundN; o.time = el; Audio.sfx.star(); vib(o.p, [80, 40, 80, 40, 240]); HOST.pushUI(o.p); FX.float(LW / 2, 260, `${o.p.name} findet die goldene Dose!`, '#1c1b1a', 40); }
-    };
+    const DUR = 50, CS = 40, GX = 44, GZ = 24, W = GX * CS, D = GZ * CS; const n = players.length; const N = GX * GZ;
+    const cell = new Uint8Array(N), hp = new Uint8Array(N), own = new Int8Array(N).fill(-1), item = new Array(N).fill(null);
+    const id = (gx, gz) => gz * GX + gx, wx = gx => -W / 2 + (gx + .5) * CS, wz = gz => -D / 2 + (gz + .5) * CS, gxOf = x => Math.floor((x + W / 2) / CS), gzOf = z => Math.floor((z + D / 2) / CS);
+    const s1 = rnd(10), s2 = rnd(10);
+    for (let gz = 0; gz < GZ; gz++) for (let gx = 0; gx < GX; gx++) { const i = id(gx, gz); if (gx === 0 || gz === 0 || gx === GX - 1 || gz === GZ - 1) { cell[i] = 9; continue; } const v = Math.sin(gx * .37 + gz * .21 + s1) * Math.cos(gz * .43 - gx * .13 + s2) + rnd(-.5, .5); cell[i] = v > .6 ? 3 : v > -.1 ? 2 : 1; hp[i] = cell[i]; }
+    const STARTS = [[2, 2], [GX - 3, GZ - 3], [GX - 3, 2], [2, GZ - 3], [GX >> 1, 2], [GX >> 1, GZ - 3], [2, GZ >> 1], [GX - 3, GZ >> 1]];
+    const P = players.map((p, k) => { const [sx, sz] = STARTS[k]; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = id(sx + a, sz + b); if (cell[i] !== 9) { cell[i] = 0; own[i] = k; } } return { p, k, x: wx(sx), z: wz(sz), fx: sx < GX / 2 ? 1 : -1, fz: 0, pts: 0, stun: 0, pow: 0, cd: 0, dug: 0, swing: 0, gold: 0 }; });
+    const solids = []; for (let i = 0; i < N; i++) if (cell[i] && cell[i] !== 9) solids.push(i);
+    const far = i => P.every(o => Math.hypot(wx(i % GX) - o.x, wz(Math.floor(i / GX)) - o.z) > 140);
+    const put = (k, cnt) => { for (let c = 0, guard = 0; c < cnt && guard < 3000; guard++) { const i = pick(solids); if (!item[i] && far(i)) { item[i] = k; c++; } } };
+    put('can', n * 9 + 6); put('gold', 3 + (n > 4 ? 1 : 0)); put('rat', n + 2); put('shovel', 3); put('boom', 4);
+    let el = 0, mesh = null, dirty = true, rb = 0; const debris = [], pops = [];
+    const solidAt = (x, z) => { const gx = gxOf(x), gz = gzOf(z); if (gx < 0 || gz < 0 || gx >= GX || gz >= GZ) return true; return cell[id(gx, gz)] !== 0; };
+    const free = (x, z, r = 13) => !solidAt(x - r, z - r) && !solidAt(x + r, z - r) && !solidAt(x - r, z + r) && !solidAt(x + r, z + r);
+    const proj = (x, z) => { const [a, b] = R3.project(x, 40, z); const s = LW / R3.cw; return [a * s, b * s]; };
+    function reveal(o, i) {
+      const k = item[i]; item[i] = null; if (!k) return; const [fx, fy] = proj(wx(i % GX), wz(Math.floor(i / GX))); pops.push({ k, x: wx(i % GX), z: wz(Math.floor(i / GX)), t: 0 });
+      if (k === 'can') { o.pts += 1; Audio.sfx.coin(); FX.float(fx, fy, '+1 🥫', '#1c1b1a', 26); }
+      if (k === 'gold') { o.pts += 5; o.gold++; Audio.sfx.star(); vib(o.p, [60, 30, 60, 30, 160]); FX.float(fx, fy, '+5 GOLD!', '#b07a00', 40); HOST.shake(.15); }
+      if (k === 'rat') { o.stun = 1.4; Audio.sfx.bad(); vib(o.p, [250, 60, 250]); FX.float(fx, fy, '🐀 Ratte!', '#1c1b1a', 30); HOST.pushUI(o.p); }
+      if (k === 'shovel') { o.pow = 6; Audio.sfx.power(); vib(o.p, [40, 30, 40]); FX.float(fx, fy, 'TURBO-SCHAUFEL', '#1c1b1a', 30); HOST.pushUI(o.p); }
+      if (k === 'boom') { Audio.sfx.boom(); HOST.shake(.35); FX.float(fx, fy, 'BÖLLER!', '#d9343f', 40); const gx = i % GX, gz = Math.floor(i / GX); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { if (a * a + b * b > 5) continue; const j = id(gx + a, gz + b); if (gx + a <= 0 || gz + b <= 0 || gx + a >= GX - 1 || gz + b >= GZ - 1) continue; if (cell[j] && cell[j] !== 9) { cell[j] = 0; own[j] = o.k; burst(j, 3); reveal(o, j); } } for (const q of P) if (q !== o && Math.hypot(q.x - wx(gx), q.z - wz(gz)) < 110) { q.stun = 1; HOST.pushUI(q.p); } }
+    }
+    function burst(i, m = 1) { const x = wx(i % GX), z = wz(Math.floor(i / GX)); const c = [[.93, .92, .88], [.82, .74, .6], [.66, .68, .7]][Math.max(0, (cell[i] || 1) - 1)] || [.8, .8, .8]; for (let k = 0; k < 4 * m; k++) debris.push({ x, z, y: 20, vx: rnd(-160, 160), vz: rnd(-160, 160), vy: rnd(120, 320), t: 0, c }); if (debris.length > 160) debris.splice(0, debris.length - 160); }
+    function dig(o) {
+      if (o.stun > 0 || o.cd > 0) return; o.cd = .05; o.swing = .12;
+      let i = -1; for (const k of [.6, 1.1]) { const gx = gxOf(o.x + o.fx * CS * k), gz = gzOf(o.z + o.fz * CS * k); if (gx < 0 || gz < 0 || gx >= GX || gz >= GZ) return; const j = id(gx, gz); if (cell[j]) { i = j; break; } }
+      if (i < 0 || cell[i] === 9) return; const pw = o.pow > 0 ? 2 : 1; hp[i] = Math.max(0, hp[i] - pw); burst(i, 1); Audio.sfx[hp[i] ? 'tick' : 'pop']();
+      if (!hp[i]) { cell[i] = 0; own[i] = o.k; o.dug++; dirty = true; reveal(o, i); if (!o.p.bot) vib(o.p, [12]); }
+    }
+    function rebuild() {
+      if (mesh) R3.free(mesh); const g = new GB();
+      for (let gz = 0; gz < GZ; gz++) for (let gx = 0; gx < GX; gx++) {
+        const i = id(gx, gz), t = cell[i], x = wx(gx), z = wz(gz), h0 = (((gx * 73856093) ^ (gz * 19349663)) >>> 0) % 7 * 1.3;
+        if (t === 9) { g.gray(.62); g.box(x, 0, z, CS, 54, CS, { faces: 'tnsew' }); }
+        else if (t) { const H = [0, 22, 30, 40][t] + h0 - (t - hp[i]) * 7; const col = [[.95, .94, .9], [.86, .8, .7], [.72, .74, .76]][t - 1]; g.color(...col, 0); g.box(x, 0, z, CS, H, CS, { faces: 'tnsew' }); if (t === 2) { g.color(col[0] * .9, col[1] * .9, col[2] * .9, 0); g.box(x, H, z, CS * .7, 1, 5, { faces: 't' }); } if (t === 3 && (gx + gz) % 3 === 0) { g.gray(.55); g.box(x + 6, H, z - 4, 14, 6, 10, { faces: 'tnsew' }); } }
+        else if (own[i] >= 0) { const c = pRGB(P[own[i]].p.col, 58, 45); g.color(c[0] * .75, c[1] * .75, c[2] * .75, 0); g.box(x, 0, z, CS, .6, CS, { faces: 't' }); }
+      }
+      mesh = R3.mesh(g); dirty = false;
+    }
     const I = {
-      t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'touch', k: 'dig' + (o.stun > 0 ? 's' : '') + o.found, label: o.found ? `🥫✨ Gefunden! Platz ${o.found}` : o.stun > 0 ? '🐀 RATTE! Kurz warten …' : 'RUBBELN!', hint: 'Schnell hin und her rubbeln', locked: !!o.found }; },
-      input(p, d) { if (d.a !== 'pos') return; const o = P.find(o => o.p === p); if (!d.down) { o.lx = null; return; } if (o.lx != null) { const m = Math.hypot(d.x - o.lx, d.y - o.ly); dig(o, Math.min(m, .25) * 2.2); } o.lx = d.x; o.ly = d.y; },
-      botTick(p, dt) { const o = P.find(o => o.p === p); dig(o, dt * rnd(1.5, 3.2)); },
-      update(dt) {
-        I.t += dt; el += dt;
-        for (const o of P) { if (o.stun > 0) { o.stun -= dt; if (o.stun <= 0) HOST.pushUI(o.p); } for (const f of o.fly) { f.t += dt; } o.fly = o.fly.filter(f => f.t < 1.4); }
-        if (el > DUR || foundN >= Math.max(1, n - 1)) I.done = true;
+      t: 0, done: false, _P: P,
+      ui(p) { const o = P.find(o => o.p === p); return MG.padUI('stick', { k: 'dig' + (o.stun > 0 ? 's' : '') + (o.pow > 0 ? 'p' : ''), label: o.stun > 0 ? '🐀 Kurz benommen …' : o.pow > 0 ? 'TURBO-SCHAUFEL! Hämmern!' : 'Graben! Hämmern!', btnA: '⛏ GRABEN' }); },
+      input(p, d) { if (d.a === 'btn') dig(P.find(o => o.p === p)); },
+      botTick(p, dt) {
+        const o = P.find(o => o.p === p); if (!o.goal || o.gt <= 0 || !item[o.goal]) { o.gt = rnd(3, 6); let best = null, bd = 1e9; for (let i = 0; i < N; i++) if (item[i] && item[i] !== 'rat') { const d = Math.hypot(wx(i % GX) - o.x, wz(Math.floor(i / GX)) - o.z) + rnd(0, 260); if (d < bd) { bd = d; best = i; } } o.goal = best; }
+        o.gt -= dt; if (o.goal == null) { p.ax = { x: 0, y: 0, f: 0, b: 0 }; return; } const dx = wx(o.goal % GX) - o.x, dz = wz(Math.floor(o.goal / GX)) - o.z;
+        const ax = Math.abs(dx) > Math.abs(dz) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dz) }; p.ax = { x: ax.x, y: ax.y, f: 0, b: 0 }; o.bm = (o.bm || 0) - dt; if (o.bm <= 0) { o.bm = rnd(.11, .2); dig(o); }
       },
-      result() { const order = MG.rankBy(players, p => { const o = P.find(o => o.p === p); return o.found ? 1e6 - o.found : Math.round(o.depth * 10); }); const scores = {}; P.forEach(o => scores[o.p.id] = o.found ? `Goldene Dose nach ${o.time.toFixed(1)} s` : `${Math.round(o.depth / o.gold * 100)} % tief`); return { order, scores, records: [] }; },
+      update(dt) {
+        I.t += dt; el += dt; rb -= dt; if (dirty && rb <= 0) { rebuild(); rb = .08; }
+        for (const o of P) {
+          o.cd -= dt; o.swing -= dt; if (o.pow > 0) { o.pow -= dt; if (o.pow <= 0) HOST.pushUI(o.p); } if (o.stun > 0) { o.stun -= dt; if (o.stun <= 0) HOST.pushUI(o.p); continue; }
+          const ax = o.p.ax || { x: 0, y: 0 }; let mx = ax.x || 0, mz = ax.y || 0; const l = Math.hypot(mx, mz); if (l > .3) { if (Math.abs(mx) > Math.abs(mz)) { o.fx = Math.sign(mx); o.fz = 0; } else { o.fx = 0; o.fz = Math.sign(mz); } }
+          if (l > 1) { mx /= l; mz /= l; } const sp = 230 * dt; const nx = o.x + mx * sp, nz = o.z + mz * sp;
+          if (free(nx, o.z)) o.x = nx; else if (l > .3 && Math.abs(mz) < .4) { const cz = wz(gzOf(o.z)); if (Math.abs(cz - o.z) > 1 && free(nx, o.z + Math.sign(cz - o.z) * Math.min(Math.abs(cz - o.z), sp))) o.z += Math.sign(cz - o.z) * Math.min(Math.abs(cz - o.z), sp); }
+          if (free(o.x, nz)) o.z = nz; else if (l > .3 && Math.abs(mx) < .4) { const cx = wx(gxOf(o.x)); if (Math.abs(cx - o.x) > 1 && free(o.x + Math.sign(cx - o.x) * Math.min(Math.abs(cx - o.x), sp), o.z)) o.x += Math.sign(cx - o.x) * Math.min(Math.abs(cx - o.x), sp); }
+          o.mv = l > .2;
+        }
+        for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 24 && d > .01) { const k = (24 - d) / 2; if (free(A.x - dx / d * k, A.z - dz / d * k)) { A.x -= dx / d * k; A.z -= dz / d * k; } if (free(B.x + dx / d * k, B.z + dz / d * k)) { B.x += dx / d * k; B.z += dz / d * k; } } }
+        for (const d of debris) { d.t += dt; d.x += d.vx * dt; d.z += d.vz * dt; d.y += d.vy * dt; d.vy -= 900 * dt; if (d.y < 2) { d.y = 2; d.vy *= -.3; d.vx *= .6; d.vz *= .6; } } for (let k = debris.length - 1; k >= 0; k--) if (debris[k].t > .9) debris.splice(k, 1); for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > .9) pops.splice(k, 1);
+        if (el >= DUR) { I.done = true; if (mesh) { R3.free(mesh); mesh = null; } }
+      },
+      result() { const order = MG.rankBy(players, p => { const o = P.find(o => o.p === p); return o.pts * 100 + o.dug; }); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.gold}× Gold · ${o.dug} Felder`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'dig', label: 'Containern (Punkte)', v: best.pts, p: best.p }] }; },
       scene() {
-        const sp = Math.min(330, 1500 / n); const cam = R3.orthoCam({ target: [0, 90, 0], yaw: 0, pitch: .35, size: 380 }); const L = [];
-        MG.box(0, -10, 0, 2600, 10, 1400, { t: .62 }); MG.box(0, 0, -260, 2400, 420, 30, { t: .8 }); for (let k = -6; k <= 6; k++) MG.box(k * 180, 0, -243, 4, 420, 4, { t: .7, noCast: true });
-        P.forEach((o, i) => {
-          const x = (i - (n - 1) / 2) * sp; const pc = MG.pastel(o.p, .55); const sh = o.stun > 0 ? Math.sin(I.t * 40) * 4 : 0;
-          MG.box(x + sh, 0, 0, sp * .78, 120, 150, { tint: [.45, .55, .5, 1], cham: true }); MG.box(x + sh, 120, -70, sp * .8, 8, 20, { t: .3 }); R3.draw(PROPS.M.cube, MG.m(x + sh, 126, -80, 0, sp * .8, 4, 150, -1.25), { tint: [.4, .5, .45, 1] });
-          MG.box(x, 60, 76, sp * .5, 18, 3, { tint: pc, noCast: true });
-          const sink = clamp(o.depth / o.gold, 0, 1); const ay = o.found ? 150 : 110 - sink * 80;
-          AV.draw(o.p.av, x, ay, 10, 1.6, { t: I.t, ry: 0, mood: o.found ? 'cheer' : o.stun > 0 ? 'sad' : 'dance', ph: I.t * 9, col: o.p.col, seed: o.p.seed });
-          if (o.found) { R3.glow(PROPS.M.sphere, MG.m(x, ay + 120, 10, 0, 30), { tint: [1, .85, .3, .6] }); MG.cyl(x, ay + 100, 10, 10, 26, { tint: [1, .8, .2, 1], emis: [.5, .4, .1] }); }
-          if (o.stun > 0) { MG.ball(x + 40, 130, 40, 14, { t: .35 }); MG.ball(x + 54, 134, 46, 7, { t: .35 }); }
-        });
-        return MG.env(cam, L);
+        if (dirty && !mesh) rebuild(); const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 505 }); const L = [];
+        MG.box(0, -30, 0, W + 900, 30, D + 700, { t: .7 }); MG.box(0, -1, 0, W, 1, D, { t: .4 });
+        if (mesh) R3.draw(mesh, null, {});
+        for (let i = 0; i < N; i++) if (item[i] === 'gold' && Math.sin(I.t * 2.2 + i) > .93) { R3.glow(PROPS.M.star, MG.m(wx(i % GX), 50, wz(Math.floor(i / GX)), I.t * 3, 14), { tint: [1, .85, .3, .9] }); }
+        for (const d of debris) MG.box(d.x, d.y, d.z, 6, 4, 6, { tint: [...d.c, 1], noCast: true });
+        for (const q of pops) { const y = 30 + Math.sin(q.t / .9 * Math.PI) * 90; const kd = { can: 'can', gold: 'gold', shovel: 'box', boom: 'cola', rat: null }[q.k]; if (kd) MG.prop(kd, q.x, y, q.z, 2, { noCast: true }); else { MG.ball(q.x, y, q.z, 12, { t: .4 }); MG.ball(q.x + 10, y + 4, q.z, 6, { t: .4 }); } }
+        for (const o of P) {
+          const ry = Math.atan2(o.fx, o.fz); const sh = o.stun > 0 ? Math.sin(I.t * 40) * 3 : 0;
+          AV.draw(o.p.av, o.x + sh, 0, o.z, 1.45, { t: I.t, ry, mood: o.stun > 0 ? 'sad' : o.swing > 0 ? 'punch' : o.mv ? 'run' : 'idle', ph: I.t * 12, col: o.p.col, seed: o.p.seed });
+          R3.draw(PROPS.M.cube, MG.m(o.x + o.fx * 22, 18 + (o.swing > 0 ? 6 : 0), o.z + o.fz * 22, ry, 4, 4, 26, o.swing > 0 ? -.6 : .3), { tint: o.pow > 0 ? [1, .8, .2, 1] : [.4, .4, .42, 1], emis: o.pow > 0 ? [.4, .3, 0] : null, noCast: true });
+          MG.disc(o.x, 1.5, o.z, 30, MG.colA(o.p, .9)); L.push({ x: o.x, y: 70, z: o.z, r: 150, c: MG.col(o.p), i: .6 });
+        }
+        return MG.env(cam, L, { sunDir: [-.35, -1, -.55], shadowCenter: [0, 0, 0], shadowR: 1100 });
       },
       hud(c) {
-        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return o.found ? `GOLD ${o.found}.` : Math.round(clamp(o.depth / o.gold, 0, .99) * 100) + ' %'; }); MG.timer(c, DUR - el, DUR);
-        const s = LW / R3.cw, sp = Math.min(330, 1500 / n);
-        P.forEach((o, i) => { const x = (i - (n - 1) / 2) * sp; const [px, py] = R3.project(x, 140, 0); for (const f of o.fly) { const fx = px * s + f.vx * f.t, fy = py * s - (f.vy * f.t - 420 * f.t * f.t); c.globalAlpha = 1 - f.t / 1.4; c.font = '34px serif'; c.textAlign = 'center'; c.fillText(f.e, fx, fy); } c.globalAlpha = 1; const [lx, ly] = R3.project(x, 250, 0); MG.label(c, o.p, lx * s, ly * s, o.stun > 0 ? '🐀 RATTE!' : ''); });
+        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.pts} P` + (o.pow > 0 ? ' ⚡' : '') + (o.stun > 0 ? ' 🐀' : ''); }); MG.timer(c, DUR - el, DUR);
+        const s = LW / R3.cw; for (const o of P) { const [x, y] = R3.project(o.x, 80, o.z); MG.label(c, o.p, x * s, y * s); }
       }
     };
     return I;
   }
 });
 
-/* ---------- Stadttaube (tap to flap through the skyline, collect crumbs) ---------- */
+/* ---------- Stadttaube (top-down; tilt = turn left/right relative to your bird + climb/dive) ---------- */
 MG.reg({
-  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Flattern · Ausweichen · Krümel', minP: 2, ctrl: 'tap', gest: ['tap'],
-  story: 'Du bist eine Stadttaube. Unter dir: Hit. Vor dir: Stromleitungen, Kräne und ein Döner, der aus einem Fenster fällt. Du willst nur Krümel.',
-  howto: 'Tippen lässt deine Taube flattern, ohne Tippen sinkt sie. Flieg durch die Lücken zwischen Häusern und Leitungen und sammle Krümel. Wer irgendwo anstößt, verliert drei Krümel und trudelt kurz. Die meisten Krümel gewinnen.',
+  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Handy kippen · Hoch für Ringe, tief für Krümel', minP: 2, ctrl: 'tilt', gest: ['fly'],
+  story: 'Ihr seid Stadttauben über dem Hitplatz. Oben schweben die Ringe der Hit-Taubenliga, unten liegen Pommes und Krümel. Und irgendwo kreist eine Möwe.',
+  howto: 'Halt das Handy flach wie ein Tablett. Links/rechts kippen = deine Taube dreht sich (egal, wo du am Tisch sitzt). Nach hinten kippen = steigen, nach vorne = sinken. Ringe gibt es nur hoch oben (Taube groß, Schatten weit weg), Krümel nur ganz unten. Gold zählt 3. Die Möwe klaut dir Punkte.',
   create(players) {
-    const DUR = 45, SPEED = 260, G = 900, FLAP = 330; const n = players.length;
-    const P = players.map((p, i) => ({ p, i, y: 300 + i * 20, vy: 0, crumbs: 0, hit: 0, hits: 0 })); let el = 0, scroll = 0;
-    const obs = []; let nextX = 700; const crumbs = [];
-    const spawn = () => { while (nextX < scroll + 2200) { const gap = clamp(300 - el * 2.5, 210, 300), gy = rnd(180, 560); obs.push({ x: nextX, gy, gap, kind: Math.random() < .3 ? 'crane' : 'house', h: 0 }); for (let k = 0; k < 3; k++) crumbs.push({ x: nextX + 140 + k * 60, y: gy + rnd(-40, 40), got: {} }); nextX += rnd(380, 520); } };
-    spawn();
-    const PX = 0;
+    const DUR = 50, W = 1800, D = 1000; const n = players.length;
+    const P = players.map((p, i) => { const a = i / n * TAU; return { p, i, x: Math.cos(a) * 300, z: Math.sin(a) * 200, h: Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2, alt: .5, va: 0, pts: 0, gold: 0, stun: 0, flap: rnd(TAU), turn: 0 }; });
+    const wrap = (v, L) => ((v + L / 2) % L + L) % L - L / 2;
+    const items = []; const spawn = (k) => { const gold = k === 'ring' && Math.random() < .2; items.push({ k, gold, x: rnd(-W / 2 + 80, W / 2 - 80), z: rnd(-D / 2 + 80, D / 2 - 80), t: 0 }); };
+    for (let k = 0; k < 7; k++) spawn('ring'); for (let k = 0; k < 9; k++) spawn('crumb');
+    const gull = { x: 0, z: -D / 2 - 200, h: 0, t: 0, cd: 0 };
+    let el = 0;
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'tap', k: 'pg' + (o.hit > 0 ? 'h' : ''), label: o.hit > 0 ? 'Autsch! Trudeln …' : 'FLATTERN!', btn: '🐦', locked: false }; },
-      input(p, d) { if (d.a !== 'tap' && d.a !== 'btn' && d.a !== 'shake') return; const o = P.find(o => o.p === p); if (o.hit > .8) return; o.vy = FLAP; Audio.sfx.flap(); },
-      botTick(p, dt) { const o = P.find(o => o.p === p); const nx = obs.find(b => b.x - scroll + 60 > PX); const ty = nx ? nx.gy : 360; if (o.y < ty - rnd(10, 40) && o.vy < 60 && Math.random() < dt * 12) I.input(p, { a: 'tap' }); },
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'tilt', k: 'pg' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '💫 Die Möwe!' : `${o.pts} Punkte · ${o.alt > .7 ? 'HOCH' : o.alt < .3 ? 'TIEF' : 'mittel'}`, hint: '⟲ ⟳ drehen · hinten = hoch · vorne = tief' }; },
+      input() { },
+      botTick(p, dt) {
+        const o = P.find(o => o.p === p); if (!o.goal || !items.includes(o.goal)) o.goal = items.slice().sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[irnd(0, 2)];
+        const g = o.goal; const want = Math.atan2(g.x - o.x, g.z - o.z); const da = ((want - o.h + Math.PI * 3) % TAU) - Math.PI; const ta = g.k === 'ring' ? .9 : .1;
+        p.ax = { x: clamp(-da * 2, -1, 1), y: clamp((ta - o.alt) * 3, -1, 1), f: 0, b: 0 };
+      },
       update(dt) {
-        I.t += dt; el += dt; scroll += SPEED * (1 + el / 90) * dt; spawn();
+        I.t += dt; el += dt;
         for (const o of P) {
-          o.hit = Math.max(0, o.hit - dt); o.vy -= G * dt; o.y += o.vy * dt; if (o.y < 30) { o.y = 30; o.vy = 160; } if (o.y > 740) { o.y = 740; o.vy = Math.min(o.vy, 0); }
-          for (const b of obs) { const bx = b.x - scroll; if (Math.abs(bx - PX) < 50 && o.hit <= 0 && (o.y < b.gy - b.gap / 2 || o.y > b.gy + b.gap / 2)) { o.hit = 1.2; o.hits++; o.crumbs = Math.max(0, o.crumbs - 3); o.vy = -120; Audio.sfx.bump(); vib(o.p, [200]); HOST.pushUI(o.p); setTimeout(() => HOST.pushUI(o.p), 1300); } }
-          for (const c of crumbs) { const cx = c.x - scroll; if (!c.got[o.i] && Math.abs(cx - PX) < 34 && Math.abs(c.y - o.y) < 42) { c.got[o.i] = 1; o.crumbs++; if (!o.p.bot) vib(o.p, [15]); } }
+          o.flap += dt * (o.va > .05 ? 26 : 10); const ax = o.p.ax || { x: 0, y: 0 };
+          if (o.stun > 0) { o.stun -= dt; o.turn = 4; if (o.stun <= 0) HOST.pushUI(o.p); } else o.turn = lerp(o.turn, -clamp(ax.x, -1, 1) * 2.8, Math.min(1, dt * 8));
+          o.h += o.turn * dt; o.va = lerp(o.va, o.stun > 0 ? -.6 : clamp(ax.y, -1, 1) * .9, Math.min(1, dt * 5)); o.alt = clamp(o.alt + o.va * dt, 0, 1);
+          const sp = 330 + (1 - o.alt) * 60; o.x = wrap(o.x + Math.sin(o.h) * sp * dt, W); o.z = wrap(o.z + Math.cos(o.h) * sp * dt, D);
+          for (let k = items.length - 1; k >= 0; k--) { const it = items[k]; const ok = it.k === 'ring' ? o.alt > .7 : o.alt < .3; if (ok && Math.hypot(it.x - o.x, it.z - o.z) < (it.k === 'ring' ? 62 : 46)) { const v = it.gold ? 3 : 1; o.pts += v; if (it.gold) o.gold++; items.splice(k, 1); spawn(it.k); Audio.sfx[it.gold ? 'star' : it.k === 'ring' ? 'ding' : 'coin'](); if (!o.p.bot) vib(o.p, it.gold ? [40, 30, 80] : [25]); HOST.pushUI(o.p); } }
         }
-        while (obs.length && obs[0].x - scroll < -900) obs.shift(); while (crumbs.length && crumbs[0].x - scroll < -900) crumbs.shift();
+        for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = P[a], B = P[b]; if (Math.abs(A.alt - B.alt) > .25) continue; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 50 && d > .01) { const k = (50 - d) / 2; A.x -= dx / d * k; A.z -= dz / d * k; B.x += dx / d * k; B.z += dz / d * k; } }
+        // gull hunts whoever leads, flies at mid altitude
+        gull.t += dt; gull.cd -= dt; if (el > 8) { const lead = P.slice().sort((a, b) => b.pts - a.pts)[0]; const want = Math.atan2(lead.x - gull.x, lead.z - gull.z); const da = ((want - gull.h + Math.PI * 3) % TAU) - Math.PI; gull.h += clamp(da, -1.6 * dt, 1.6 * dt); gull.x += Math.sin(gull.h) * 300 * dt; gull.z += Math.cos(gull.h) * 300 * dt;
+          for (const o of P) if (gull.cd <= 0 && o.stun <= 0 && Math.abs(o.alt - .5) < .3 && Math.hypot(o.x - gull.x, o.z - gull.z) < 60) { gull.cd = 2; o.stun = 1.2; o.pts = Math.max(0, o.pts - 2); Audio.sfx.bad(); vib(o.p, [250]); HOST.pushUI(o.p); FX.float(LW / 2, 220, `Möwe klaut ${o.p.name} zwei Punkte!`, '#1c1b1a', 32); } }
+        for (const it of items) it.t += dt;
         if (el >= DUR) I.done = true;
       },
-      result() { const order = MG.rankBy(players, p => { const o = P.find(o => o.p === p); return o.crumbs * 100 - o.hits; }); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.crumbs} Krümel · ${o.hits}× angestoßen`); const best = P.slice().sort((a, b) => b.crumbs - a.crumbs)[0]; return { order, scores, records: [{ key: 'pigeon', label: 'Stadttaube (Krümel)', v: best.crumbs, p: best.p }] }; },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.gold}× Gold`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'pigeon', label: 'Stadttaube (Punkte)', v: best.pts, p: best.p }] }; },
       scene() {
-        const cam = R3.orthoCam({ target: [420, 390, 0], yaw: 0, pitch: .05, size: 390 }); const L = [];
-        MG.box(500, -40, 0, 3200, 40, 1200, { t: .6 });
-        for (let k = 0; k < 14; k++) { const x = ((k * 260 - scroll * .3) % 3640 + 3640) % 3640 - 1300; const h = 200 + ((k * 7919) % 5) * 70; MG.box(x, 0, -500, 220, h, 120, { t: .82 }); }
-        for (const b of obs) {
-          const x = b.x - scroll + 0; const top = b.gy + b.gap / 2, bot = b.gy - b.gap / 2;
-          if (b.kind === 'house') { MG.box(x, 0, 0, 110, bot, 140, { t: .9, cham: true }); for (let y = 30; y < bot - 20; y += 50) MG.box(x, y, 71, 70, 22, 2, { t: .6, noCast: true }); MG.box(x, top, 0, 110, 900 - top, 140, { t: .78 }); MG.box(x, top, 72, 110, 4, 2, { t: .4, noCast: true }); }
-          else { MG.box(x, 0, 0, 30, bot, 30, { tint: [.95, .8, .4, 1] }); MG.box(x, top, 0, 30, 900 - top, 30, { tint: [.95, .8, .4, 1] }); MG.box(x, top, 0, 260, 14, 14, { tint: [.95, .8, .4, 1] }); MG.box(x - 20, bot - 4, 0, 200, 3, 3, { t: .3 }); }
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); const L = [];
+        MG.box(0, -10, 0, W + 800, 10, D + 600, { t: .78 });
+        for (const x of [-W / 2 + 300, 0, W / 2 - 300]) MG.box(x, 0, 0, 70, .6, D + 400, { t: .62, noCast: true }); for (const z of [-D / 4, D / 4]) MG.box(0, 0, z, W + 400, .6, 70, { t: .62, noCast: true });
+        for (let k = 0; k < 14; k++) { const x = ((k * 397) % 1600) - 800, z = ((k * 211) % 900) - 450; if (Math.abs(x) < 120 && Math.abs(z) < 120) continue; MG.box(x + 150, 0, z + 120, 140 + (k % 3) * 30, 40 + (k % 4) * 20, 110, { t: .9, cham: true }); }
+        R3.draw(PROPS.M.cyl, MG.m(0, 0, 0, 0, 170, 2, 170), { tint: [.8, .86, .78, 1], noCast: true });
+        for (const it of items) {
+          if (it.k === 'ring') { const y = 230, bob = Math.sin(it.t * 2 + it.x) * 6; for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + it.t * .5; R3.draw(PROPS.M.cubeC, MG.m(it.x + Math.cos(a) * 52, y + bob, it.z + Math.sin(a) * 52, -a, 12, 12, 23), { tint: it.gold ? [1, .82, .3, 1] : [.97, .96, .93, 1], emis: it.gold ? [.4, .3, .05] : [.05, .05, .05] }); } }
+          else { for (let k = 0; k < 3; k++) MG.box(it.x + Math.cos(k * 2.1) * 12, 1, it.z + Math.sin(k * 2.1) * 12, 16, 5, 6, { tint: [.96, .82, .45, 1], ry: k, noCast: true }); R3.glow(PROPS.M.ring, MG.m(it.x, 2, it.z, 0, 34 + Math.sin(it.t * 4) * 3), { tint: [1, .85, .4, .5] }); }
         }
-        for (const c of crumbs) { const x = c.x - scroll; if (x < -700 || x > 1800) continue; const any = Object.keys(c.got).length; if (any >= n) continue; MG.ball(x, c.y, 0, 9, { tint: [.92, .78, .45, 1], emis: [.2, .15, .05] }); }
-        P.forEach((o, i) => { const z = (i - (n - 1) / 2) * 26; const fl = Math.sin(I.t * 30) * (o.vy > 0 ? .9 : .3); const tilt = clamp(o.vy / 600, -.6, .5); const spin = o.hit > 0 ? I.t * 14 : 0; const pc = MG.pastel(o.p, .6);
-          R3.draw(PROPS.M.sphere, MG.m(PX, o.y, z, 0, 26, 22, 20, spin, tilt), { tint: MG.pastel(o.p, .7) }); MG.ball(PX + 22, o.y + 14, z, 13, { t: .55 }); MG.ball(PX + 34, o.y + 13, z, 4, { tint: [.95, .7, .3, 1] }); R3.draw(PROPS.M.cube, MG.m(PX + 14, o.y + 4, z, 0, 8, 10, 22), { tint: pc });
-          R3.draw(PROPS.M.cube, MG.m(PX - 4, o.y + 8, z + 18, 0, 26, 3, 30, fl), { tint: [.55, .56, .6, 1] }); R3.draw(PROPS.M.cube, MG.m(PX - 4, o.y + 8, z - 18, 0, 26, 3, 30, -fl), { tint: [.55, .56, .6, 1] }); });
-        return MG.env(cam, L, { sunDir: [-.3, -1, -.6] });
+        const bird = (x, z, h, alt, tint, wingT, fl, sc = 1) => { const y = 20 + alt * 300, S = (1 + alt * .7) * sc; R3.draw(PROPS.M.sphere, MG.m(x, y, z, h, 18 * S, 14 * S, 28 * S), { tint }); MG.ball(x + Math.sin(h) * 24 * S, y + 6 * S, z + Math.cos(h) * 24 * S, 11 * S, { tint: [.6, .62, .66, 1] }); for (const sd of [-1, 1]) R3.draw(PROPS.M.cube, MG.m(x + Math.cos(h) * sd * 26 * S, y + 4, z - Math.sin(h) * sd * 26 * S, h, 34 * S, 3, 20 * S, 0, sd * fl), { tint: wingT }); };
+        for (const o of P) { bird(o.x, o.z, o.h, o.alt, MG.pastel(o.p, .75), MG.pastel(o.p, .5), Math.sin(o.flap) * .7); R3.draw(PROPS.M.cyl, MG.m(o.x + o.alt * 90, 1, o.z + o.alt * 60, 0, 16 + o.alt * 8, 1, 16 + o.alt * 8), { tint: [.45, .45, .45, 1], noCast: true }); }
+        if (el > 8) bird(gull.x, gull.z, gull.h, .5, [.98, .98, .97, 1], [.75, .76, .78, 1], Math.sin(I.t * 9) * .6, 1.5);
+        return MG.env(cam, L, { sunDir: [-.3, -1, -.2], shadowCenter: [0, 0, 0], shadowR: 1100 });
       },
       hud(c) {
-        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.crumbs} 🍞` + (o.hit > 0 ? ' 💫' : ''); }); MG.timer(c, DUR - el, DUR);
-        const s = LW / R3.cw; P.forEach((o, i) => { const [x, y] = R3.project(PX, o.y + 40, (i - (n - 1) / 2) * 26); MG.label(c, o.p, x * s - 70, y * s - i * 26 + 10); });
+        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.pts} P · ${o.alt > .7 ? '▲' : o.alt < .3 ? '▼' : '◆'}` + (o.stun > 0 ? ' 💫' : ''); }); MG.timer(c, DUR - el, DUR);
+        const s = LW / R3.cw; for (const o of P) { const [x, y] = R3.project(o.x, 20 + o.alt * 300 + 50, o.z); MG.label(c, o.p, x * s, y * s); }
       }
     };
     return I;

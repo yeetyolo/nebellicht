@@ -30,6 +30,18 @@ const M4 = {
     o[8] = m20 * sz; o[9] = m21 * sz; o[10] = m22 * sz; o[11] = 0;
     o[12] = x; o[13] = y; o[14] = z; o[15] = 1; return o;
   },
+  persp(fovy, aspect, n, f) { const t = 1 / Math.tan(fovy / 2), o = new Float32Array(16); o[0] = t / aspect; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f); return o; },
+  inv(m) {
+    const a = m, o = new Float32Array(16);
+    const b00 = a[0] * a[5] - a[1] * a[4], b01 = a[0] * a[6] - a[2] * a[4], b02 = a[0] * a[7] - a[3] * a[4], b03 = a[1] * a[6] - a[2] * a[5], b04 = a[1] * a[7] - a[3] * a[5], b05 = a[2] * a[7] - a[3] * a[6];
+    const b06 = a[8] * a[13] - a[9] * a[12], b07 = a[8] * a[14] - a[10] * a[12], b08 = a[8] * a[15] - a[11] * a[12], b09 = a[9] * a[14] - a[10] * a[13], b10 = a[9] * a[15] - a[11] * a[13], b11 = a[10] * a[15] - a[11] * a[14];
+    let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06; if (!d) return M4.id(); d = 1 / d;
+    o[0] = (a[5] * b11 - a[6] * b10 + a[7] * b09) * d; o[1] = (a[2] * b10 - a[1] * b11 - a[3] * b09) * d; o[2] = (a[13] * b05 - a[14] * b04 + a[15] * b03) * d; o[3] = (a[10] * b04 - a[9] * b05 - a[11] * b03) * d;
+    o[4] = (a[6] * b08 - a[4] * b11 - a[7] * b07) * d; o[5] = (a[0] * b11 - a[2] * b08 + a[3] * b07) * d; o[6] = (a[14] * b02 - a[12] * b05 - a[15] * b01) * d; o[7] = (a[8] * b05 - a[10] * b02 + a[11] * b01) * d;
+    o[8] = (a[4] * b10 - a[5] * b08 + a[7] * b06) * d; o[9] = (a[1] * b08 - a[0] * b10 - a[3] * b06) * d; o[10] = (a[12] * b04 - a[13] * b02 + a[15] * b00) * d; o[11] = (a[9] * b02 - a[8] * b04 - a[11] * b00) * d;
+    o[12] = (a[5] * b07 - a[4] * b09 - a[6] * b06) * d; o[13] = (a[0] * b09 - a[1] * b07 + a[2] * b06) * d; o[14] = (a[13] * b01 - a[12] * b03 - a[14] * b00) * d; o[15] = (a[8] * b03 - a[9] * b01 + a[10] * b00) * d;
+    return o;
+  },
   apply(m, x, y, z) { return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; },
   applyDir(m, x, y, z) { return [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z]; },
   normalMat(m, o = new Float32Array(9)) {
@@ -91,7 +103,7 @@ class GB {
     for (const sy of [0, 1]) for (const sx of [0, 1]) { const yy = Y[sy], xx = X[sx], dy = sy ? -c : c, dx = sx ? -c : c; const a = [xx + dx, yy, Z[0] + c], b = [xx + dx, yy, Z[1] - c], e = [xx, yy + dy, Z[1] - c], f = [xx, yy + dy, Z[0] + c]; this.orientQuad(a, b, e, f, [sx ? 1 : -1, sy ? 1 : -1, 0]); }
     for (const sx of [0, 1]) for (const sz of [0, 1]) { const xx = X[sx], zz = Z[sz], dx = sx ? -c : c, dz = sz ? -c : c; const a = [xx + dx, Y[0] + c, zz], b = [xx + dx, Y[1] - c, zz], e = [xx, Y[1] - c, zz + dz], f = [xx, Y[0] + c, zz + dz]; this.orientQuad(a, b, e, f, [sx ? 1 : -1, 0, sz ? 1 : -1]); }
     // corners
-    for (const sx of [0, 1]) for (const sy of [0, 1]) for (const sz of [0, 1]) { const xx = X[sx], yy = Y[sy], zz = Z[sz], dx = sx ? -c : c, dy = sy ? -c : c, dz = sz ? -c : c; const a = [xx + dx, yy, zz], b = [xx, yy + dy, zz], e = [xx, yy, zz + dz]; this.orientTri(a, b, e, [sx ? 1 : -1, sy ? 1 : -1, sz ? 1 : -1]); }
+    for (const sx of [0, 1]) for (const sy of [0, 1]) for (const sz of [0, 1]) { const xx = X[sx], yy = Y[sy], zz = Z[sz], dx = sx ? -c : c, dy = sy ? -c : c, dz = sz ? -c : c; const a = [xx + dx, yy, zz + dz], b = [xx, yy + dy, zz + dz], e = [xx + dx, yy + dy, zz]; this.orientTri(a, b, e, [sx ? 1 : -1, sy ? 1 : -1, sz ? 1 : -1]); }
     return this;
   }
   orientQuad(a, b, c, d, want) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) this.quad(d, c, b, a); else this.quad(a, b, c, d); }
@@ -320,6 +332,19 @@ void main(){
     const aspect = R3.cw / R3.ch; const hh = o.size, hw = hh * aspect; const v = M4.lookAt(e, t, [0, 1, 0]); const p = M4.ortho(-hw, hw, -hh, hh, 10, d * 2);
     return { mode: 'ortho', vp: M4.mul(p, v), eye: e, near: 10, far: d * 2, size: hh, t, yaw, pitch };
   }
+  // perspective camera (chase cams). Uses the same matrix path as 'ortho'.
+  function perspCam(o) { // {eye:[x,y,z], target:[x,y,z], fov(rad), near, far}
+    const n = o.near || 10, f = o.far || 6000; const v = M4.lookAt(o.eye, o.target, o.up || [0, 1, 0]); const p = M4.persp(o.fov || .9, R3.cw / R3.ch, n, f);
+    return { mode: 'ortho', persp: true, vp: M4.mul(p, v), eye: o.eye, near: n, far: f, t: o.target };
+  }
+  // GTA-2 style: camera straight above, vanishing point in the screen centre. Same x/z/zoom (px per unit on the ground) as the old field camera.
+  function topCam(o) { const fov = o.fov || .95; const H = R3.ch / (2 * o.zoom * Math.tan(fov / 2)); const c = perspCam({ eye: [o.x, H, o.z + .001], target: [o.x, 0, o.z], up: [0, 0, -1], fov, near: Math.max(40, H * .2), far: H + 400 }); return Object.assign(c, { x: o.x, z: o.z, zoom: o.zoom, top: true, H }); }
+  // screen (css px of the canvas) -> point on the horizontal plane y=py, for pointer aiming
+  function unproject(sx, sy, py = 0) {
+    const c = cam || R3.lastCam; if (!c || c.mode === 'field') return null; const iv = c._iv || (c._iv = M4.inv(c.vp));
+    const nx = sx / R3.cw * 2 - 1, ny = 1 - sy / R3.ch * 2; const P = (z) => { const x = iv[0] * nx + iv[4] * ny + iv[8] * z + iv[12], y = iv[1] * nx + iv[5] * ny + iv[9] * z + iv[13], zz = iv[2] * nx + iv[6] * ny + iv[10] * z + iv[14], w = iv[3] * nx + iv[7] * ny + iv[11] * z + iv[15]; return [x / w, y / w, zz / w]; };
+    const a = P(-1), b = P(1); const dy = b[1] - a[1]; if (Math.abs(dy) < 1e-6) return null; const k = (py - a[1]) / dy; return [a[0] + (b[0] - a[0]) * k, py, a[2] + (b[2] - a[2]) * k];
+  }
   function frame(sc) {
     if (!ok) return; const t0 = performance.now(); cam = sc.cam; R3.scene = sc;
     // light matrix
@@ -388,5 +413,5 @@ void main(){
     return [(X / Wc * .5 + .5) * R3.cw, (1 - (Y / Wc * .5 + .5)) * R3.ch];
   }
   function shearAt(x, z, F, K) { let sx = 0, sz = 0, ws = 0; for (const f of F.slice(0, 8)) { const dx = x - f[0], dz = z - f[1]; let w = 1 / ((dx * dx + dz * dz) * K + 1); w = w * w * w; sx += f[2] * w; sz += f[3] * w; ws += w; } return ws > 0 ? [sx / ws, sz / ws] : [0, 0]; }
-  return { init, resize, mesh, free, draw, glow, frame, project, orthoCam, uploadAtlas, shearAt, get ok() { return ok; }, get gl() { return gl; }, get frameMs() { return frameMs; }, setScale(s) { scale = s; mkTargets(); }, setLift(v) { curLift = v; }, get scale() { return scale; } };
+  return { init, resize, mesh, free, draw, glow, frame, project, orthoCam, perspCam, topCam, unproject, uploadAtlas, shearAt, get ok() { return ok; }, get gl() { return gl; }, get frameMs() { return frameMs; }, setScale(s) { scale = s; mkTargets(); }, setLift(v) { curLift = v; }, get scale() { return scale; } };
 })();

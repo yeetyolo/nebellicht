@@ -21,7 +21,7 @@ const CTRL = {
   connect(code) {
     store.set('lastcode', code); this.code = code;
     this.root.innerHTML = `<div class="ph-join"><div class="spinner"></div><p>Verbinde mit Tablet <b>${esc(code)}</b> …</p><p class="kick" id="cerr"></p></div>`;
-    this.net = new NET.Client(code, { helloData: () => ({ av: this.av, v: BUILD }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
+    this.net = new NET.Client(code, { helloData: () => ({ av: this.av, v: BUILD, ua: navigator.userAgent.slice(0, 120), seat: store.get('seat', 0) }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
     setInterval(() => this.tickAx(), 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
   },
@@ -33,13 +33,16 @@ const CTRL = {
   async askMotion(force) {
     const M = this.mot; if (M.asked && !(force && !M.gOk)) return; if (M.listening && !force) return; M.asked = true;
     try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) { }
+    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
     if (M.listening) return; M.listening = true;
-    window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); this.onShake(M); });
+    window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); const rr = e.rotationRate; if (rr) { M.rb = rr.beta || 0; M.rg = rr.gamma || 0; M.ra = rr.alpha || 0; } this.onShake(M); });
     this.wake();
   },
   onShake(M) {
     const u = this.ui; if (!u) return; const t = performance.now();
     if (u.type === 'roll' && this.dice && !this.dice.sent && M.mag > 7) { const b = this.dice.b; const k = Math.min(1, M.mag / 25); DICE.kick(b, [-M.ax * .5 * k, Math.abs(M.az) * .2 + 2 * k, M.ay * .5 * k], [rnd(-25, 25) * k, rnd(-25, 25) * k, rnd(-25, 25) * k]); this.dice.thrown = true; this.dice.shook = (this.dice.shook || 0) + 1; if (t - (this.lastShake || 0) > 300) { this.lastShake = t; this.net.send({ t: 'in', a: 'shake' }); } }
+    if ((u.type === 'point' || u.type === 'tilt') && u.flick && !u.locked && t - (this.lastShake || 0) > 350 && (M.mag > 13 || Math.abs(M.ra || 0) > 260)) { this.lastShake = t; this.net.send({ t: 'in', a: 'btn', b: 'A', k: u.k, flick: 1 }); this.vib(25); }
     if (u.type === 'tap' && u.shake && M.mag > 14 && t - (this.lastShake || 0) > 160 && !u.locked) { this.lastShake = t; this.send('shake'); this.flashBtn(); }
   },
   /* ---------- continuous axis ---------- */
@@ -53,7 +56,7 @@ const CTRL = {
   /* ---------- render ---------- */
   render(prev) {
     const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k;
-    if (same && ['pad', 'aim', 'roll'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
+    if (same && ['pad', 'aim', 'roll', 'point', 'tilt'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
     if (same && u.type === 'creator' && this.root.querySelector('.creator')) { this.updCreator(); return; }
     this.teardown(); const col = this.me ? pRGBs(this.me.col) : '#f2efe8'; this.root.style.setProperty('--pc', col);
     let h = '';
@@ -72,6 +75,9 @@ const CTRL = {
       case 'mgintro': h = `<div class="kick">${u.duel ? 'BEEF' : 'MINISPIEL'}${u.part ? '' : ' · nur zuschauen'}</div><h1>${esc(u.name)}</h1><canvas class="gest" id="gest" width="340" height="340"></canvas><p class="center">${esc(GES.label(u.gest[0] || u.ctrl))}</p><p class="kick">${esc(u.howto)}</p>${u.part ? `<button class="bigbtn ${u.ready ? 'dark' : ''}" data-act="mgready" ${u.ready ? 'disabled' : ''}>${u.ready ? 'Bereit. Warte …' : 'Bereit'}</button>` : ''}`; break;
       case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle${u.dosen ? ` · +${u.dosen} 🥫` : ''}</h2>` : ''}`; break;
       case 'pad': h = this.padHtml(u); break;
+      case 'point': h = this.pointHtml(u); break;
+      case 'tilt': h = this.tiltHtml(u); break;
+      case 'report': h = `<div class="kick">${esc(u.kick || 'Bericht')}</div><h2>${esc(u.title || '')}</h2><pre class="report" id="rep">${esc(u.text || '')}</pre><button class="bigbtn" id="repcp">📋 Bericht kopieren</button><p class="kick center">Kopieren und Claude in den Chat einfügen.</p>`; break;
       case 'touch': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="tray tpad" id="tpad"><canvas id="tpc"></canvas><div class="hint">${esc(u.hint || 'Finger drauflassen und bewegen')}</div></div>`; break;
       case 'mic': h = `<p class="kick">${esc(u.kick || 'Mikrofon')}</p><h2 id="lbl">${esc(u.label)}</h2><div class="tray micz" id="micz"><canvas id="micc"></canvas></div>${u.tap ? '<button class="tapbtn" id="tapb" style="width:min(50vw,180px)">' + esc(u.tap) + '</button>' : ''}<button class="bigbtn dark" id="micon" ${this.mic ? 'hidden' : ''}>🎙️ Mikro einschalten</button><p class="kick center" id="micst">${esc(u.sub || '')}</p>`; break;
       case 'tap': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><button class="tapbtn ${u.cls ?? (u.red ? 'red' : (u.label === 'JETZT!' || /^GRÜN/.test(u.label || '')) ? 'go' : '')}" id="tapb" ${u.locked ? 'disabled' : ''}>${esc(u.btn || (u.red ? 'STOPP' : 'TAP'))}</button>${u.sub ? `<p class="kick center">${esc(u.sub)}</p>` : ''}${u.shake ? '<p class="kick center">oder Handy schütteln</p>' : ''}`; break;
@@ -108,6 +114,9 @@ const CTRL = {
     if (u.type === 'pad') this.bindPad(u);
     if (u.type === 'tap') { const b = document.getElementById('tapb'); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.send('tap'); this.flashBtn(); }); }
     if (u.type === 'aim') this.bindAim(u);
+    if (u.type === 'point') this.bindPoint(u);
+    if (u.type === 'tilt') this.bindTilt(u);
+    if (u.type === 'report') { const b = document.getElementById('repcp'); b.onclick = async () => { const tx = u.text || ''; try { await navigator.clipboard.writeText(tx); b.textContent = '✓ Kopiert'; } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('rep')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); b.textContent = 'Markiert – jetzt kopieren'; } }; }
     if (u.type === 'mgintro') { this.gestOn = true; this.gestT = 0; }
   },
   flashBtn() { const b = document.getElementById('tapb'); if (!b) return; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 90); },
@@ -115,11 +124,90 @@ const CTRL = {
     const l = document.getElementById('lbl'); if (l) l.textContent = u.label || '';
     if (u.type === 'pad') { const it = document.getElementById('itemb'); if (it) { it.disabled = !u.item; it.textContent = u.item ? ({ espresso: '☕ Espresso', pfand: '🍾 Pfandflasche', taube: '🐦 Taube' }[u.item] || u.item) : '★ leer'; } }
     if (u.type === 'aim') this.aimLocked = u.locked;
+    if (u.type === 'point') { const b = document.getElementById('ptA'); if (b) { b.disabled = !!u.locked; b.textContent = u.btn || 'A'; } const c = document.getElementById('ptcal'); if (c) c.textContent = u.calMsg || ''; }
+    if (u.type === 'tilt') { const b = document.getElementById('tlA'); if (b) b.disabled = !!u.locked; }
+  },
+  /* ---------- pointer: aim the phone at the tablet screen like a remote ---------- */
+  // pointer mapping: tablet offset from centre = M · (yaw, pitch) offset. Default depends on the seat; 3-point calibration solves M exactly.
+  ptCal() { const C = Object.assign({ a0: 0, b0: 0, set: false }, store.get('ptcal', {})); if (!C.M || C.seat !== store.get('seat', 0)) { const s = store.get('seat', 0), kx = -1 / 40, ky = -1 / 24; const R = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]][s]; C.M = [R[0] * kx, R[1] * ky, R[2] * kx, R[3] * ky]; if (C.seat !== s) { C.seat = s; C.cal = false; } } return C; },
+  ptMode() { return store.get('ptmode', 'gyro'); },
+  wrap(d) { return ((d + 540) % 360) - 180; },
+  pointHtml(u) {
+    const touch = this.ptMode() === 'touch';
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="ptz"><canvas id="ptc"></canvas><div class="hint" id="pthint">${touch ? 'Finger = Zeiger auf dem Tablet' : 'Handy wie eine Fernbedienung auf das Tablet richten'}</div></div>
+      <p class="kick center" id="ptcal">${esc(u.calMsg || '')}</p>
+      <div class="ptrow"><button class="tapbtn" id="ptA" ${u.locked ? 'disabled' : ''}>${esc(u.btn || 'A')}</button></div>
+      <div class="steersw"><button data-ptm="gyro" class="${touch ? '' : 'on'}">ZEIGEN</button><button data-ptm="touch" class="${touch ? 'on' : ''}">TOUCH</button>${touch ? '' : '<button data-ptm="center">⌖ MITTE</button>'}</div>
+      <p class="kick center">${touch ? 'Ohne Bewegungssensor: das Feld ist der Bildschirm.' : 'Auf die Bildschirmmitte zeigen und ⌖ MITTE tippen, falls der Zeiger daneben liegt.'}</p>`;
+  },
+  bindPoint(u) {
+    const z = document.getElementById('ptz'), cv = document.getElementById('ptc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    const M = this.mot; const touch = this.ptMode() === 'touch'; if (!touch) this.askMotion(true);
+    const P = this.pt = { x: .5, y: .5, sx: .5, sy: .5, on: false, hold: false, touchPos: null, lastSend: 0, lastRaw: null };
+    this.root.querySelectorAll('[data-ptm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const v = b.dataset.ptm; if (v === 'center') { this.ptCenter(); this.vib([20, 30, 20]); return; } store.set('ptmode', v); if (v === 'gyro') this.askMotion(true); this.vib(10); this.render(null); }));
+    const A = document.getElementById('ptA');
+    const dn = e => { e.preventDefault(); if (this.ui.locked) return; P.hold = true; A.classList.add('on'); if (this.ui.cal) this.ptCalStep(this.ui.cal); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy }); this.vib(12); };
+    const up = () => { if (!P.hold) return; P.hold = false; A.classList.remove('on'); this.net.send({ t: 'in', a: 'btnup', b: 'A', k: this.ui.k }); };
+    A.addEventListener('pointerdown', dn); A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); A.addEventListener('pointerleave', up);
+    if (touch) {
+      const set = e => { const b = z.getBoundingClientRect(); P.touchPos = { x: clamp((e.clientX - b.left) / b.width, 0, 1), y: clamp((e.clientY - b.top) / b.height, 0, 1) }; };
+      z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (P.touchPos) set(e); });
+      const u2 = () => { P.touchPos = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
+    }
+    const loop = () => {
+      if (!document.body.contains(cv) || this.pt !== P) return; const now = performance.now(); let raw = null;
+      if (touch) { if (P.touchPos) { raw = P.touchPos; P.on = true; } else P.on = false; }
+      else if (M.oOk && now - (M.ot || 0) < 500) { const C = this.ptCal(); if (!C.set) { this.ptCenter(); } const K = this.ptCal(); const du = this.wrap(M.oa - K.a0), db = M.ob - K.b0; raw = { x: .5 + K.M[0] * du + K.M[1] * db, y: .5 + K.M[2] * du + K.M[3] * db }; P.on = true; }
+      else P.on = false;
+      if (raw) { const sp = P.lastRaw ? Math.hypot(raw.x - P.lastRaw.x, raw.y - P.lastRaw.y) : 1; const a = clamp(.18 + sp * 14, .18, .85); P.sx = lerp(P.sx, raw.x, a); P.sy = lerp(P.sy, raw.y, a); P.lastRaw = raw; }
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: touch ? 'touch' : 'gyro', hold: P.hold }); }
+      // phone mini-view of the tablet screen
+      const w = r.width, h = r.height; c.clearRect(0, 0, w, h); const sw = Math.min(w - 20, (h - 20) * 16 / 9), sh = sw * 9 / 16, ox = (w - sw) / 2, oy = (h - sh) / 2;
+      c.strokeStyle = 'rgba(28,27,26,.5)'; c.lineWidth = 2; c.strokeRect(ox, oy, sw, sh); c.setLineDash([3, 5]); c.beginPath(); c.moveTo(ox + sw / 2, oy); c.lineTo(ox + sw / 2, oy + sh); c.moveTo(ox, oy + sh / 2); c.lineTo(ox + sw, oy + sh / 2); c.stroke(); c.setLineDash([]);
+      const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; const px = ox + clamp(P.sx, -.05, 1.05) * sw, py = oy + clamp(P.sy, -.05, 1.05) * sh;
+      c.fillStyle = P.on ? col : 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(px, py, P.hold ? 14 : 10, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.stroke();
+      if (!P.on) G.t(c, touch ? 'Finger aufs Feld' : (M.oOk ? 'Sensor schläft …' : 'Kein Bewegungssensor? → TOUCH'), w / 2, h - 14, 13, '#6b6862', 'center');
+      requestAnimationFrame(loop);
+    };
+    loop();
+  },
+  ptCenter() { const M = this.mot; if (!M.oOk) return; const C = this.ptCal(); C.a0 = M.oa; C.b0 = M.ob; C.set = true; store.set('ptcal', C); if (this.pt) { this.pt.sx = .5; this.pt.sy = .5; } },
+  // 3-point calibration (lab): centre, top-left target, bottom-right target at known screen spots
+  ptCalStep(step) {
+    const M = this.mot; if (!M.oOk || this.ptMode() === 'touch') return; this.ptRaw = this.ptRaw || {}; this.ptRaw[step] = { a: M.oa, b: M.ob };
+    const R = this.ptRaw; if (step === 'c') this.ptCenter();
+    if (step === 'br' && R.tl && R.c) { const C = this.ptCal(); const T = this.ui.calPts || { tl: [.12, .16], br: [.88, .84] };
+      const u1 = [this.wrap(R.tl.a - R.c.a), R.tl.b - R.c.b], u2 = [this.wrap(M.oa - R.c.a), M.ob - R.c.b]; const t1 = [T.tl[0] - .5, T.tl[1] - .5], t2 = [T.br[0] - .5, T.br[1] - .5];
+      const det = u1[0] * u2[1] - u2[0] * u1[1];
+      if (Math.abs(det) > 6) { const i00 = u2[1] / det, i01 = -u2[0] / det, i10 = -u1[1] / det, i11 = u1[0] / det; C.M = [t1[0] * i00 + t2[0] * i10, t1[0] * i01 + t2[0] * i11, t1[1] * i00 + t2[1] * i10, t1[1] * i01 + t2[1] * i11]; C.a0 = R.c.a; C.b0 = R.c.b; C.set = true; C.cal = true; C.seat = store.get('seat', 0); store.set('ptcal', C);
+        const span = (a, b) => +Math.hypot(a, b).toFixed(3); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)] }); } }
+  },
+  /* ---------- tilt: phone as a flight stick (pitch + roll), neutral pose = how you hold it at the start ---------- */
+  tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ HOCH/RUNTER TAUSCHEN</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
+  bindTilt(u) {
+    const z = document.getElementById('tlz'), cv = document.getElementById('tlc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    const M = this.mot; this.askMotion(true); const T = this.tl = { zero: null, touch: null, x: 0, y: 0, last: 0 };
+    this.root.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.tl === 'zero') { T.zero = null; this.vib([20, 30, 20]); } else { store.set('tiltflip', !store.get('tiltflip', false)); b.classList.toggle('on'); this.vib(10); } }));
+    const A = document.getElementById('tlA'); if (A) { A.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; T.f = 1; A.classList.add('on'); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k }); this.vib(10); }); const up = () => { T.f = 0; A.classList.remove('on'); }; A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); }
+    const set = e => { const b = z.getBoundingClientRect(); T.touch = { x: clamp(((e.clientX - b.left) / b.width - .5) * 2.4, -1, 1), y: clamp(-((e.clientY - b.top) / b.height - .5) * 2.4, -1, 1) }; };
+    z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (T.touch) set(e); }); const u2 = () => { T.touch = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
+    const loop = () => {
+      if (!document.body.contains(cv) || this.tl !== T) return; const now = performance.now(); let x = 0, y = 0;
+      if (T.touch) { x = T.touch.x; y = T.touch.y; }
+      else if (M.oOk && now - (M.ot || 0) < 500) { if (!T.zero) T.zero = { b: M.ob, g: M.og }; const db = M.ob - T.zero.b, dg = M.og - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? 1 : -1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
+      T.x = lerp(T.x, x, .5); T.y = lerp(T.y, y, .5);
+      if (now - T.last > 40) { T.last = now; this.net.send({ t: 'ax', x: +T.x.toFixed(3), y: +T.y.toFixed(3), f: T.f ? 1 : 0, b: 0 }); }
+      const w = r.width, h = r.height, R = Math.min(w, h) * .42; c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(28,27,26,.4)'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, h / 2, R, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(w / 2 - R, h / 2); c.lineTo(w / 2 + R, h / 2); c.moveTo(w / 2, h / 2 - R); c.lineTo(w / 2, h / 2 + R); c.stroke();
+      G.t(c, '▲ hoch', w / 2, h / 2 - R - 8, 12, '#6b6862', 'center'); G.t(c, '▼ runter', w / 2, h / 2 + R + 16, 12, '#6b6862', 'center');
+      c.fillStyle = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.beginPath(); c.arc(w / 2 + T.x * R, h / 2 - T.y * R, 18, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.stroke();
+      requestAnimationFrame(loop);
+    };
+    loop();
   },
   /* ---------- creator ---------- */
   creatorHtml() {
     const rows = Object.keys(AV.OPTS).map(k => `<div class="optrow"><span>${{ sp: 'Tier', fur: 'Fell', top: 'Oberteil', shade: 'Farbe', hat: 'Kopf', acc: 'Extra' }[k]}</span><button data-o="${k}" data-d="-1">‹</button><em id="o_${k}">${esc(AV.OPTS[k][this.av[k]])}</em><button data-o="${k}" data-d="1">›</button></div>`).join('');
-    return `<div class="creator"><div class="kick">Profil anlegen · ${this.ui.ready ? 'bereit' : 'nicht bereit'}</div><div id="avbox" style="position:relative"><canvas class="avprev" id="av2d"></canvas></div><input class="tinput" id="avname" maxlength="14" value="${esc(this.av.name)}"><div class="presets">${AV.PRESETS.map((p, i) => `<button data-pre="${i}">${esc(p.name)}</button>`).join('')}<button data-pre="r">🎲 Zufall</button></div><div class="opts">${rows}</div><button class="bigbtn ${this.ui.ready ? 'dark' : ''}" id="avready">${this.ui.ready ? 'Bereit ✓ (ändern)' : 'Bereit'}</button></div>`;
+    return `<div class="creator"><div class="kick">Profil anlegen · ${this.ui.ready ? 'bereit' : 'nicht bereit'}</div><div id="avbox" style="position:relative"><canvas class="avprev" id="av2d"></canvas></div><input class="tinput" id="avname" maxlength="14" value="${esc(this.av.name)}"><div class="presets">${AV.PRESETS.map((p, i) => `<button data-pre="${i}">${esc(p.name)}</button>`).join('')}<button data-pre="r">🎲 Zufall</button></div><div class="opts">${rows}</div><div class="kick">Wo sitzt du am Tablet? (Tablet liegt flach)</div><div class="seats">${['▼ unten', '▶ rechts', '▲ oben', '◀ links'].map((l, i) => `<button data-seat="${i}" class="${store.get('seat', 0) === i ? 'on' : ''}">${l}</button>`).join('')}</div><button class="bigbtn ${this.ui.ready ? 'dark' : ''}" id="avready">${this.ui.ready ? 'Bereit ✓ (ändern)' : 'Bereit'}</button></div>`;
   },
   bindCreator() {
     const R = this.root; const upd = (ready) => { store.set('myav', this.av); this.net.send({ t: 'in', a: 'av', av: this.av, ready: ready ?? (this.ui && this.ui.ready) }); this.updCreator(); };
@@ -127,6 +215,7 @@ const CTRL = {
     R.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = b.dataset.pre === 'r' ? AV.random() : AV.PRESETS[+b.dataset.pre]; const nm = this.av.name; this.av = AV.sanitize(p); if (b.dataset.pre === 'r' || nm === 'Gast') this.av.name = this.av.name; else this.av.name = p.name; document.getElementById('avname').value = this.av.name; upd(false); });
     document.getElementById('avname').oninput = e => { this.av.name = e.target.value.replace(/[<>]/g, '').slice(0, 14) || 'Gast'; clearTimeout(this._nt); this._nt = setTimeout(() => upd(false), 300); };
     document.getElementById('avready').onclick = () => upd(!(this.ui && this.ui.ready));
+    R.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => { const v = +b.dataset.seat; store.set('seat', v); R.querySelectorAll('[data-seat]').forEach(x => x.classList.toggle('on', x === b)); this.net.send({ t: 'in', a: 'seat', seat: v }); this.vib(8); });
     this.preview = true; this.glReady.then(ok => { if (!ok || !this.preview) return; const box = document.getElementById('avbox'); const cv = document.getElementById('gl'); box.appendChild(cv); cv.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%'; document.getElementById('av2d').style.visibility = 'hidden'; const r = box.getBoundingClientRect(); R3.resize(r.width, r.height); });
     upd();
   },
@@ -156,11 +245,12 @@ const CTRL = {
     const drive = u.mode === 'drive'; const tilt = drive && this.steer() === 'tilt';
     let right = '';
     if (drive) right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<div class="pedals"><button class="pbtn pedal brk" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button><button class="pbtn pedal gas" data-hold="f">${esc(u.btnA || 'GAS')}</button></div>`;
-    else if (u.mode === 'brawl') right = `<button class="pbtn" data-press="A">A<small>SCHLAG</small></button><button class="pbtn alt" data-press="B">B<small>SPRUNG</small></button>`;
-    else right = `<button class="pbtn" data-press="X">${esc(u.btnA || '!')}</button>`;
+    else if (u.mode === 'shoot') right = `<button class="pbtn pedal gas" data-hold="f" style="width:min(36vw,150px);height:min(36vw,150px)">${esc(u.btnA || 'FEUER')}<small>GEDRÜCKT HALTEN</small></button>`;
+    else if (u.mode === 'brawl') right = `<div class="face"><button class="pbtn fA" data-press="A">A<small>${esc(u.btnA || 'SCHLAG')}</small></button><button class="pbtn alt fB" data-press="B">B<small>${esc(u.btnB || 'SPRUNG')}</small></button></div>`;
+    else right = `<div class="face"><button class="pbtn fA big" data-press="X">${esc(u.btnA || '!')}</button></div>`;
     const left = tilt ? `<div class="zl">HANDY NEIGEN</div><div class="wheel" id="wheel"><i></i></div>` : `<div class="zl">${drive ? 'LENKEN' : 'LAUFEN'}</div><div class="base"></div><div class="knob" id="knob"></div>`;
     const sw = drive ? `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}</div>` : '';
-    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick">${left}${sw}</div><div class="btns">${right}</div></div><p class="kick center">${tilt ? 'Handy wie ein Lenkrad drehen. Falsche Richtung? ⇄ antippen.' : 'Handy quer halten geht auch'}</p>`;
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick">${left}${sw}</div><div class="btns">${right}</div></div><p class="kick center">${tilt ? 'Handy wie ein Lenkrad drehen. Falsche Richtung? ⇄ antippen.' : 'Am besten quer halten wie ein Gamepad'}</p>`;
   },
   steer() { return store.get('steer', 'stick'); },
   // steering by tilt: gravity projected onto the screen's x axis, works in portrait and landscape
@@ -170,7 +260,10 @@ const CTRL = {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     let v = (ios ? up : -up) / 9.8; if (store.get('steerflip', false)) v = -v; v = clamp(v / .55, -1, 1); return Math.abs(v) < .06 ? 0 : v;
   },
+  // try to get a real landscape gamepad (Android: fullscreen + orientation lock; iOS ignores it, layout still works side by side)
+  padLandscape() { if (this._lsTried) return; this._lsTried = true; try { const d = document.documentElement; const p = d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : null; if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch (e) { } },
   bindPad(u) {
+    this.root.querySelector('.pad').addEventListener('pointerdown', () => this.padLandscape(), { once: true });
     const z = document.getElementById('stick'), kn = document.getElementById('knob'); let id = null, cx = 0, cy = 0;
     this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else { store.set('steer', v); if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
     this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('pointerdown', e => e.stopPropagation()));
