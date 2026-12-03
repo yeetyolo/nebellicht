@@ -177,10 +177,11 @@ float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+
 float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 void main(){
-  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
+  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; if(n.y<-.85) n=-n;
   vec4 base=vec4(vC.rgb,1.)*uTint; float emi=vC.a;
   if(vUV.x>=0.){ vec4 t=texture(uAtlas,vUV); if(t.a<.35) discard; base.rgb=mix(base.rgb,t.rgb*uTint.rgb,t.a); emi=max(emi, t.a*uShTex*dot(t.rgb,vec3(.333))); }
   float fib=vn(vW*.45)*.55+vn(vW*2.1)*.3+vn(vW*7.)*.15; base.rgb*=1.-uPaper*(fib-.5)*.16;
+  if(uLift>0.){ float La=dot(base.rgb,vec3(.3,.59,.11)); vec3 clay=uPaperCol*(.62+.38*clamp(La*1.25,0.,1.)); vec3 tinted=clay*mix(vec3(1.),base.rgb/max(La,.05),.32); base.rgb=mix(base.rgb,tinted,uLift); emi*=1.-uLift*.75; }
   float sh=1.;
   if(uShadowOn>.5){ vec3 lp=vLS.xyz/vLS.w*.5+.5; if(lp.x>0.&&lp.x<1.&&lp.y>0.&&lp.y<1.&&lp.z<1.){ float b=.0012; sh=0.; vec2 ts=vec2(1.)/vec2(textureSize(uShadow,0));
     for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) sh+=texture(uShadow,vec3(lp.xy+vec2(float(i),float(j))*ts*1.4,lp.z-b)); sh/=9.; } }
@@ -188,7 +189,6 @@ void main(){
   for(int i=0;i<48;i++){ if(i>=uNL) break; vec3 d=uLP[i].xyz-vW; float dl=length(d); float r=uLP[i].w; if(dl>r) continue; vec3 ld=d/max(dl,.001); float a=1.-dl/r; a=a*a*(1.+a); if(uLD[i].w>0.){ a*=smoothstep(uLD[i].w,uLD[i].w+(1.-uLD[i].w)*.45,dot(-ld,uLD[i].xyz)); if(a<=0.) continue; } float nd=max(dot(n,ld),0.)*.85+.15; lit+=uLC[i].rgb*uLC[i].a*a*nd; }
   if(abs(n.y)<.75) lit*=mix(.5,1.,smoothstep(uAOy,uAOy+22.,vW.y));
   vec3 col=base.rgb*lit + base.rgb*emi*1.6 + uEmis;
-  if(uLift>0.){ float L=dot(col,vec3(.3,.59,.11)); vec3 soft=uPaperCol*(.76+.24*clamp(L*1.1,0.,1.5)); col=mix(col,soft,uLift); }
   oCol=vec4(col,base.a);
   oNrm=vec4(n*.5+.5, gl_FragCoord.z);
 }`;
@@ -217,9 +217,11 @@ void main(){
   float e=0.;
   for(int k=0;k<4;k++){ vec2 o2= k==0?vec2(uPx.x,0.): k==1?vec2(-uPx.x,0.): k==2?vec2(0.,uPx.y):vec2(0.,-uPx.y);
     vec4 n1=texture(uN,vU+o2); float nd=1.-dot(n0.xyz*2.-1.,n1.xyz*2.-1.); float dd=abs(d0-texture(uD,vU+o2).r)*uDE;
-    e=max(e, max(smoothstep(.12,.45,nd), smoothstep(.6,1.6,dd))); }
+    e=max(e, max(smoothstep(.12,.45,nd)*.7, smoothstep(.6,1.6,dd))); }
+  float sk=hs(floor(vU/uPx/3.)*.37); float wob=.55+.45*sin(vU.x*173.+vU.y*91.+sk*2.);
+  e*=mix(.55,1.,wob);
   float lum=dot(c,vec3(.299,.587,.114));
-  c=mix(c, uInkCol*min(lum*2.,1.)+c*.12, e*uInk);
+  c=mix(c, uInkCol*(.55+.45*min(lum*1.6,1.)), e*uInk);
   c+=texture(uB,vU).rgb*uBloom + texture(uB2,vU).rgb*uBloom*.8;
   c*=uExp; c=c/(1.+c*.32)*1.12;
   float l2=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l2),c,uSat);

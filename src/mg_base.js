@@ -13,7 +13,7 @@ const MG = {
   pastel(p, k = .55) { const c = AV.rgb(p.col); return [lerp(.92, c[0], k), lerp(.92, c[1], k), lerp(.92, c[2], k), 1]; },
   // base lighting for arenas: moonlit clay + player lights
   env(cam, lights = [], o = {}) {
-    return Object.assign({ cam, lights, sky: [.78, .77, .74], gnd: [.42, .4, .37], sunCol: [.95, .91, .84], sunDir: [-.45, -1, -.3], bg: [.93, .91, .87], paperCol: [.95, .93, .89], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .25, bloomTh: .92, ink: .25, inkCol: [.45, .44, .42], sat: 1, vig: .3, grain: .018, edgeUnits: 10 }, o);
+    return Object.assign({ cam, lights, sky: [.7, .7, .7], gnd: [.42, .41, .4], sunCol: [.62, .6, .56], sunDir: [-.4, -1, -.35], bg: [.93, .91, .87], paperCol: [.95, .93, .89], exposure: 1.05, shadowCenter: [0, 0, 0], shadowR: 1100, bloom: .2, bloomTh: .92, ink: .6, inkCol: [.3, .28, .27], sat: 1.05, vig: .25, grain: .018, edgeUnits: 10 }, o);
   },
   // city backdrop far below an arena (rooftop feeling)
   skyline(seed = 1, R = 1500, y0 = -600, n = 40) {

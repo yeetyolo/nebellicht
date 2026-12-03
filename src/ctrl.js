@@ -83,6 +83,7 @@ const CTRL = {
       case 'deal': h = `<p class="kick">${esc(u.label)}</p><h1>Der Koffer.</h1><p>Teilen oder abzocken? Niemand sieht, was du wählst. Bis gleich.</p><div class="deal"><button data-deal="share" class="${u.picked === 'share' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Teilen</button><button data-deal="steal" class="steal ${u.picked === 'steal' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Abzocken</button></div>`; break;
       default: h = `<div class="sheet center"><p class="big">Dein Handy hat eine ältere Version des Spiels.</p><button class="bigbtn" onclick="location.replace(location.pathname + '?v=' + Date.now() + location.hash)">Neu laden</button></div>`;
     }
+    if (u.cdHint) h = `<div class="cdhint">Gleich geht’s los · Finger bereit</div>` + h;
     this.root.innerHTML = this.bar() + `<div class="ph-body">${h}</div>`;
     this.bind(u);
   },

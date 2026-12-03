@@ -134,6 +134,7 @@ const HOST = {
     if (this.scene === 'lobby' || this.scene === 'title' || this.scene === 'boot') return { type: 'creator', ready: p.ready };
     if (this.scene === 'mg' && this.mgState) {
       const ms = this.mgState, part = this.mg.players.includes(p);
+      if (ms.phase === 'count' && part && this.mg.inst) { const u = this.mg.inst.ui(p); return Object.assign({}, u, { k: 'cd' + (u.k ?? ''), cdHint: true }); }
       if (ms.phase === 'intro' || ms.phase === 'count') return { type: 'mgintro', name: this.mg.def.name, howto: this.mg.def.howto, ctrl: this.mg.def.ctrl, gest: this.mg.def.gest || [], ready: ms.ready.has(p.id), part, duel: !!this.mg.opt.duel };
       if (ms.phase === 'play' && part && this.mg.inst) return this.mg.inst.ui(p);
       if (ms.phase === 'result' && ms.res) { const g = ms.res.gain[p.id]; return { type: 'result', place: ms.res.place[p.id], gain: g, dosen: (ms.res.dz || {})[p.id] || 0, part, n: this.mg.players.length }; }
@@ -447,8 +448,9 @@ const HOST = {
     await this.transition(() => { this.scene = 'mg'; this.mg = { def, players, inst: def.create(players, opt), opt }; this.mgState = { phase: 'intro', t: 0, ready: new Set(), cd: 0 }; players.forEach(p => { p.ax = { x: 0, y: 0, f: 0 }; }); this.pushAll(); });
     Audio.music('party');
     const t0 = now(); while (now() - t0 < 30 / this.fast) { const humans = players.filter(p => !p.bot && p.connected); players.filter(p => p.bot || !p.connected).forEach(p => this.mgState.ready.add(p.id)); this.pushAll(); if (humans.every(p => this.mgState.ready.has(p.id)) && now() - t0 > 3.5 / this.fast) break; await wait(.25); }
-    this.mgState.phase = 'count'; this.mgState.t = 0; this.pushAll();
-    for (const s of ['3', '2', '1']) { this.mgState.cd = s; this.mgState.t = 0; Audio.sfx.count(); players.forEach(p => vib(p, [30])); await wait(.8); }
+    this.mgState.phase = 'count'; this.mgState.cd = ''; this.mgState.t = 0; this.pushAll(); players.forEach(p => vib(p, [40, 40, 40]));
+    await wait(2.2);
+    for (const s of ['3', '2', '1']) { this.mgState.cd = s; this.mgState.t = 0; Audio.sfx.count(); players.forEach(p => vib(p, [30])); await wait(.9); }
     this.mgState.cd = 'LOS'; Audio.sfx.go(); players.forEach(p => vib(p, [120]));
     this.mgState.phase = 'play'; this.mgState.t = 0; if (this.mg.inst.start) this.mg.inst.start(); this.pushAll();
     await new Promise(res => { this.mgDone = res; });
@@ -525,7 +527,7 @@ const HOST = {
     }
   },
   playerLights() {
-    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 220 : 130, c, i: cur ? 1.9 : 1.1 }); if (cur) L.push({ x: p.pos.x, y: 300, z: p.pos.z, r: 620, c, i: .55 + Math.sin(CITY.S.t * 2) * .08 }); } return L;
+    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 200 : 120, c, i: cur ? .9 : .5 }); if (cur) L.push({ x: p.pos.x, y: 300, z: p.pos.z, r: 620, c, i: .28 + Math.sin(CITY.S.t * 2) * .05 }); } return L;
   },
   draw() {
     const c = this.c, d = this.dpr, cw = this.cw, ch = this.ch;
@@ -552,7 +554,7 @@ const HOST = {
     if (this.dice && this.dice.p) { const p = this.dice.p, D = this.dice; const y = 95 + Math.sin(D.t * 5) * 4 + (D.rolling ? Math.abs(Math.sin(D.t * 9)) * 10 : 0); R3.draw(DICE.mesh, Q.mat(D.q, [p.pos.x, y, p.pos.z + 6], 13), { anchor: [p.pos.x, p.pos.z], tint: [1, 1, 1, 1] }); extra.push({ x: p.pos.x, y: y + 40, z: p.pos.z + 30, r: 120, c: [1, 1, 1], i: .9 }); }
     const { lights, A } = CITY.draw(cam, extra);
     const fl = this.flashT || 0;
-    R3.frame({ cam, time: CITY.S.t, push: this.players.map(p => [p.pos.x, p.pos.z, 34]), field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .22, bloomTh: .92, paperCol: A.paper, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: A.paper, fadeA: S.fog * .35, ink: .22, inkCol: [.45, .44, .42], vig: .25, grain: .018, sat: 1 });
+    R3.frame({ cam, time: CITY.S.t, push: this.players.map(p => [p.pos.x, p.pos.z, 34]), field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .22, bloomTh: .92, paperCol: A.paper, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: A.paper, fadeA: S.fog * .12, ink: .62, inkCol: [.3, .28, .27], vig: .22, grain: .015, sat: 1.05 });
     // 2D overlay labels
     if (this.scene !== 'title') this.drawMapLabels(c);
     if (showPieces) { this.drawLabels(c); this.drawRouteLabels(c); }
@@ -616,7 +618,7 @@ const HOST = {
       T.opts.forEach((o, i) => { const n = N[o.id]; const on = i === T.sel; R3.glow(PROPS.M.ring, M4.trs(M(), n.x, 2.5, n.z, 0, 0, 0, (on ? 34 + Math.sin(t * 6) * 4 : 24) * Math.max(1, zk * .8)), { anchor: [n.x, n.z], tint: [...(on ? pc : [1, 1, 1]), on ? 1 : .6] }); });
       const o = T.opts[T.sel]; if (o) { const pts = o.path.map(id => N[id]); const from = T.walked || 0; let acc = 0; const sp = 16, rr = 8 * Math.max(1, zk);
         void from; void sp; void rr; void acc;
-        const e = pts[pts.length - 1]; extra.push({ x: e.x, y: 80, z: e.z, r: 220, c: pc, i: 1.8 }); }
+        const e = pts[pts.length - 1]; extra.push({ x: e.x, y: 80, z: e.z, r: 200, c: pc, i: .9 }); }
     }
     if (this.paintSel) this.paintSel.opts.forEach(o => { const s = o.s; R3.glow(PROPS.M.ring, M4.trs(M(), s.cx, s.h + 2, s.cz, 0, 0, 0, Math.max(s.w, s.d) * .6 + Math.sin(t * 5) * 3), { anchor: [s.cx, s.cz], tint: [1, 1, 1, o.ok ? .9 : .3] }); });
   },
@@ -742,9 +744,10 @@ const HOST = {
     const s = Math.min(cw / LW, ch / LH); const ox = (cw - LW * s) / 2, oy = (ch - LH * s) / 2; const d = this.dpr;
     const sh = this.shakeAmt * 16; c.setTransform(d * s, 0, 0, d * s, d * (ox + rnd(-sh, sh)), d * (oy + rnd(-sh, sh)));
     if (I && I.hud && ms.phase !== 'result') I.hud(c); FX.draw(c);
-    if (ms.phase === 'intro' || ms.phase === 'count') this.drawMGIntro(c, ms, def);
+    if (ms.phase === 'intro') this.drawMGIntro(c, ms, def);
+    if (ms.phase === 'count') { G.panel(c, LW / 2 - 330, LH - 150, 660, 84, 6); G.text(c, ms.cd ? 'GLEICH GEHT’S LOS' : 'HANDY IN DIE HAND', LW / 2, LH - 122, 30, INK2, 'center', null); G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), LW / 2, LH - 86, 20, '#6b6862', 'center', 600); if (ms.cd) G.big(c, ms.cd, ms.t / .9, LW, LH, INK2); }
     if (ms.phase === 'play' && ms.t < 1) G.big(c, 'LOS!', ms.t, LW, LH, INK2);
-    if (ms.phase === 'end') { c.fillStyle = `rgba(0,0,0,${Math.min(.5, ms.t)})`; c.fillRect(0, 0, LW, LH); G.big(c, 'ENDE', ms.t, LW, LH, INK2); }
+    if (ms.phase === 'end') { c.fillStyle = `rgba(247,244,237,${Math.min(.55, ms.t)})`; c.fillRect(0, 0, LW, LH); G.big(c, 'ENDE', ms.t, LW, LH, INK2); }
     if (ms.phase === 'result' && ms.res) this.drawResults(c, ms);
     c.setTransform(d, 0, 0, d, 0, 0);
   },
@@ -759,7 +762,6 @@ const HOST = {
     G.panel(c, 1260, 110, 520, 720, 6, 'rgba(12,12,14,.92)', 'rgba(0,0,0,.1)'); GES.draw(c, def.gest && def.gest[0] || def.ctrl, t, 1520, 430, 1.25, 'tablet');
     G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), 1520, 760, 24, INK2, 'center', 700);
     this.mg.players.forEach((p, i) => { const n = this.mg.players.length; const x = LW / 2 + (i - (n - 1) / 2) * Math.min(220, 1700 / n); const r = ms.ready.has(p.id); G.panel(c, x - 95, 900, 190, 72, 4, r ? 'rgba(255,255,255,.95)' : 'rgba(247,244,237,.95)', pRGBs(p.col)); c.fillStyle = pRGBs(p.col); c.fillRect(x - 95, 900, 190, 4); G.text(c, p.name.toUpperCase(), x, 928, 24, r ? INK : INK2, 'center', null); G.t(c, r ? 'BEREIT' : (p.bot ? 'BOT' : 'wartet …'), x, 954, 15, r ? '#333' : '#6b6862', 'center', 700); });
-    if (ms.phase === 'count') G.big(c, ms.cd, ms.t / .8, LW, LH, INK2);
   },
   drawResults(c, ms) {
     c.fillStyle = 'rgba(247,244,237,.95)'; c.fillRect(0, 0, LW, LH);
