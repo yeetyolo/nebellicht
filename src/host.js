@@ -61,10 +61,12 @@ const HOST = {
   onMsg(cid, d) {
     let p = this.players.find(p => p.cid === cid);
     if (d.t === 'hello') {
+      // same phone, new tab: hand the player over, retire the old tab
+      if (!p && d.dev) { const q = this.players.find(q => q.dev === d.dev && q.cid); if (q) { const old = q.cid; this.net.send(old, { t: 'ui', ui: { type: 'msg', text: 'Das Spiel läuft jetzt in einem anderen Tab. Diesen Tab kannst du schließen.' } }); this.net.send(old, { t: 'dup' }); q.cid = cid; p = q; } }
       if (!p) {
         if (this.scene === 'lobby' || this.scene === 'title' || this.scene === 'boot') {
           if (this.players.length >= 8) { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Voll. 8 Leute sind genug für eine Stadt.' } }); return; }
-          p = this.addPlayer({ cid, av: d.av ? AV.sanitize(d.av) : null }); Audio.sfx.pop();
+          p = this.addPlayer({ cid, av: d.av ? AV.sanitize(d.av) : null }); p.dev = d.dev || null; Audio.sfx.pop();
         } else { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Hier läuft schon eine Runde. Hol dir ein Getränk und schau aufs Tablet.' } }); return; }
       }
       p.connected = true; p.uiStr = null; this.pushUI(p); LOBBY.render(); return;

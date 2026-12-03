@@ -78,11 +78,12 @@ const NET = (() => {
 
   class Client {
     constructor(code, handlers) {
-      this.code = code.toUpperCase(); this.h = handlers; this.cid = store.get('cid', null) || uid(); store.set('cid', this.cid);
+      this.code = code.toUpperCase(); this.h = handlers; let tc = null; try { tc = sessionStorage.getItem('nl_tabcid'); if (!tc) { tc = uid(); sessionStorage.setItem('nl_tabcid', tc); } } catch (e) { tc = uid(); } this.cid = tc; // per tab: two tabs on one phone must not fight over one connection
+      this.dev = store.get('dev', null) || uid(); store.set('dev', this.dev); this.dead = false;
       this.mode = null; this.conn = null; this.last = now(); this.connected = false; this.queue = [];
       this.tryBC();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.mode && now() - this.last > 4) { this.connected = false; this.h.onStatus(false); this.reconnect(); } });
-      setInterval(() => { if (this.connected && now() - this.last > 12) { this.connected = false; this.h.onStatus(false); this.reconnect(); } }, 1500);
+      setInterval(() => { if (!this.dead && this.connected && now() - this.last > 12) { this.connected = false; this.h.onStatus(false); this.reconnect(); } }, 1500);
     }
     tryBC() {
       let answered = false;
@@ -119,9 +120,9 @@ const NET = (() => {
         else if (['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type)) { if (this.connected) return; /* broker hiccup, data channel still fine */ this.h.onError('Netzwerkproblem, verbinde neu …'); setTimeout(() => this.connectPeer(tries + 1), 2500); }
       });
     }
-    reconnect() { if (this.mode === 'bc') { this.send({ t: 'hello', cid: this.cid, ...this.h.helloData() }); } else this.connectPeer(); }
-    opened() { this.connected = true; this.last = now(); this.h.onStatus(true); this.send({ t: 'hello', cid: this.cid, ...this.h.helloData() }); }
-    recv(d) { this.last = now(); if (d.t === 'ping') { this.send({ t: 'pong' }); return; } this.h.onMsg(d); }
+    reconnect() { if (this.dead) return; if (this.mode === 'bc') { this.send({ t: 'hello', cid: this.cid, dev: this.dev, ...this.h.helloData() }); } else this.connectPeer(); }
+    opened() { this.connected = true; this.last = now(); this.h.onStatus(true); this.send({ t: 'hello', cid: this.cid, dev: this.dev, ...this.h.helloData() }); }
+    recv(d) { this.last = now(); if (d.t === 'dup') { this.dead = true; this.connected = false; try { this.conn && this.conn.close(); } catch (e) { } } if (d.t === 'ping') { this.send({ t: 'pong' }); return; } this.h.onMsg(d); }
     send(d) {
       if (this.mode === 'bc' && this.bc) this.bc.postMessage({ to: 'host', from: this.cid, d });
       else if (this.conn && this.conn.open) try { this.conn.send(JSON.stringify(d)); } catch (e) { }
