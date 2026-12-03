@@ -527,7 +527,7 @@ const HOST = {
     }
   },
   playerLights() {
-    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 200 : 120, c, i: cur ? .9 : .5 }); if (cur) L.push({ x: p.pos.x, y: 300, z: p.pos.z, r: 620, c, i: .28 + Math.sin(CITY.S.t * 2) * .05 }); } return L;
+    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 170 : 110, c, i: (cur ? .55 : .35) * (1 - CITY.atmo().day * .5) }); if (cur) L.push({ x: p.pos.x, y: 300, z: p.pos.z, r: 620, c, i: .28 + Math.sin(CITY.S.t * 2) * .05 }); } return L;
   },
   draw() {
     const c = this.c, d = this.dpr, cw = this.cw, ch = this.ch;
@@ -557,8 +557,8 @@ const HOST = {
     R3.frame({ cam, time: CITY.S.t, push: this.players.map(p => [p.pos.x, p.pos.z, 34]), field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .22, bloomTh: .92, paperCol: A.paper, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: A.paper, fadeA: S.fog * .12, ink: .62, inkCol: [.3, .28, .27], vig: .22, grain: .015, sat: 1.05 });
     // 2D overlay labels
     if (this.scene !== 'title') this.drawMapLabels(c);
-    if (showPieces) { this.drawLabels(c); this.drawRouteLabels(c); }
-    if (this.scene === 'board' || this.scene === 'final') this.drawHUD(c, cw, ch);
+    if (showPieces) { this.drawRouteLabels(c); this.drawLabels(c); }
+    if (this.scene === 'board' || this.scene === 'final') { this.drawHUD(c, cw, ch); if (this.scene === 'board') this.drawPrompt(c, cw, ch); }
     if (this.story) this.drawStory(c, cw, ch);
     if (this.roulette) this.drawRoulette(c, cw, ch);
     if (this.podium) this.drawPodium(c, cw, ch);
@@ -611,7 +611,7 @@ const HOST = {
     }
     const cam = this.cam; const sc = s => s.pts / (1 + Math.hypot(s.cx - cam.x, s.cz - cam.z) / 400); lit.sort((a, b) => sc(b) - sc(a));
     for (const s of lit.slice(0, 8)) extra.push({ x: s.cx, y: Math.max(30, s.h * .7), z: s.cz + s.d / 2 + 30, r: 120 + s.w * .8, c: AV.rgb(this.paintCol(s.owner)), i: (.7 + Math.min(1, s.pts / 8)) * night });
-    for (const n of B.nodes) { if (n.owner < 0) continue; const c = AV.rgb(this.paintCol(n.owner)); const fr = n.fresh || 0; if (fr) n.fresh = Math.max(0, fr - 1 / 90); const r = 24 + fr * 14; R3.draw(G2.roof, M4.trs(M(), n.x, 2.2, n.z, n.id * 1.7, 0, 0, r, 1, r), { anchor: [n.x, n.z], tint: [...c, 1], emis: c.map(v => v * (.35 + .25 * night + fr)), noCast: true }); }
+    for (const n of B.nodes) { if (n.owner < 0) continue; const c = AV.rgb(this.paintCol(n.owner)); const fr = n.fresh || 0; if (fr) n.fresh = Math.max(0, fr - 1 / 90); const r = 17 + fr * 14; R3.draw(G2.roof, M4.trs(M(), n.x, 2.2, n.z, n.id * 1.7, 0, 0, r, 1, r), { anchor: [n.x, n.z], tint: [...c, 1], emis: c.map(v => v * ((1 - A.day) * .45 + fr)), noCast: true, lift: 0 }); }
     // route preview: glowing dotted line to the selected destination + numbered endpoints
     const T = this.route; if (T) {
       const N = B.nodes; const pc = AV.rgb(this.paintCol(T.p.id)); const zk = this.overviewZ() / this.cam.zoom;
@@ -626,7 +626,7 @@ const HOST = {
     const cp = this.curPlayer, N = this.board.nodes;
     if (cp && this.scene === 'board') { const onPath = new Set(this.route && this.route.opts[this.route.sel] ? this.route.opts[this.route.sel].path : []); const zk = this.cam.zoom / this.overviewZ(); const R2 = zk > 2.2 ? 1e12 : 700 * 700;
       for (const n of N) { if (n.type === 'street') continue; const dx = n.x - cp.pos.x, dz = n.z - cp.pos.z; if (dx * dx + dz * dz > R2 && !onPath.has(n.id)) continue; const [x, y] = R3.project(n.x, 2, n.z, [n.x, n.z]); if (x < -20 || y < -20 || x > this.cw + 20 || y > this.ch + 20) continue;
-        const big = onPath.has(n.id); const r = big ? 15 : 11; c.save(); c.shadowColor = 'rgba(40,30,20,.3)'; c.shadowBlur = 5; c.fillStyle = 'rgba(250,248,242,.96)'; c.beginPath(); c.arc(x, y - r - 4, r, 0, TAU); c.fill(); c.restore(); const tc = CITY.TYPE_COL[n.type] || [1, 1, 1]; c.lineWidth = 2.5; c.strokeStyle = `rgb(${tc.map(v => Math.round(v * 200)).join(',')})`; c.stroke(); c.font = `${big ? 16 : 12}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK2; c.fillText(n.type === 'kohle' ? '€' : NODE_INFO[n.type].icon, x, y - r - 3); } }
+        const big = onPath.has(n.id); const dd = Math.sqrt(dx * dx + dz * dz); const near = big ? 1 : clamp(1.4 - dd / 600, .35, 1); const r = big ? 15 : 7 + 4 * near; c.save(); c.globalAlpha = near; c.shadowColor = 'rgba(40,30,20,.3)'; c.shadowBlur = 5; c.fillStyle = 'rgba(250,248,242,.96)'; c.beginPath(); c.arc(x, y - r - 4, r, 0, TAU); c.fill(); c.restore(); const tc = CITY.TYPE_COL[n.type] || [1, 1, 1]; c.lineWidth = 2.5; c.strokeStyle = `rgb(${tc.map(v => Math.round(v * 200)).join(',')})`; c.stroke(); c.font = `${big ? 16 : Math.round(r * 1.05)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK2; c.fillText(n.type === 'kohle' ? '€' : NODE_INFO[n.type].icon, x, y - r - 3); c.globalAlpha = 1; } }
     const T = this.route; if (!T) return;
     const o = T.opts[T.sel]; if (o) { const pts = o.path.slice(T.walked || 0).map(id => R3.project(N[id].x, 2, N[id].z, [N[id].x, N[id].z])); const pc = pRGBs(this.paintCol(T.p.id));
       if (pts.length > 1) { c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.lineWidth = 13; c.strokeStyle = 'rgba(255,255,255,.95)'; c.stroke(); c.lineWidth = 7; c.strokeStyle = pc; c.stroke(); c.setLineDash([2, 14]); c.lineDashOffset = -CITY.S.t * 40; c.lineWidth = 4; c.strokeStyle = '#fff'; c.stroke(); c.restore();
@@ -640,12 +640,12 @@ const HOST = {
     const groups = {}; this.players.forEach(p => { (groups[p.node] = groups[p.node] || []).push(p); }); const t = CITY.S.t;
     for (const p of this.players) {
       const g = groups[p.node] || [p]; const moving = !!p.anim; let ox = 0, oz = 0;
-      if (g.length > 1 && !moving && this.scene !== 'final') { const i = g.indexOf(p); const a = i / g.length * TAU; ox = Math.cos(a) * 15; oz = Math.sin(a) * 12; }
+      if (g.length > 1 && !moving && this.scene !== 'final') { const i = g.indexOf(p); const a = i / g.length * TAU; ox = Math.cos(a) * 24; oz = Math.sin(a) * 18; }
       const cur = this.curPlayer === p; const mood = moving ? 'walk' : (this.scene === 'final' ? (this.winner === p ? 'cheer' : 'idle') : cur ? (this.dice ? 'phone' : 'idle') : p.emote ? 'dance' : 'idle');
       const x = p.pos.x + ox, z = p.pos.z + oz;
-      const pcol = AV.rgb(this.running ? this.paintCol(p.id) : p.col); R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), x, 1.8, z, 0, 0, 0, cur ? 34 : 24), { anchor: [x, z], tint: [...pcol, cur ? .9 : .6] }); R3.draw(PROPS.M.ring, M4.trs(new Float32Array(16), x, 2, z, 0, 0, 0, cur ? 26 : 19), { anchor: [x, z], tint: [...pcol, 1], emis: pcol.map(v => v * .7), noCast: true });
+      const pcol = AV.rgb(this.running ? this.paintCol(p.id) : p.col); R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), x, 1.8, z, 0, 0, 0, cur ? 34 : 24), { anchor: [x, z], tint: [...pcol, cur ? .6 : .45] }); R3.draw(PROPS.M.ring, M4.trs(new Float32Array(16), x, 2, z, 0, 0, 0, cur ? 26 : 19), { anchor: [x, z], tint: [...pcol, 1], emis: pcol.map(v => v * .7), noCast: true });
       AV.draw(p.av, x, p.pos.hop, z, cur ? 1.6 : 1.35, { lum: .12, t, ry: moving ? p.ry : (this.scene === 'final' ? Math.PI * 0 : Math.sin(t * .3 + p.seed) * .5), mood, ph: t * 12, seed: p.seed, col: p.col, anchor: [x, z] });
-      if (cur) R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), x, 2.2, z, 0, 0, 0, 30 + Math.sin(t * 5) * 3), { anchor: [x, z], tint: [...AV.rgb(p.col), .8] });
+      if (cur) R3.glow(PROPS.M.ring, M4.trs(new Float32Array(16), x, 2.4, z, 0, 0, 0, 30 + Math.sin(t * 5) * 4), { anchor: [x, z], tint: [...AV.rgb(p.col), .7] });
       if (this.whirl && this.whirl.p === p) R3.glow(PROPS.M.beam, M4.trs(new Float32Array(16), x, 0, z, 0, 0, 0, 26, 160, 26), { anchor: [x, z], tint: [.5, .95, 1, .8] });
     }
   },
@@ -670,16 +670,35 @@ const HOST = {
   drawLabels(c) {
     const t = CITY.S.t;
     for (const p of this.players) {
-      const grp = this.players.filter(q => q.node === p.node && !q.anim); const gi = grp.indexOf(p); const ox = grp.length > 1 && !p.anim ? Math.cos(gi / grp.length * TAU) * 15 : 0, oz = grp.length > 1 && !p.anim ? Math.sin(gi / grp.length * TAU) * 12 : 0;
-      const cur = this.curPlayer === p; const [x, y0] = R3.project(p.pos.x + ox, (cur ? 96 : 80) + p.pos.hop, p.pos.z + oz, [p.pos.x, p.pos.z]); const y = y0 - (cur ? Math.abs(Math.sin(t * 3)) * 5 : 0);
+      const grp = this.players.filter(q => q.node === p.node && !q.anim); const gi = grp.indexOf(p); const ox = grp.length > 1 && !p.anim ? Math.cos(gi / grp.length * TAU) * 24 : 0, oz = grp.length > 1 && !p.anim ? Math.sin(gi / grp.length * TAU) * 18 : 0;
+      const cur = this.curPlayer === p; let [x, y0] = R3.project(p.pos.x + ox, (cur ? 96 : 80) + p.pos.hop, p.pos.z + oz, [p.pos.x, p.pos.z]); if (grp.length > 1 && !p.anim) { const [cx0] = R3.project(p.pos.x, 80, p.pos.z, [p.pos.x, p.pos.z]); x = cx0 + (gi - (grp.length - 1) / 2) * 30; }
+      const y = y0 - (cur ? Math.abs(Math.sin(t * 3)) * 5 : 0);
       const pc = pRGBs(this.running ? this.paintCol(p.id) : p.col); const r = cur ? 15 : 11;
       c.save(); c.shadowColor = 'rgba(40,30,20,.35)'; c.shadowBlur = 6; c.shadowOffsetY = 2; c.fillStyle = pc; c.beginPath(); c.arc(x, y - r - 6, r, Math.PI * .8, Math.PI * .2); c.lineTo(x, y); c.closePath(); c.fill(); c.restore();
       c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); G.text(c, p.name[0].toUpperCase(), x, y - r - 5, cur ? 18 : 13, '#fff', 'center', null);
-      if (cur || this.cam.zoom > this.overviewZ() * 1.8) { c.font = `700 13px ${FONT_T}`; const w = c.measureText(p.name).width + 16; G.rr(c, x - w / 2, y - r * 2 - 32, w, 20, 10); c.fillStyle = pc; c.fill(); G.t(c, p.name, x, y - r * 2 - 22, 13, '#fff', 'center', 700); }
+      if (cur || (grp.length < 2 && this.cam.zoom > this.overviewZ() * 1.8)) { c.font = `700 13px ${FONT_T}`; const w = c.measureText(p.name).width + 16; G.rr(c, x - w / 2, y - r * 2 - 32, w, 20, 10); c.fillStyle = pc; c.fill(); G.t(c, p.name, x, y - r * 2 - 22, 13, '#fff', 'center', 700); }
       if (cur && !this.dice && this.steps > 0) G.text(c, String(this.steps), x, y - 58 + Math.sin(t * 6) * 3, 34, INK2, 'center', 'rgba(247,244,237,.95)');
       if (p.emote) { const k = ease.back(clamp(p.emote.t * 3, 0, 1)); c.save(); c.translate(x + 22, y - 44); c.scale(k, k); c.font = '28px system-ui'; c.textAlign = 'center'; c.fillText(p.emote.k, 0, 0); c.restore(); }
     }
     if (this.dice && this.dice.p && !this.dice.rolling && this.dice.v) { const p = this.dice.p; const [x, y] = R3.project(p.pos.x, 150, p.pos.z, [p.pos.x, p.pos.z]); G.text(c, String(this.dice.v), x, y - 20, 54, INK2, 'center', 'rgba(247,244,237,.95)'); }
+  },
+  promptText() {
+    const pend = this.players.filter(q => q.pending && !q.bot); const cp = this.curPlayer;
+    if (pend.length > 1) return { who: null, txt: `${pend.length} Leute entscheiden gerade auf dem Handy`, ph: true };
+    const q = this.players.find(x => x.pending) || null; if (!q && cp && cp.anim) return { who: cp, txt: this.steps > 0 ? `läuft · noch ${this.steps} Schritte` : 'läuft' };
+    if (!q) return null; const u = q.pending.ui; const T = u.title || '';
+    const m = { roll: 'würfelt: schütteln oder tippen', turn: 'überlegt, ob ein Item zum Einsatz kommt', shop: 'stöbert im Hitmarkt', number10: 'tippt die Schrittzahl ein', creator: 'baut sich eine Figur', target: 'sucht sich jemanden aus' }[u.type];
+    let txt = m; if (u.type === 'list') txt = T === 'Wohin?' ? 'wählt einen Weg · Vorschau auf dem Brett' : /sprüh|Bild/i.test(T) ? 'wählt eine Wand zum Sprühen' : /Tram/.test(T) ? 'wählt einen Tramhalt' : 'entscheidet auf dem Handy';
+    if (!txt) return null; return { who: q, txt, ph: !q.bot };
+  },
+  drawPrompt(c, cw, ch) {
+    const P = this.promptText(); if (!P) { this._pk = 0; return; } this._pk = Math.min(1, (this._pk || 0) + 1 / 15); const k = ease.out(this._pk);
+    const nm = P.who ? P.who.name.toUpperCase() : ''; const tx = P.txt; const ico = P.ph ? '📱 ' : '';
+    c.save(); c.globalAlpha = k; c.font = `400 22px ${FONT_H}`; const wn = nm ? c.measureText(nm).width + 18 : 0; c.font = `600 16px ${FONT_T}`; const wt = c.measureText(ico + tx).width;
+    const w = wn + wt + 40, h = 40, x = cw / 2 - w / 2, y = ch - 104 - 18 - h + (1 - k) * 10;
+    G.panel(c, x, y, w, h, 20, 'rgba(250,248,242,.97)', 'rgba(28,27,26,.25)');
+    if (P.who) { const pc = pRGBs(this.running ? this.paintCol(P.who.id) : P.who.col); G.rr(c, x + 4, y + 4, wn + 14, h - 8, 16); c.fillStyle = pc; c.fill(); G.text(c, nm, x + 11 + wn / 2, y + h / 2 + 1, 22, '#fffdf8', 'center', null); }
+    const pulse = P.ph ? .75 + .25 * Math.sin(CITY.S.t * 5) : 1; c.globalAlpha = k * pulse; G.t(c, ico + tx, x + wn + 24, y + h / 2 + 1, 16, INK2, 'left', 600); c.restore();
   },
   drawHUD(c, cw, ch) {
     const st = this.standings(); const n = this.players.length; const w = Math.min(232, (cw - 40) / n - 8); const y = ch - 104; const x0 = cw / 2 - (n * (w + 8) - 8) / 2; const t = CITY.S.t;
@@ -713,7 +732,7 @@ const HOST = {
     c.save(); c.globalAlpha = k; c.font = `500 15px ${FONT_T}`; const words = T.s.split(' '); const lines = []; let ln = '';
     for (const wd of words) { const tt = ln ? ln + ' ' + wd : wd; if (c.measureText(tt).width > w - 28 && ln) { lines.push(ln); ln = wd; } else ln = tt; } if (ln) lines.push(ln);
     const h = 34 + lines.length * 20; G.panel(c, x, y, w, h, 4, 'rgba(247,244,237,.95)', 'rgba(0,0,0,.1)'); c.fillStyle = '#ff3a4a'; c.fillRect(x, y, 4, h);
-    G.m(c, 'HIT-RADIO · MELDUNG', x + 16, y + 17, 11, '#ff8a94'); lines.forEach((l, i) => G.t(c, l, x + 16, y + 38 + i * 20, 15, '#eee', 'left', 500)); c.restore();
+    G.m(c, 'HIT-RADIO · MELDUNG', x + 16, y + 17, 11, '#c0303c'); lines.forEach((l, i) => G.t(c, l, x + 16, y + 38 + i * 20, 15, INK2, 'left', 500)); c.restore();
   },
   drawBanners(c, cw, ch) {
     const b = this.banners[this.banners.length - 1]; if (!b) return; const inT = clamp(b.t / .3, 0, 1), outT = clamp((b.t - b.dur) / .3, 0, 1); const k = ease.out(inT) * (1 - ease.in(outT));
