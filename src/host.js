@@ -92,6 +92,7 @@ const HOST = {
   onMsg(cid, d) {
     let p = this.players.find(p => p.cid === cid);
     if (d.t === 'hello') {
+      if (d.v !== BUILD && BUILD.indexOf('BUILD') < 0) { this.net.send(cid, { t: 'ui', ui: { type: 'msg', text: 'Neue Version vom Spiel! Bitte die Seite neu laden (oben nach unten ziehen oder ⟳ tippen). Dein Name und deine Figur bleiben.' } }); this.net.send(cid, { t: 'reload', v: BUILD }); return; }
       // same phone, new tab: hand the player over, retire the old tab
       if (!p && d.dev) { const q = this.players.find(q => q.dev === d.dev && q.cid); if (q) { const old = q.cid; this.net.send(old, { t: 'ui', ui: { type: 'msg', text: 'Das Spiel läuft jetzt in einem anderen Tab. Diesen Tab kannst du schließen.' } }); this.net.send(old, { t: 'dup' }); q.cid = cid; p = q; } }
       if (!p) {

@@ -21,14 +21,14 @@ const CTRL = {
   connect(code) {
     store.set('lastcode', code); this.code = code;
     this.root.innerHTML = `<div class="ph-join"><div class="spinner"></div><p>Verbinde mit Tablet <b>${esc(code)}</b> …</p><p class="kick" id="cerr"></p></div>`;
-    this.net = new NET.Client(code, { helloData: () => ({ av: this.av }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
+    this.net = new NET.Client(code, { helloData: () => ({ av: this.av, v: BUILD }), onMsg: d => this.onMsg(d), onStatus: ok => document.body.classList.toggle('offline', !ok), onError: m => { const e = document.getElementById('cerr'); if (e) e.textContent = m; } });
     setInterval(() => this.tickAx(), 50); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
   },
   wake() { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch (e) { } },
   vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } },
   send(a, extra = {}) { const k = this.ui && this.ui.k; this.net.send({ t: 'in', a, k, ...extra }); this.vib(8); },
-  onMsg(d) { if (d.t === 'vib') { this.vib(d.p); return; } if (d.t === 'ui') { const prev = this.ui; this.ui = d.ui; if (d.ui.me) this.me = d.ui.me; this.render(prev); } },
+  onMsg(d) { if (d.t === 'vib') { this.vib(d.p); return; } if (d.t === 'reload') { let done = ''; try { done = sessionStorage.getItem('nl_reload') || ''; sessionStorage.setItem('nl_reload', d.v); } catch (e) { } if (done !== d.v) { location.replace(location.pathname + '?v=' + d.v + location.hash); return; } } if (d.t === 'ui') { const prev = this.ui; this.ui = d.ui; if (d.ui.me) this.me = d.ui.me; this.render(prev); } },
   /* ---------- motion ---------- */
   async askMotion(force) {
     const M = this.mot; if (M.asked && !(force && !M.gOk)) return; if (M.listening && !force) return; M.asked = true;
@@ -79,7 +79,7 @@ const CTRL = {
       case 'text': h = `<p class="kick">Der Hit-Bote · ${esc(u.label)}</p><div class="sheet"><h2>${esc(u.prompt).replace('___', '<u>&nbsp;?&nbsp;</u>')}</h2></div>${u.locked ? '<p class="center">Abgeschickt. Die Redaktion prüft. Nicht.</p>' : `<input class="tinput" id="tin" maxlength="${u.max || 40}" placeholder="Lücke füllen …" autocomplete="off"><button class="bigbtn" data-act="text">Drucken</button>`}`; break;
       case 'vote': h = `<p class="kick">${esc(u.label)}</p><h2>${esc(u.prompt).replace('___', '…')}</h2><div class="list">${u.options.map(o => `<button class="ans ${u.picked === o.id ? 'picked' : ''}" data-vote="${o.id}" ${u.locked ? 'disabled' : ''}>${esc(u.prompt.replace('___', o.text))}</button>`).join('')}</div>`; break;
       case 'deal': h = `<p class="kick">${esc(u.label)}</p><h1>Der Koffer.</h1><p>Teilen oder abzocken? Niemand sieht, was du wählst. Bis gleich.</p><div class="deal"><button data-deal="share" class="${u.picked === 'share' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Teilen</button><button data-deal="steal" class="steal ${u.picked === 'steal' ? 'picked' : ''}" ${u.locked ? 'disabled' : ''}>Abzocken</button></div>`; break;
-      default: h = `<h2>…</h2>`;
+      default: h = `<div class="sheet center"><p class="big">Dein Handy hat eine ältere Version des Spiels.</p><button class="bigbtn" onclick="location.replace(location.pathname + '?v=' + Date.now() + location.hash)">Neu laden</button></div>`;
     }
     this.root.innerHTML = this.bar() + `<div class="ph-body">${h}</div>`;
     this.bind(u);

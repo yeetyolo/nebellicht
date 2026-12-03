@@ -1,3 +1,4 @@
+const BUILD = '__BUILD__';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
