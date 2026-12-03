@@ -113,6 +113,7 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 .tray.ptz{min-height:34vh;flex:0 0 auto;height:36vh}.ptrow{display:flex;justify-content:center;margin:12px 0 6px}.ptrow .tapbtn{width:min(46vw,200px);font-size:34px}.ph-body>.steersw{position:static;transform:none;margin:10px auto 4px;width:max-content;max-width:96vw;flex-wrap:wrap}
 
 .seats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px}.seats button{padding:10px 4px;font-size:13px}.seats button.on{background:var(--pc);color:var(--ink);outline:2px solid #1c1b1a}
+.camz{background:#000}.camz video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tray.arz{height:58vh;min-height:58vh}
 pre.report{white-space:pre-wrap;font-family:var(--fm);font-size:12px;line-height:1.35;background:#fffdf8;border:1px solid var(--line);padding:10px;max-height:52vh;overflow:auto;user-select:text;-webkit-user-select:text}
 .tray .hint{z-index:2;position:absolute;left:0;right:0;bottom:12px;text-align:center;color:var(--dim);font-family:var(--fm);font-size:13px;pointer-events:none}
 .tray .val{z-index:2;position:absolute;left:0;right:0;top:12px;text-align:center;font-family:var(--fh);font-size:64px;pointer-events:none;text-shadow:0 4px 0 #000}
@@ -2558,7 +2559,7 @@ var qrcode = function() {
 }));
 </script>
 <script>// ---- core.js ----
-const BUILD = 'mx7sg17p';
+const BUILD = 'mx7u6c7t';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
@@ -4387,7 +4388,7 @@ const GES = {
   L: {
     tap: 'Tippen. So schnell du kannst.', shake: 'Handy schütteln. Kräftig. Festhalten!', tilt: 'Handy kippen zum Lenken', stick: 'Daumen-Stick zum Bewegen, Knopf für Action',
     drive: 'Links lenken, rechts Gas. Item-Knopf oben.', brawl: 'Stick bewegen · A schlagen · B springen', aim: 'Ziehen zum Zielen, loslassen zum Feuern', abcd: 'Antwort antippen. Schnell sein lohnt sich.',
-    type: 'Tippen auf der Tastatur. Kreativ sein.', vote: 'Favoriten antippen', swipe: 'Wischen!', hold: 'Gedrückt halten … und im richtigen Moment loslassen', number: 'Zahl eintippen und abschicken', deal: 'Teilen oder Abzocken. Geheim.', paint: 'Stick bewegen, Spur sprühen. Knopf = Sprint', touch: 'Finger aufs Handy. Dein Finger ist deine Figur.', sing: 'Ton anhören, dann ins Handy summen. Gleiche Höhe!', blow: 'Ins Mikro pusten! (Ohne Mikro: tippen)', point: 'Handy wie eine Fernbedienung aufs Tablet richten. A = Aktion', shoot: 'Stick = Fadenkreuz · FEUER gedrückt halten', dig: 'Stick laufen · GRABEN hämmern!', fly: 'Handy flach halten und kippen: hoch, runter, links, rechts'
+    type: 'Tippen auf der Tastatur. Kreativ sein.', vote: 'Favoriten antippen', swipe: 'Wischen!', hold: 'Gedrückt halten … und im richtigen Moment loslassen', number: 'Zahl eintippen und abschicken', deal: 'Teilen oder Abzocken. Geheim.', paint: 'Stick bewegen, Spur sprühen. Knopf = Sprint', touch: 'Finger aufs Handy. Dein Finger ist deine Figur.', sing: 'Ton anhören, dann ins Handy summen. Gleiche Höhe!', blow: 'Ins Mikro pusten! (Ohne Mikro: tippen)', point: 'Handy wie eine Fernbedienung aufs Tablet richten. A = Aktion', shoot: 'Stick = Fadenkreuz · FEUER gedrückt halten', dig: 'Stick laufen · GRABEN hämmern!', fly: 'Handy flach halten und kippen: hoch, runter, links, rechts', ar: 'Kamera aufs Tablet richten, alle vier Farb-Ecken ins Bild. Dann tippen.'
   },
   label(k) { return this.L[k] || 'Schau aufs Handy'; },
   phone(c, w, h) { G.rr(c, -w / 2, -h / 2, w, h, w * .16); c.fillStyle = '#0c0c0e'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#f2efe8'; c.stroke(); G.rr(c, -w / 2 + 8, -h / 2 + 18, w - 16, h - 36, w * .09); c.fillStyle = '#1c1c20'; c.fill(); c.fillStyle = '#f2efe8'; c.fillRect(-12, -h / 2 + 8, 24, 4); },
@@ -4449,6 +4450,7 @@ const GES = {
         else { for (let i = 0; i < 4; i++) { const u = (t * .9 + i / 4) % 1; c.globalAlpha = 1 - u; c.beginPath(); c.arc(Math.sin(i * 2 + t) * 10, -10 - u * 110, 6 + u * 10, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
         break;
       }
+      case 'ar': { G.rr(c, -120, -150, 240, 130, 8); c.strokeStyle = '#f2efe8'; c.lineWidth = 3; c.stroke(); for (const [x, y, col] of [[-110, -140, '#ff00c8'], [100, -140, '#00e5ff'], [100, -40, '#ffe600'], [-110, -40, '#5dff00']]) { c.fillStyle = col; c.fillRect(x, y, 10, 10); } c.save(); c.translate(0, 90); c.rotate(Math.sin(t) * .15); this.phone(c, W * .75, H * .55); c.font = '34px serif'; c.textAlign = 'center'; c.fillText('🥫', Math.sin(t * 1.3) * 20, 10); c.restore(); break; }
       case 'point': { G.rr(c, -120, -150, 240, 130, 8); c.strokeStyle = '#f2efe8'; c.lineWidth = 3; c.stroke(); const px = Math.sin(t * 1.3) * 80, py = -85 + Math.cos(t * 1.7) * 35; c.fillStyle = '#f2efe8'; c.beginPath(); c.arc(px, py, 9, 0, TAU); c.fill(); c.save(); c.translate(0, 110); c.rotate(Math.atan2(px, 195 + py * 0) * .9); c.scale(.55, .55); this.phone(c, W, H); c.restore(); c.setLineDash([5, 7]); c.strokeStyle = 'rgba(242,239,232,.6)'; c.beginPath(); c.moveTo(0, 40); c.lineTo(px, py); c.stroke(); c.setLineDash([]); break; }
       case 'fly': { const ax = Math.sin(t * 1.4) * .35, ay = Math.cos(t * 1.1) * .3; c.save(); c.transform(1, ay * .3, ax * .3, 1, 0, 0); c.rotate(ax); this.phone(c, H * .9, W * .9); c.restore(); G.t(c, '↑', 0, -120, 40, '#f2efe8', 'center'); G.t(c, '↓', 0, 140, 40, '#f2efe8', 'center'); G.t(c, '↺', -170, 0, 40, '#f2efe8', 'center'); G.t(c, '↻', 170, 0, 40, '#f2efe8', 'center'); break; }
       case 'swipe': { this.phone(c, W, H); const u = (t * 1.5) % 1; this.finger(c, lerp(-40, 40, ease.inOut(u)), 30, true); break; }
@@ -4527,10 +4529,16 @@ const MG = {
     else if (k === 'box') { this.box(x, y, z, 20 * s, 26 * s, 8 * s, { tint: [.95, .78, .3, 1], ry, ...nc }); this.box(x, y + 10 * s, z + 4.1 * s, 14 * s, 8 * s, .4, { tint: [.85, .25, .2, 1], ry, ...nc }); }
     else if (k === 'milk') { this.box(x, y, z, 10 * s, 20 * s, 10 * s, { tint: [.97, .97, .95, 1], ry, ...nc }); this.box(x, y + 6 * s, z + 5.1 * s, 10 * s, 5 * s, .4, { tint: [.3, .5, .85, 1], ry, ...nc }); R3.draw(PROPS.M.cube, this.m(x, y + 22 * s, z, ry, 10 * s, 4 * s, 7 * s, .0, .7), { tint: [.97, .97, .95, 1], ...nc }); }
   },
+  // camera markers (Duck-Hunt style): 4 coloured squares in the tablet corners; the phone camera finds them and knows where it points
+  MARK: [{ k: 'tl', x: 76, y: 76, c: '#ff00c8' }, { k: 'tr', x: LW - 76, y: 76, c: '#00e5ff' }, { k: 'br', x: LW - 76, y: LH - 76, c: '#ffe600' }, { k: 'bl', x: 76, y: LH - 76, c: '#5dff00' }],
+  markers(c) { for (const m of this.MARK) { c.fillStyle = '#fff'; c.fillRect(m.x - 74, m.y - 74, 148, 148); c.fillStyle = '#000'; c.fillRect(m.x - 70, m.y - 70, 140, 140); c.fillStyle = m.c; c.fillRect(m.x - 34, m.y - 34, 68, 68); } },
+  // css px of the 3D canvas <-> LW space (the 2D overlay is letterboxed to LW x LH)
+  lbox() { const s = Math.min(R3.cw / LW, R3.ch / LH); return { s, ox: (R3.cw - LW * s) / 2, oy: (R3.ch - LH * s) / 2 }; },
+  toPt(cx, cy) { const b = this.lbox(); return { x: (cx - b.ox) / b.s / LW, y: (cy - b.oy) / b.s / LH }; },
   // phone pointer ("Zeiger"): p.pt = {x,y} in 0..1 of the tablet screen
   ptUI(o = {}) { return Object.assign({ type: 'point', k: 'pt' }, o); },
   ptScreen(p) { const q = p.ps || p.pt; return q ? [q.x * LW, q.y * LH] : null; },
-  ptGround(p, y = 0) { const q = p.ps || p.pt; if (!q) return null; return R3.unproject(q.x * R3.cw, q.y * R3.ch, y); },
+  ptGround(p, y = 0) { const q = p.ps || p.pt; if (!q) return null; const b = this.lbox(); return R3.unproject(b.ox + q.x * LW * b.s, b.oy + q.y * LH * b.s, y); },
   // crosshair on the 2D overlay (LW x LH space)
   cursor(c, p, x, y, o = {}) {
     const col = pRGBs(p.col), r = o.r || 26; c.save(); c.translate(x, y); if (p.seat) c.rotate(SEAT_ANG[p.seat]);
@@ -5648,7 +5656,7 @@ MG.reg({
   story: 'Das Hit-Institut für angewandtes Rumgezeige. Hier wird gemessen, wie gut dein Handy auf den Bildschirm zeigt. Wissenschaft!',
   howto: 'Halte das Handy wie eine Fernbedienung, die Oberkante zeigt auf das Tablet. Erst kalibrieren: auf das Kreuz zeigen und A drücken (Mitte, oben links, unten rechts). Dann rote Knöpfe treffen, einem Ziel folgen und still halten. Am Ende kommt ein Bericht aufs Handy zum Kopieren.',
   create(players) {
-    const CAL = { c: [.5, .5], tl: [.12, .16], br: [.88, .84] }; const CAL_ORDER = ['c', 'tl', 'br'];
+    const CAL = { c: [.5, .5], tl: [.1, .14], tr: [.9, .14], br: [.9, .86], bl: [.1, .86] }; const CAL_ORDER = ['c', 'tl', 'tr', 'br', 'bl']; const NC = CAL_ORDER.length;
     const SIZES = [95, 75, 60, 48, 38]; let seed = 7; const r01 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const STATIC = []; for (let i = 0; i < 15; i++) { const corner = i % 5 === 4; const x = corner ? (r01() < .5 ? .07 : .93) : .15 + r01() * .7, y = corner ? (r01() < .5 ? .14 : .9) : .2 + r01() * .62; STATIC.push({ x: x * LW, y: y * LH, r: SIZES[i % 5] }); }
     const EDGES = [[.05, .1], [.5, .07], [.95, .1], [.97, .5], [.95, .93], [.5, .95], [.05, .93], [.03, .5]].map(([x, y]) => ({ x: x * LW, y: y * LH, r: 60 }));
@@ -5669,7 +5677,7 @@ MG.reg({
     function report(o) {
       const s = stats(o), q = o.p.pt || {}; const L = [];
       L.push(`HitOS Ziel-Labor · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · Build ${BUILD}`);
-      L.push(`Spieler: ${o.p.name} · Modus: ${q.m === 'touch' ? 'TOUCH' : 'ZEIGEN (Gyro)'}${o.calFov ? ` · Kalibriert: ${o.calFov[0]}° breit, ${o.calFov[1]}° hoch` : ' · nicht kalibriert'}`);
+      L.push(`Spieler: ${o.p.name} · Modus: ${q.m === 'touch' ? 'TOUCH' : 'ZEIGEN'} · Sensor: ${q.src || '?'} · Sitz ${['unten', 'rechts', 'oben', 'links'][o.p.seat || 0]}${o.calFov ? ` · Kalibriert: ${o.calFov[0]}° breit, ${o.calFov[1]}° hoch, Restfehler ${o.calErr}` : o.calFail ? ' · Kalibrierung fehlgeschlagen' : ' · nicht kalibriert'}`);
       L.push(`Gerät: ${o.p.ua || '?'} · Tablet ${R3.cw}x${R3.ch}`);
       L.push(`Knöpfe: ${s.n}/${STATIC.length} getroffen · Zeit Ø ${s.tAvg.toFixed(2)} s, Median ${s.tMed.toFixed(2)} s · Fehlklicks ${s.miss}`);
       L.push(`  nach Größe (px Radius → Ø s): ${s.bySize.map(([r, t]) => `${r}→${t == null ? '–' : t.toFixed(2)}`).join(', ')}`);
@@ -5692,15 +5700,15 @@ MG.reg({
       t: 0, done: false,
       ui(p) {
         const o = P.find(o => o.p === p);
-        if (phase === 'cal') { const st = CAL_ORDER[o.cal]; return MG.ptUI({ k: 'labcal' + o.cal, label: st ? `Kalibrieren ${o.cal + 1}/3: auf das Kreuz zeigen` : 'Kalibriert ✓ Warte …', btn: st ? 'HIER!' : '✓', cal: st || null, calPts: CAL, locked: !st, calMsg: st ? 'Zeigen, still halten, A drücken' : '' }); }
+        if (phase === 'cal') { const st = CAL_ORDER[o.cal]; return MG.ptUI({ k: 'labcal' + o.cal, label: st ? `Kalibrieren ${o.cal + 1}/${NC}: auf das Kreuz zeigen` : 'Kalibriert ✓ Warte …', btn: st ? 'HIER!' : '✓', cal: st || null, calLast: o.cal === NC - 1, calPts: CAL, locked: !st, calMsg: st ? 'Zeigen, still halten, A drücken' : '' }); }
         if (phase === 'report') return { type: 'report', k: 'rep', kick: 'Ziel-Labor', title: 'Dein Messbericht', text: report(o) };
         const lab = { static: 'Rote Knöpfe treffen: zeigen + A', track: 'Dem Ziel folgen (nicht drücken)', hold: 'Auf den Punkt zeigen und STILL halten', edges: 'Ränder und Ecken: zeigen + A' }[phase];
         return MG.ptUI({ k: 'lab' + phase, label: lab, btn: phase === 'track' || phase === 'hold' ? '…' : 'A' });
       },
       input(p, d) {
-        const o = P.find(o => o.p === p); if (d.a === 'caldone') { o.calFov = d.fov; return; }
+        const o = P.find(o => o.p === p); if (d.a === 'caldone') { if (d.fail) o.calFail = true; else { o.calFov = d.fov; o.calErr = d.err; } return; }
         if (d.a !== 'btn') return; const q = raw(o);
-        if (phase === 'cal') { if (o.cal < 3) { o.cal++; Audio.sfx.click(); HOST.pushUI(p); } return; }
+        if (phase === 'cal') { if (o.cal < NC) { o.cal++; Audio.sfx.click(); HOST.pushUI(p); } return; }
         if (phase === 'report') { o.read = true; return; }
         if (!q) return;
         if (phase === 'static' && o.si < STATIC.length) { const tg = STATIC[o.si]; const dd = Math.hypot(q[0] - tg.x, q[1] - tg.y); if (!o.cur) startTarget(o); if (dd <= tg.r) { o.st.push({ t: el - o.cur.t0, r: tg.r, d0: o.cur.d0, path: o.cur.path, off: dd, over: o.cur.over }); o.si++; o.cur = null; Audio.sfx.pop(); vib(p, [25]); if (o.si < STATIC.length) startTarget(o); else { o.done = true; HOST.pushUI(p); } } else { o.misses++; Audio.sfx.tick(); } }
@@ -5723,7 +5731,7 @@ MG.reg({
           if (phase === 'hold' && pt > 1) { o.hold.xs.push(q[0]); o.hold.ys.push(q[1]); }
           if (phase === 'edges' && o.ei < EDGES.length) { o.et = (o.et || 0) + dt; if (o.et > 6) { o.ei++; o.et = 0; if (o.ei >= EDGES.length) o.done = true; } }
         }
-        const all = P.every(o => o.p.bot ? true : (phase === 'cal' ? o.cal >= 3 : phase === 'report' ? o.read : o.done));
+        const all = P.every(o => o.p.bot ? true : (phase === 'cal' ? o.cal >= NC : phase === 'report' ? o.read : o.done));
         if (phase === 'cal' && (all || pt > PH.cal)) go('static');
         else if (phase === 'static' && (P.every(o => o.si >= STATIC.length) || pt > PH.static)) go('track');
         else if (phase === 'track' && pt > PH.track) go('hold');
@@ -5740,7 +5748,7 @@ MG.reg({
         const title = { cal: 'KALIBRIEREN', static: 'ROTE KNÖPFE', track: 'FOLGEN', hold: 'STILL HALTEN', edges: 'RÄNDER', report: 'BERICHT' }[phase];
         G.panel(c, LW / 2 - 230, 16, 460, 52, 4); G.text(c, title, LW / 2, 44, 30, '#1c1b1a', 'center', null);
         const btn = (x, y, r, col, label, on) => { c.save(); c.translate(x, y); c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, r * .25, r * 1.05, r * .9, 0, 0, TAU); c.fill(); c.fillStyle = on ? '#ff6b6b' : '#d9343f'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.lineWidth = 4; c.strokeStyle = col; c.stroke(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(-r * .3, -r * .3, r * .3, 0, TAU); c.fill(); if (label) G.t(c, label, 0, 6, Math.max(14, r * .45), '#fff', 'center', 700); c.restore(); };
-        if (phase === 'cal') { P.forEach((o, i) => { const st = CAL_ORDER[o.cal]; if (!st) return; const [x, y] = [CAL[st][0] * LW, CAL[st][1] * LH]; c.strokeStyle = pRGBs(o.p.col); c.lineWidth = 6; c.beginPath(); c.moveTo(x - 60, y); c.lineTo(x + 60, y); c.moveTo(x, y - 60); c.lineTo(x, y + 60); c.stroke(); c.beginPath(); c.arc(x, y, 30 + i * 8, 0, TAU); c.stroke(); }); G.t(c, 'Auf das Kreuz zeigen und A drücken · Mitte → oben links → unten rechts', LW / 2, LH - 40, 22, '#1c1b1a', 'center'); }
+        if (phase === 'cal') { P.forEach((o, i) => { const st = CAL_ORDER[o.cal]; if (!st) return; const [x, y] = [CAL[st][0] * LW, CAL[st][1] * LH]; c.strokeStyle = pRGBs(o.p.col); c.lineWidth = 6; c.beginPath(); c.moveTo(x - 60, y); c.lineTo(x + 60, y); c.moveTo(x, y - 60); c.lineTo(x, y + 60); c.stroke(); c.beginPath(); c.arc(x, y, 30 + i * 8, 0, TAU); c.stroke(); }); G.t(c, 'Auf das Kreuz zeigen, still halten, A drücken · Mitte, dann die vier Ecken', LW / 2, LH - 40, 22, '#1c1b1a', 'center'); }
         if (phase === 'static') P.forEach(o => { const tg = STATIC[o.si]; if (tg) { const q = raw(o); btn(tg.x, tg.y, tg.r, pRGBs(o.p.col), `${o.si + 1}`, q && Math.hypot(q[0] - tg.x, q[1] - tg.y) < tg.r); } });
         if (phase === 'track') { const [x, y] = tPos(I.t); btn(x, y, 70, '#1c1b1a', '', false); }
         if (phase === 'hold') { c.fillStyle = '#d9343f'; c.beginPath(); c.arc(LW / 2, LH / 2, 14, 0, TAU); c.fill(); c.strokeStyle = 'rgba(28,27,26,.3)'; c.lineWidth = 2; for (const r of [40, 80, 120]) { c.beginPath(); c.arc(LW / 2, LH / 2, r, 0, TAU); c.stroke(); } G.t(c, `${Math.max(0, PH.hold - pt).toFixed(1)} s`, LW / 2, LH / 2 + 160, 30, '#1c1b1a', 'center'); }
@@ -5784,7 +5792,7 @@ MG.reg({
       input(p, d) { if (d.a !== 'btn') return; strike(P.find(o => o.p === p)); },
       botTick(p, dt) {
         const o = P.find(o => o.p === p); o.bg = o.bg || { x: rnd(-RX * .7, RX * .7), z: rnd(-RZ * .7, RZ * .7), t: rnd(4, 9) }; o.bg.t -= dt; if (o.bg.t <= 0) o.bg = null;
-        const g = o.bg || { x: o.bx, z: o.bz }; const [sx, sy] = R3.project(g.x, 0, g.z); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, sx / R3.cw, Math.min(1, dt * 3)); q.y = lerp(q.y, sy / R3.ch, Math.min(1, dt * 3));
+        const g = o.bg || { x: o.bx, z: o.bz }; const [sx, sy] = R3.project(g.x, 0, g.z); const tp = MG.toPt(sx, sy); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, tp.x, Math.min(1, dt * 3)); q.y = lerp(q.y, tp.y, Math.min(1, dt * 3));
         if (o.fish && o.fish.ph === 'bite') { o.rx = (o.rx ?? rnd(.18, .5)) - dt; if (o.rx <= 0) { o.rx = null; strike(o); } } else o.rx = null;
       },
       update(dt) {
@@ -5842,6 +5850,103 @@ MG.reg({
           if (!o.onW) { const q = MG.ptScreen(o.p); if (q) MG.cursor(c, o.p, q[0], q[1], { r: 18 }); }
           const [lx, ly] = R3.project(o.sx, 160, o.sz); MG.label(c, o.p, lx * s, ly * s, o.scare > 0 ? 'verscheucht' : '');
         }
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Geisterdosen (AR: look at the tablet through the phone camera; the cans only exist on your phone) ---------- */
+MG.reg({
+  id: 'ghost', name: 'Geisterdosen', icon: '👻', tag: 'AR · Durch die Handykamera schauen', minP: 1, ctrl: 'ar', gest: ['ar'],
+  story: 'Auf dem Hitplatz spuken Pfanddosen. Man sieht sie nicht. Außer durch eine Handykamera. Die Wissenschaft ist sich uneinig, die Pfandautomaten nicht.',
+  howto: 'Richte die Handykamera auf das Tablet, so dass die vier farbigen Ecken im Bild sind. Auf deinem Handy erscheinen Dinge, die auf dem Tablet unsichtbar sind. Fadenkreuz drauf, aufs Handy tippen = einsammeln. Dose +1, goldene Dose +3, Ratte −2. Wer zuerst kommt, sammelt zuerst.',
+  create(players) {
+    const DUR = 60; const n = players.length; let id = 0, el = 0;
+    const KIND = [['can', '🥫', 1, 55], ['can', '🥫', 1, 55], ['can', '🥫', 1, 55], ['gold', '🏆', 3, 45], ['rat', '🐀', -2, 55], ['bottle', '🍾', 2, 50]];
+    const items = []; const spawn = () => { const k = pick(KIND); items.push({ id: id++, k: k[0], e: k[1], v: k[2], r: k[3], x: rnd(.14, .86), y: rnd(.18, .84), t: 0, vx: k[0] === 'rat' ? rnd(-.05, .05) : 0, vy: k[0] === 'rat' ? rnd(-.04, .04) : 0 }); };
+    for (let k = 0; k < 6 + n; k++) spawn();
+    const P = players.map(p => ({ p, pts: 0, got: 0 })); const pops = [];
+    let ver = 0, lastPush = 0; const push = () => { ver++; players.forEach(p => HOST.pushUI(p)); };
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'ar', k: 'ghost', label: `${o.pts} Punkte`, sub: 'Fadenkreuz auf eine Geisterdose, dann tippen', items: items.map(it => ({ id: it.id, e: it.e, x: +it.x.toFixed(4), y: +it.y.toFixed(4), r: it.r })), v: ver }; },
+      input(p, d) {
+        if (d.a !== 'btn') return; const o = P.find(o => o.p === p); const q = p.pt; if (!q || !q.on) { Audio.sfx.tick(); return; }
+        const hit = items.filter(it => Math.hypot((it.x - q.x) * LW, (it.y - q.y) * LH) < it.r + 30).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0];
+        if (!hit) { Audio.sfx.tick(); return; } items.splice(items.indexOf(hit), 1); spawn(); o.pts += hit.v; o.got++; pops.push({ x: hit.x * LW, y: hit.y * LH, e: hit.e, v: hit.v, p, t: 0 });
+        Audio.sfx[hit.v < 0 ? 'bad' : hit.k === 'gold' ? 'star' : 'coin'](); vib(p, hit.v < 0 ? [250] : [40, 30, 60]); push();
+      },
+      botTick(p, dt) { const o = P.find(o => o.p === p); o.bt = (o.bt || rnd(1, 3)) - dt; const g = o.goal && items.includes(o.goal) ? o.goal : (o.goal = pick(items.filter(it => it.k !== 'rat'))); const q = p.pt || (p.pt = { x: .5, y: .5, on: true, m: 'cam' }); q.on = true; q.x = lerp(q.x, g.x, Math.min(1, dt * 2)); q.y = lerp(q.y, g.y, Math.min(1, dt * 2)); if (o.bt <= 0) { o.bt = rnd(1.2, 3); I.input(p, { a: 'btn' }); } },
+      update(dt) {
+        I.t += dt; el += dt; let moved = false;
+        for (const it of items) { it.t += dt; if (it.vx || it.vy) { it.x += it.vx * dt; it.y += it.vy * dt; if (it.x < .1 || it.x > .9) it.vx *= -1; if (it.y < .15 || it.y > .85) it.vy *= -1; moved = true; } }
+        if (moved && I.t - lastPush > .25) { lastPush = I.t; push(); }
+        for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > 1.2) pops.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.got} gefangen`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'ghost', label: 'Geisterdosen (Punkte)', v: best.pts, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); MG.box(0, -10, 0, 2600, 10, 1500, { t: .86 });
+        for (let x = -900; x <= 900; x += 150) MG.box(x, 0, 0, 3, .6, 1400, { t: .76, noCast: true }); for (let z = -500; z <= 500; z += 150) MG.box(0, 0, z, 2400, .6, 3, { t: .76, noCast: true });
+        R3.draw(PROPS.M.cyl, MG.m(0, 0, 0, 0, 120, 8, 120), { t: .8 }); MG.cyl(0, 8, 0, 18, 60, { t: .7 });
+        for (const [x, z] of [[-700, -330], [690, 320], [-640, 340], [720, -300]]) { MG.cyl(x, 0, z, 10, 40, { t: .6 }); MG.ball(x, 70, z, 60, { tint: [.82, .86, .78, 1] }); }
+        return MG.env(cam, [], { sunDir: [-.3, -1, -.3] });
+      },
+      hud(c) {
+        MG.chips(c, players, p => `${P.find(o => o.p === p).pts} P`); MG.timer(c, DUR - el, DUR);
+        for (const p of players) { const q = MG.ptScreen(p); if (q && p.pt && p.pt.on) MG.cursor(c, p, q[0], q[1], { r: 20, hint: false }); }
+        for (const q of pops) { c.globalAlpha = 1 - q.t / 1.2; c.font = '56px serif'; c.textAlign = 'center'; c.fillText(q.e, q.x, q.y - q.t * 80); G.text(c, (q.v > 0 ? '+' : '') + q.v + ' ' + q.p.name, q.x, q.y + 40 - q.t * 80, 26, q.v > 0 ? '#1c1b1a' : '#d9343f', 'center', 'rgba(255,255,255,.9)'); c.globalAlpha = 1; }
+        G.t(c, 'Hier ist nichts zu sehen. Schau durch dein Handy. 📷', LW / 2, LH - 36, 22, '#6b6862', 'center');
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Tauben-Safari (Duck-Hunt style: pigeons cross the tablet, aim with camera / pointer, snap a photo) ---------- */
+MG.reg({
+  id: 'safari', name: 'Tauben-Safari', icon: '📸', tag: 'Zielen · Knipsen · wie Duck Hunt', minP: 2, ctrl: 'point', gest: ['point'],
+  story: 'Der Hit-Bote sucht das Taubenfoto des Jahres. Über den Tisch fliegen Tauben, eine goldene und leider auch Möwen. Möwen will keiner sehen.',
+  howto: 'Am besten mit 📷 KAMERA: Handy aufs Tablet richten, Fadenkreuz auf eine Taube, A = Foto. Geht auch mit ZEIGEN oder TOUCH. Taube +1, goldene Taube +3, Möwe −1. Nach drei Fotos kurz Film wechseln.',
+  create(players) {
+    const DUR = 50, W = 1900, D = 1060; const n = players.length; let el = 0, id = 0;
+    const birds = []; const spawn = () => { const side = irnd(0, 3); const k = Math.random() < .1 ? 'gold' : Math.random() < .2 ? 'gull' : 'pigeon'; let x, z, a; if (side === 0) { x = -W / 2 - 60; z = rnd(-D / 3, D / 3); a = Math.PI / 2 + rnd(-.5, .5); } else if (side === 1) { x = W / 2 + 60; z = rnd(-D / 3, D / 3); a = -Math.PI / 2 + rnd(-.5, .5); } else if (side === 2) { z = -D / 2 - 60; x = rnd(-W / 3, W / 3); a = rnd(-.5, .5); } else { z = D / 2 + 60; x = rnd(-W / 3, W / 3); a = Math.PI + rnd(-.5, .5); } birds.push({ id: id++, k, x, z, a, sp: k === 'gold' ? 420 : rnd(220, 330), t: rnd(10), wob: rnd(TAU) }); };
+    for (let k = 0; k < 4 + n; k++) spawn();
+    const P = players.map(p => ({ p, pts: 0, film: 3, rl: 0, flash: 0, shots: 0, hits: 0 })); const pops = [];
+    const scr = b => { const [x, y] = R3.project(b.x, 60, b.z); const tp = MG.toPt(x, y); return [tp.x * LW, tp.y * LH]; };
+    function snap(o) {
+      if (o.rl > 0) return; const q = MG.ptScreen(o.p); if (!q || !(o.p.pt && o.p.pt.on)) return; o.film--; o.shots++; o.flash = .15; Audio.sfx.click(); if (o.film <= 0) { o.rl = .9; HOST.pushUI(o.p); }
+      const hit = birds.map(b => ({ b, d: Math.hypot(scr(b)[0] - q[0], scr(b)[1] - q[1]) })).filter(h => h.d < 70).sort((a, b) => a.d - b.d)[0]; if (!hit) return;
+      const v = hit.b.k === 'gold' ? 3 : hit.b.k === 'gull' ? -1 : 1; o.pts += v; o.hits++; const [x, y] = scr(hit.b); pops.push({ x, y, v, p: o.p, t: 0 }); birds.splice(birds.indexOf(hit.b), 1); spawn(); Audio.sfx[v < 0 ? 'bad' : v > 1 ? 'star' : 'ding'](); vib(o.p, v < 0 ? [200] : [40, 30, 40]);
+    }
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return MG.ptUI({ k: 'saf' + (o.rl > 0 ? 'r' : ''), label: o.rl > 0 ? 'Film wechseln …' : `📸 ${'●'.repeat(o.film)} · ${o.pts} Punkte`, btn: o.rl > 0 ? '…' : '📸', locked: o.rl > 0 }); },
+      input(p, d) { if (d.a === 'btn') snap(P.find(o => o.p === p)); },
+      botTick(p, dt) { const o = P.find(o => o.p === p); const g = o.goal && birds.includes(o.goal) ? o.goal : (o.goal = pick(birds.filter(b => b.k !== 'gull'))); if (!g) return; const [gx, gy] = scr(g); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, gx / LW, Math.min(1, dt * 4)); q.y = lerp(q.y, gy / LH, Math.min(1, dt * 4)); o.bt = (o.bt || .8) - dt; if (o.bt <= 0 && Math.hypot(q.x * LW - gx, q.y * LH - gy) < 40) { o.bt = rnd(.4, 1.2); snap(o); } },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const o of P) { o.flash -= dt; if (o.rl > 0) { o.rl -= dt; if (o.rl <= 0) { o.film = 3; HOST.pushUI(o.p); } } }
+        for (const b of birds) { b.t += dt; b.a += Math.sin(b.t * 1.3 + b.wob) * dt * .6; b.x += Math.sin(b.a) * b.sp * dt; b.z += Math.cos(b.a) * b.sp * dt; }
+        for (let k = birds.length - 1; k >= 0; k--) { const b = birds[k]; if (Math.abs(b.x) > W / 2 + 200 || Math.abs(b.z) > D / 2 + 200) { birds.splice(k, 1); spawn(); } }
+        for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > 1) pops.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.hits}/${o.shots} Fotos`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'safari', label: 'Tauben-Safari (Punkte)', v: best.pts, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); MG.box(0, -10, 0, 2600, 10, 1500, { tint: [.8, .84, .76, 1] });
+        for (let k = 0; k < 12; k++) { const x = ((k * 433) % 1700) - 850, z = ((k * 257) % 900) - 450; MG.cyl(x, 0, z, 10, 50, { t: .6 }); MG.ball(x, 90, z, 70 + (k % 3) * 15, { tint: [.78, .84, .74, 1] }); }
+        for (const b of birds) { const fl = Math.sin(b.t * 18) * .7; const tint = b.k === 'gold' ? [1, .8, .25, 1] : b.k === 'gull' ? [.98, .98, .97, 1] : [.62, .64, .7, 1]; const S = b.k === 'gull' ? 1.6 : 1.3; const y = 160;
+          R3.draw(PROPS.M.sphere, MG.m(b.x, y, b.z, b.a, 16 * S, 13 * S, 26 * S), { tint, emis: b.k === 'gold' ? [.4, .3, .05] : null }); MG.ball(b.x + Math.sin(b.a) * 24 * S, y + 6, b.z + Math.cos(b.a) * 24 * S, 10 * S, { tint: b.k === 'gull' ? [.98, .98, .97, 1] : [.5, .52, .58, 1] });
+          for (const sd of [-1, 1]) R3.draw(PROPS.M.cube, MG.m(b.x + Math.cos(b.a) * sd * 24 * S, y + 4, b.z - Math.sin(b.a) * sd * 24 * S, b.a, 30 * S, 3, 18 * S, 0, sd * fl), { tint: b.k === 'gull' ? [.85, .86, .88, 1] : tint });
+          R3.draw(PROPS.M.cyl, MG.m(b.x + 60, 1, b.z + 40, 0, 20 * S, 1, 26 * S), { tint: [.55, .58, .52, 1], noCast: true }); }
+        return MG.env(cam, [], { sunDir: [-.3, -1, -.2] });
+      },
+      hud(c) {
+        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.pts} P · ${'●'.repeat(Math.max(0, o.film))}`; }); MG.timer(c, DUR - el, DUR);
+        for (const o of P) { const q = MG.ptScreen(o.p); if (q && o.p.pt && o.p.pt.on) MG.cursor(c, o.p, q[0], q[1], { r: 30, fire: o.flash > 0, hint: false }); if (o.flash > 0 && q) { c.fillStyle = `rgba(255,255,255,${o.flash * 3})`; c.beginPath(); c.arc(q[0], q[1], 90, 0, TAU); c.fill(); } }
+        for (const q of pops) G.text(c, (q.v > 0 ? '+' : '') + q.v, q.x, q.y - q.t * 70, 40, q.v > 0 ? '#1c1b1a' : '#d9343f', 'center', 'rgba(255,255,255,.9)');
       }
     };
     return I;
@@ -5961,7 +6066,7 @@ const HOST = {
     if (!p) return;
     if (d.t === 'pong') return;
     if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
-    if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
+    if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', src: String(d.src || '').slice(0, 20), t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
     if (d.t !== 'in') return;
     if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); return; }
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
@@ -6619,6 +6724,7 @@ const HOST = {
     const s = Math.min(cw / LW, ch / LH); const ox = (cw - LW * s) / 2, oy = (ch - LH * s) / 2; const d = this.dpr;
     const sh = this.shakeAmt * 16; c.setTransform(d * s, 0, 0, d * s, d * (ox + rnd(-sh, sh)), d * (oy + rnd(-sh, sh)));
     if (I && I.hud && ms.phase !== 'result') I.hud(c); FX.draw(c);
+    if (I && ms.phase === 'play' && (def.ctrl === 'point' || def.ctrl === 'ar') && (def.ctrl === 'ar' || this.mg.players.some(p => p.pt && p.pt.m === 'cam'))) MG.markers(c);
     if (ms.phase === 'intro') this.drawMGIntro(c, ms, def);
     if (ms.phase === 'count') { G.panel(c, LW / 2 - 330, LH - 150, 660, 84, 6); G.text(c, ms.cd ? 'GLEICH GEHT’S LOS' : 'HANDY IN DIE HAND', LW / 2, LH - 122, 30, INK2, 'center', null); G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), LW / 2, LH - 86, 20, '#6b6862', 'center', 600); if (ms.cd) G.big(c, ms.cd, ms.t / .9, LW, LH, INK2); }
     if (ms.phase === 'play' && ms.t < 1) G.big(c, 'LOS!', ms.t, LW, LH, INK2);
@@ -6815,7 +6921,8 @@ const CTRL = {
     const M = this.mot; if (M.asked && !(force && !M.gOk)) return; if (M.listening && !force) return; M.asked = true;
     try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
     try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) { }
-    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
+    if (!M.rosTried) { M.rosTried = true; try { if (typeof RelativeOrientationSensor !== 'undefined') { const S = new RelativeOrientationSensor({ frequency: 60, referenceFrame: 'device' }); S.addEventListener('reading', () => { const q = S.quaternion; if (!q) return; const [x, y, z, w] = q; const vx = 2 * (x * y - w * z), vy = 1 - 2 * (x * x + z * z), vz = 2 * (y * z + w * x); M.oa = Math.atan2(-vx, vy) * 180 / Math.PI; M.ob = Math.asin(clamp(vz, -1, 1)) * 180 / Math.PI; M.oOk = true; M.ot = performance.now(); M.src = 'gyro-fusion'; M.rosT = M.ot; }); S.addEventListener('error', () => { M.rosT = 0; }); S.start(); } } catch (e) { } }
+    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; if (M.rosT && performance.now() - M.rosT < 300) return; M.src = e.absolute ? 'orientation-abs' : 'orientation'; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
     if (M.listening) return; M.listening = true;
     window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); const rr = e.rotationRate; if (rr) { M.rb = rr.beta || 0; M.rg = rr.gamma || 0; M.ra = rr.alpha || 0; } this.onShake(M); });
     this.wake();
@@ -6837,7 +6944,7 @@ const CTRL = {
   /* ---------- render ---------- */
   render(prev) {
     const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k;
-    if (same && ['pad', 'aim', 'roll', 'point', 'tilt'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
+    if (same && ['pad', 'aim', 'roll', 'point', 'tilt', 'ar'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
     if (same && u.type === 'creator' && this.root.querySelector('.creator')) { this.updCreator(); return; }
     this.teardown(); const col = this.me ? pRGBs(this.me.col) : '#f2efe8'; this.root.style.setProperty('--pc', col);
     let h = '';
@@ -6857,6 +6964,7 @@ const CTRL = {
       case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle${u.dosen ? ` · +${u.dosen} 🥫` : ''}</h2>` : ''}`; break;
       case 'pad': h = this.padHtml(u); break;
       case 'point': h = this.pointHtml(u); break;
+      case 'ar': h = this.arHtml(u); break;
       case 'tilt': h = this.tiltHtml(u); break;
       case 'report': h = `<div class="kick">${esc(u.kick || 'Bericht')}</div><h2>${esc(u.title || '')}</h2><pre class="report" id="rep">${esc(u.text || '')}</pre><button class="bigbtn" id="repcp">📋 Bericht kopieren</button><p class="kick center">Kopieren und Claude in den Chat einfügen.</p>`; break;
       case 'touch': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="tray tpad" id="tpad"><canvas id="tpc"></canvas><div class="hint">${esc(u.hint || 'Finger drauflassen und bewegen')}</div></div>`; break;
@@ -6874,7 +6982,7 @@ const CTRL = {
     this.root.innerHTML = this.bar() + `<div class="ph-body">${h}</div>`;
     this.bind(u);
   },
-  teardown() { this.dice = null; this.preview = false; this.gestOn = false; const cv = document.getElementById('gl'); if (cv && cv.parentElement !== document.body) { cv.style.display = 'none'; document.body.appendChild(cv); } this.ax = { x: 0, y: 0, f: 0, b: 0 }; },
+  teardown() { if (typeof CAMT !== 'undefined' && !(this.ui && (this.ui.type === 'point' || this.ui.type === 'ar'))) CAMT.stop(); this.dice = null; this.preview = false; this.gestOn = false; const cv = document.getElementById('gl'); if (cv && cv.parentElement !== document.body) { cv.style.display = 'none'; document.body.appendChild(cv); } this.ax = { x: 0, y: 0, f: 0, b: 0 }; },
   bind(u) {
     const R = this.root; const on = (sel, fn) => R.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => { e.preventDefault(); fn(el); }));
     on('[data-act="roll"]', () => this.send('roll_req'));
@@ -6896,6 +7004,7 @@ const CTRL = {
     if (u.type === 'tap') { const b = document.getElementById('tapb'); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.send('tap'); this.flashBtn(); }); }
     if (u.type === 'aim') this.bindAim(u);
     if (u.type === 'point') this.bindPoint(u);
+    if (u.type === 'ar') this.bindAR(u);
     if (u.type === 'tilt') this.bindTilt(u);
     if (u.type === 'report') { const b = document.getElementById('repcp'); b.onclick = async () => { const tx = u.text || ''; try { await navigator.clipboard.writeText(tx); b.textContent = '✓ Kopiert'; } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('rep')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); b.textContent = 'Markiert – jetzt kopieren'; } }; }
     if (u.type === 'mgintro') { this.gestOn = true; this.gestT = 0; }
@@ -6907,6 +7016,7 @@ const CTRL = {
     if (u.type === 'aim') this.aimLocked = u.locked;
     if (u.type === 'point') { const b = document.getElementById('ptA'); if (b) { b.disabled = !!u.locked; b.textContent = u.btn || 'A'; } const c = document.getElementById('ptcal'); if (c) c.textContent = u.calMsg || ''; }
     if (u.type === 'tilt') { const b = document.getElementById('tlA'); if (b) b.disabled = !!u.locked; }
+    if (u.type === 'ar' || u.type === 'point') { this.arItems = u.items || []; const sb = document.getElementById('arsub'); if (sb && u.sub) sb.textContent = u.sub; }
   },
   /* ---------- pointer: aim the phone at the tablet screen like a remote ---------- */
   // pointer mapping: tablet offset from centre = M · (yaw, pitch) offset. Default depends on the seat; 3-point calibration solves M exactly.
@@ -6914,54 +7024,85 @@ const CTRL = {
   ptMode() { return store.get('ptmode', 'gyro'); },
   wrap(d) { return ((d + 540) % 360) - 180; },
   pointHtml(u) {
-    const touch = this.ptMode() === 'touch';
-    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="ptz"><canvas id="ptc"></canvas><div class="hint" id="pthint">${touch ? 'Finger = Zeiger auf dem Tablet' : 'Handy wie eine Fernbedienung auf das Tablet richten'}</div></div>
+    const m = this.ptMode(), cam = m === 'cam', touch = m === 'touch';
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz ${cam ? 'camz' : ''}" id="ptz">${cam ? '<video id="ptv" playsinline muted autoplay></video>' : ''}<canvas id="ptc"></canvas><div class="hint" id="pthint">${cam ? 'Kamera auf das Tablet richten, alle 4 farbigen Ecken ins Bild' : touch ? 'Finger = Zeiger auf dem Tablet' : 'Handy wie eine Fernbedienung auf das Tablet richten'}</div></div>
       <p class="kick center" id="ptcal">${esc(u.calMsg || '')}</p>
       <div class="ptrow"><button class="tapbtn" id="ptA" ${u.locked ? 'disabled' : ''}>${esc(u.btn || 'A')}</button></div>
-      <div class="steersw"><button data-ptm="gyro" class="${touch ? '' : 'on'}">ZEIGEN</button><button data-ptm="touch" class="${touch ? 'on' : ''}">TOUCH</button>${touch ? '' : '<button data-ptm="center">⌖ MITTE</button>'}</div>
-      <p class="kick center">${touch ? 'Ohne Bewegungssensor: das Feld ist der Bildschirm.' : 'Auf die Bildschirmmitte zeigen und ⌖ MITTE tippen, falls der Zeiger daneben liegt.'}</p>`;
+      <div class="steersw"><button data-ptm="cam" class="${cam ? 'on' : ''}">📷 KAMERA</button><button data-ptm="gyro" class="${m === 'gyro' ? 'on' : ''}">ZEIGEN</button><button data-ptm="touch" class="${touch ? 'on' : ''}">TOUCH</button>${m === 'gyro' ? '<button data-ptm="center">⌖ MITTE</button>' : ''}</div>
+      <p class="kick center">${cam ? 'Am genauesten: Die Kamera sieht die Ecken-Marker und weiß, wohin du zielst. Das Fadenkreuz ist die Bildmitte.' : touch ? 'Ohne Sensor: das Feld ist der Bildschirm.' : 'Auf die Bildschirmmitte zeigen und ⌖ MITTE tippen, falls der Zeiger daneben liegt.'}</p>`;
   },
   bindPoint(u) {
     const z = document.getElementById('ptz'), cv = document.getElementById('ptc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
-    const M = this.mot; const touch = this.ptMode() === 'touch'; if (!touch) this.askMotion(true);
-    const P = this.pt = { x: .5, y: .5, sx: .5, sy: .5, on: false, hold: false, touchPos: null, lastSend: 0, lastRaw: null };
-    this.root.querySelectorAll('[data-ptm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const v = b.dataset.ptm; if (v === 'center') { this.ptCenter(); this.vib([20, 30, 20]); return; } store.set('ptmode', v); if (v === 'gyro') this.askMotion(true); this.vib(10); this.render(null); }));
+    const M = this.mot; const mode = this.ptMode(), touch = mode === 'touch', cam = mode === 'cam'; if (mode === 'gyro') this.askMotion(true);
+    const P = this.pt = { x: .5, y: .5, sx: .5, sy: .5, on: false, hold: false, touchPos: null, lastSend: 0, lastRaw: null, cam };
+    if (cam) CAMT.start(document.getElementById('ptv')).then(ok => { if (!ok) { const h = document.getElementById('pthint'); if (h) h.textContent = 'Kamera nicht erlaubt → ZEIGEN oder TOUCH'; } });
+    this.root.querySelectorAll('[data-ptm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const v = b.dataset.ptm; if (v === 'center') { this.ptCenter(); this.vib([20, 30, 20]); return; } store.set('ptmode', v); CAMT.stop(); if (v === 'gyro') this.askMotion(true); this.vib(10); this.render(null); }));
     const A = document.getElementById('ptA');
-    const dn = e => { e.preventDefault(); if (this.ui.locked) return; P.hold = true; A.classList.add('on'); if (this.ui.cal) this.ptCalStep(this.ui.cal); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy }); this.vib(12); };
+    const dn = e => { e.preventDefault(); if (this.ui.locked) return; P.hold = true; A.classList.add('on'); if (this.ui.cal && mode === 'gyro') this.ptCalStep(this.ui.cal); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy }); this.vib(12); if (cam) P.flash = performance.now(); };
     const up = () => { if (!P.hold) return; P.hold = false; A.classList.remove('on'); this.net.send({ t: 'in', a: 'btnup', b: 'A', k: this.ui.k }); };
     A.addEventListener('pointerdown', dn); A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); A.addEventListener('pointerleave', up);
+    if (cam) z.addEventListener('pointerdown', dn);
     if (touch) {
       const set = e => { const b = z.getBoundingClientRect(); P.touchPos = { x: clamp((e.clientX - b.left) / b.width, 0, 1), y: clamp((e.clientY - b.top) / b.height, 0, 1) }; };
       z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (P.touchPos) set(e); });
       const u2 = () => { P.touchPos = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
     }
     const loop = () => {
-      if (!document.body.contains(cv) || this.pt !== P) return; const now = performance.now(); let raw = null;
+      if (!document.body.contains(cv) || this.pt !== P) { if (cam && !(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); let raw = null;
       if (touch) { if (P.touchPos) { raw = P.touchPos; P.on = true; } else P.on = false; }
+      else if (cam) { const T = CAMT.track(); if (T && T.aim) { raw = T.aim; P.on = true; } else P.on = false; }
       else if (M.oOk && now - (M.ot || 0) < 500) { const C = this.ptCal(); if (!C.set) { this.ptCenter(); } const K = this.ptCal(); const du = this.wrap(M.oa - K.a0), db = M.ob - K.b0; raw = { x: .5 + K.M[0] * du + K.M[1] * db, y: .5 + K.M[2] * du + K.M[3] * db }; P.on = true; }
       else P.on = false;
-      if (raw) { const sp = P.lastRaw ? Math.hypot(raw.x - P.lastRaw.x, raw.y - P.lastRaw.y) : 1; const a = clamp(.18 + sp * 14, .18, .85); P.sx = lerp(P.sx, raw.x, a); P.sy = lerp(P.sy, raw.y, a); P.lastRaw = raw; }
-      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: touch ? 'touch' : 'gyro', hold: P.hold }); }
-      // phone mini-view of the tablet screen
-      const w = r.width, h = r.height; c.clearRect(0, 0, w, h); const sw = Math.min(w - 20, (h - 20) * 16 / 9), sh = sw * 9 / 16, ox = (w - sw) / 2, oy = (h - sh) / 2;
-      c.strokeStyle = 'rgba(28,27,26,.5)'; c.lineWidth = 2; c.strokeRect(ox, oy, sw, sh); c.setLineDash([3, 5]); c.beginPath(); c.moveTo(ox + sw / 2, oy); c.lineTo(ox + sw / 2, oy + sh); c.moveTo(ox, oy + sh / 2); c.lineTo(ox + sw, oy + sh / 2); c.stroke(); c.setLineDash([]);
-      const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; const px = ox + clamp(P.sx, -.05, 1.05) * sw, py = oy + clamp(P.sy, -.05, 1.05) * sh;
-      c.fillStyle = P.on ? col : 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(px, py, P.hold ? 14 : 10, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.stroke();
-      if (!P.on) G.t(c, touch ? 'Finger aufs Feld' : (M.oOk ? 'Sensor schläft …' : 'Kein Bewegungssensor? → TOUCH'), w / 2, h - 14, 13, '#6b6862', 'center');
+      if (raw) { if (touch) { P.sx = lerp(P.sx, raw.x, .6); P.sy = lerp(P.sy, raw.y, .6); } else { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), raw.x, dt, cam ? 1.5 : .9); P.sy = this.euro(P.fy || (P.fy = {}), raw.y, dt, cam ? 1.5 : .9); } P.lastRaw = raw; }
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: mode, hold: P.hold, src: cam ? 'cam' : touch ? 'touch' : (M.src || '?') }); }
+      const w = r.width, h = r.height; c.clearRect(0, 0, w, h);
+      if (cam) { CAMT.drawOverlay(c, w, h, this.ui && this.ui.items, this.me); if (P.flash && now - P.flash < 120) { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(0, 0, w, h); } }
+      else {
+        const sw = Math.min(w - 20, (h - 20) * 16 / 9), sh = sw * 9 / 16, ox = (w - sw) / 2, oy = (h - sh) / 2;
+        c.strokeStyle = 'rgba(28,27,26,.5)'; c.lineWidth = 2; c.strokeRect(ox, oy, sw, sh); c.setLineDash([3, 5]); c.beginPath(); c.moveTo(ox + sw / 2, oy); c.lineTo(ox + sw / 2, oy + sh); c.moveTo(ox, oy + sh / 2); c.lineTo(ox + sw, oy + sh / 2); c.stroke(); c.setLineDash([]);
+        const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; const px = ox + clamp(P.sx, -.05, 1.05) * sw, py = oy + clamp(P.sy, -.05, 1.05) * sh;
+        c.fillStyle = P.on ? col : 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(px, py, P.hold ? 14 : 10, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.stroke();
+        if (!P.on) G.t(c, touch ? 'Finger aufs Feld' : (M.oOk ? 'Sensor schläft …' : 'Kein Bewegungssensor? → KAMERA oder TOUCH'), w / 2, h - 14, 13, '#6b6862', 'center');
+      }
       requestAnimationFrame(loop);
     };
     loop();
   },
+  /* ---------- AR: look at the tablet through the camera, see things only your phone shows ---------- */
+  arHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray camz arz" id="arz"><video id="arv" playsinline muted autoplay></video><canvas id="arc"></canvas><div class="hint" id="arhint">Kamera auf das Tablet richten</div></div><p class="kick center" id="arsub">${esc(u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen')}</p>`; },
+  bindAR(u) {
+    const z = document.getElementById('arz'), cv = document.getElementById('arc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: true }; this.arItems = u.items || [];
+    CAMT.start(document.getElementById('arv')).then(ok => { if (!ok) { const h = document.getElementById('arhint'); if (h) h.textContent = 'Kamera nicht erlaubt. Bitte im Browser erlauben und neu laden.'; } });
+    z.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    const loop = () => {
+      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); const T = CAMT.track();
+      if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false;
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: 'cam', src: 'cam' }); }
+      c.clearRect(0, 0, r.width, r.height); CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true); if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  },
+  // One-Euro filter: strong smoothing when the pointer rests, little lag when it moves fast
+  euro(F, x, dt, minC = .9, beta = 6, dC = 1.2) {
+    const al = c => { const r = 2 * Math.PI * c * dt; return r / (r + 1); };
+    if (F.x == null) { F.x = x; F.dx = 0; return x; }
+    const dx = (x - F.x) / dt; F.dx = F.dx + al(dC) * (dx - F.dx); const c = minC + beta * Math.abs(F.dx); F.x = F.x + al(c) * (x - F.x); return F.x;
+  },
   ptCenter() { const M = this.mot; if (!M.oOk) return; const C = this.ptCal(); C.a0 = M.oa; C.b0 = M.ob; C.set = true; store.set('ptcal', C); if (this.pt) { this.pt.sx = .5; this.pt.sy = .5; } },
-  // 3-point calibration (lab): centre, top-left target, bottom-right target at known screen spots
+  // calibration (lab): centre, then 4 corner targets; least-squares fit of the 2x2 map (works from any seat, any tilt)
   ptCalStep(step) {
     const M = this.mot; if (!M.oOk || this.ptMode() === 'touch') return; this.ptRaw = this.ptRaw || {}; this.ptRaw[step] = { a: M.oa, b: M.ob };
-    const R = this.ptRaw; if (step === 'c') this.ptCenter();
-    if (step === 'br' && R.tl && R.c) { const C = this.ptCal(); const T = this.ui.calPts || { tl: [.12, .16], br: [.88, .84] };
-      const u1 = [this.wrap(R.tl.a - R.c.a), R.tl.b - R.c.b], u2 = [this.wrap(M.oa - R.c.a), M.ob - R.c.b]; const t1 = [T.tl[0] - .5, T.tl[1] - .5], t2 = [T.br[0] - .5, T.br[1] - .5];
-      const det = u1[0] * u2[1] - u2[0] * u1[1];
-      if (Math.abs(det) > 6) { const i00 = u2[1] / det, i01 = -u2[0] / det, i10 = -u1[1] / det, i11 = u1[0] / det; C.M = [t1[0] * i00 + t2[0] * i10, t1[0] * i01 + t2[0] * i11, t1[1] * i00 + t2[1] * i10, t1[1] * i01 + t2[1] * i11]; C.a0 = R.c.a; C.b0 = R.c.b; C.set = true; C.cal = true; C.seat = store.get('seat', 0); store.set('ptcal', C);
-        const span = (a, b) => +Math.hypot(a, b).toFixed(3); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)] }); } }
+    const R = this.ptRaw, T = this.ui.calPts || {}; if (step === 'c') { this.ptRaw = { c: R.c }; this.ptCenter(); return; }
+    if (!this.ui.calLast || !R.c) return;
+    let a00 = 0, a01 = 0, a11 = 0, b00 = 0, b01 = 0, b10 = 0, b11 = 0, n = 0;
+    for (const k of Object.keys(T)) { if (k === 'c' || !R[k]) continue; const u = [this.wrap(R[k].a - R.c.a), R[k].b - R.c.b], t = [T[k][0] - .5, T[k][1] - .5]; a00 += u[0] * u[0]; a01 += u[0] * u[1]; a11 += u[1] * u[1]; b00 += t[0] * u[0]; b01 += t[0] * u[1]; b10 += t[1] * u[0]; b11 += t[1] * u[1]; n++; }
+    const det = a00 * a11 - a01 * a01; if (n < 2 || Math.abs(det) < 20) { this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fail: 1 }); return; }
+    const i00 = a11 / det, i01 = -a01 / det, i11 = a00 / det; const C = this.ptCal();
+    C.M = [b00 * i00 + b01 * i01, b00 * i01 + b01 * i11, b10 * i00 + b11 * i01, b10 * i01 + b11 * i11]; C.a0 = R.c.a; C.b0 = R.c.b; C.set = true; C.cal = true; C.seat = store.get('seat', 0); store.set('ptcal', C);
+    let err = 0; for (const k of Object.keys(T)) { if (k === 'c' || !R[k]) continue; const u = [this.wrap(R[k].a - R.c.a), R[k].b - R.c.b]; err += Math.hypot(C.M[0] * u[0] + C.M[1] * u[1] - (T[k][0] - .5), C.M[2] * u[0] + C.M[3] * u[1] - (T[k][1] - .5)); }
+    const span = (a, b) => Math.hypot(a, b); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)], err: +(err / n).toFixed(3) });
   },
   /* ---------- tilt: phone as a flight stick (pitch + roll), neutral pose = how you hold it at the start ---------- */
   tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ HOCH/RUNTER TAUSCHEN</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
@@ -7127,6 +7268,61 @@ const CTRL = {
     requestAnimationFrame(t => this.frame(t));
   }
 };
+
+/* ============ CAMT: camera tracking of the 4 coloured corner markers -> homography camera image -> tablet ============ */
+const CAMT = {
+  st: null, vid: null, cv: null, ctx: null, W: 240, H: 180, last: null, lastT: 0, busy: false,
+  // hue targets of MG.MARK (tl magenta, tr cyan, br yellow, bl lime) and their tablet positions (normalized to LW x LH)
+  K: [{ k: 'tl', h: 315, u: 76 / 1920, v: 76 / 1080 }, { k: 'tr', h: 187, u: 1 - 76 / 1920, v: 76 / 1080 }, { k: 'br', h: 54, u: 1 - 76 / 1920, v: 1 - 76 / 1080 }, { k: 'bl', h: 98, u: 76 / 1920, v: 1 - 76 / 1080 }],
+  async start(vid) {
+    if (!vid) return false; this.vid = vid;
+    try { if (!this.st || !this.st.active) this.st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); vid.srcObject = this.st; await vid.play().catch(() => { }); return true; } catch (e) { return false; }
+  },
+  stop() { if (this.st) { this.st.getTracks().forEach(t => t.stop()); this.st = null; } this.last = null; },
+  hue(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return [0, 0, mx / 255]; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; return [h, d / mx, mx / 255]; },
+  track() {
+    const v = this.vid; if (!v || !v.videoWidth || v.readyState < 2) return null; const now = performance.now(); if (now - this.lastT < 30) return this.last; this.lastT = now;
+    if (!this.cv) { this.cv = document.createElement('canvas'); this.ctx = this.cv.getContext('2d', { willReadFrequently: true }); }
+    const W = this.W, H = Math.round(W * v.videoHeight / v.videoWidth); this.H = H; if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
+    this.ctx.drawImage(v, 0, 0, W, H); const d = this.ctx.getImageData(0, 0, W, H).data; const cls = new Int8Array(W * H).fill(-1);
+    for (let i = 0, p = 0; i < W * H; i++, p += 4) { const [h, s, l] = this.hue(d[p], d[p + 1], d[p + 2]); if (s < .5 || l < .35) continue; for (let k = 0; k < 4; k++) { let dh = Math.abs(h - this.K[k].h); if (dh > 180) dh = 360 - dh; if (dh < 20) { cls[i] = k; break; } } }
+    // largest connected blob per colour
+    const seen = new Uint8Array(W * H), stack = new Int32Array(W * H); const best = [null, null, null, null];
+    const V = (x, y) => { x = clamp(Math.round(x), 0, W - 1); y = clamp(Math.round(y), 0, H - 1); const q = (y * W + x) * 4; return Math.max(d[q], d[q + 1], d[q + 2]) / 255; };
+    for (let i = 0; i < W * H; i++) { const k = cls[i]; if (k < 0 || seen[i]) continue; let sp = 0, n = 0, sx = 0, sy = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; stack[sp++] = i; seen[i] = 1;
+      while (sp) { const j = stack[--sp]; n++; const x = j % W, y = (j / W) | 0; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x > 0 && !seen[j - 1] && cls[j - 1] === k) { seen[j - 1] = 1; stack[sp++] = j - 1; } if (x < W - 1 && !seen[j + 1] && cls[j + 1] === k) { seen[j + 1] = 1; stack[sp++] = j + 1; } if (y > 0 && !seen[j - W] && cls[j - W] === k) { seen[j - W] = 1; stack[sp++] = j - W; } if (y < H - 1 && !seen[j + W] && cls[j + W] === k) { seen[j + W] = 1; stack[sp++] = j + W; } }
+      if (n >= 4 && CAMT.dbg) CAMT.dbg.push({ k, n, x0, x1, y0, y1 });
+      if (n < 4) continue; const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (bw * bh), asp = bw / bh; if (fill < .5 || asp < .4 || asp > 2.5) continue;
+      // real markers sit in a black frame: most samples just outside the blob must be dark
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ex = bw * .5 + Math.max(1, bw * .26), ey = bh * .5 + Math.max(1, bh * .26); let dark = 0; for (let a = 0; a < 8; a++) { const an = a / 8 * TAU; if (V(cx + Math.cos(an) * ex, cy + Math.sin(an) * ey) < .38) dark++; } if (CAMT.dbg) CAMT.dbg.push({ k, n, fill: +fill.toFixed(2), dark }); if (dark < 5) continue;
+      const sc = n * fill * dark; if (!best[k] || sc > best[k].sc) best[k] = { n, sc, x: sx / n + .5, y: sy / n + .5 }; }
+    const found = best.map((b, k) => b ? { ...b, k } : null).filter(Boolean); let Hm = null;
+    if (found.length === 4) Hm = this.homog(found.map(f => [f.x, f.y]), found.map(f => [this.K[f.k].u, this.K[f.k].v]));
+    else if (found.length === 3) Hm = this.affine(found.map(f => [f.x, f.y]), found.map(f => [this.K[f.k].u, this.K[f.k].v]));
+    const res = { found, n: found.length, W, H, Hm, Hi: Hm ? this.inv3(Hm) : null, aim: null };
+    if (Hm) { const a = this.apply(Hm, W / 2, H / 2); if (a && a[0] > -.3 && a[0] < 1.3 && a[1] > -.3 && a[1] < 1.3) res.aim = { x: a[0], y: a[1] }; }
+    this.last = res; return res;
+  },
+  apply(Hm, x, y) { const w = Hm[6] * x + Hm[7] * y + Hm[8]; if (Math.abs(w) < 1e-9) return null; return [(Hm[0] * x + Hm[1] * y + Hm[2]) / w, (Hm[3] * x + Hm[4] * y + Hm[5]) / w]; },
+  solve(A, b) { const n = b.length; for (let i = 0; i < n; i++) { let m = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]]; if (Math.abs(A[i][i]) < 1e-12) return null; for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } } const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; } return x; },
+  homog(S, D) { const A = [], b = []; for (let i = 0; i < 4; i++) { const [x, y] = S[i], [u, v] = D[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); } const h = this.solve(A, b); return h ? [...h, 1] : null; },
+  affine(S, D) { const A = [], b = []; for (let i = 0; i < 3; i++) { const [x, y] = S[i], [u, v] = D[i]; A.push([x, y, 1, 0, 0, 0]); b.push(u); A.push([0, 0, 0, x, y, 1]); b.push(v); } const h = this.solve(A, b); return h ? [...h, 0, 0, 1] : null; },
+  inv3(m) { const [a, b, c, d, e, f, g, h, i] = m; const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g; const det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null; const k = 1 / det; return [A * k, -(b * i - c * h) * k, (b * f - c * e) * k, B * k, (a * i - c * g) * k, -(a * f - c * d) * k, C * k, -(a * h - b * g) * k, (a * e - b * d) * k]; },
+  // overlay on top of the <video> (object-fit: cover): markers, crosshair, and AR items placed on the tablet plane
+  drawOverlay(c, w, h, items, me, ar) {
+    const T = this.last, v = this.vid; const col = me ? pRGBs(me.col, 50) : '#fff';
+    const map = (x, y) => { if (!v || !v.videoWidth || !T) return [x, y]; const vw = v.videoWidth, vh = v.videoHeight, s = Math.max(w / vw, h / vh); return [x * vw / T.W * s + (w - vw * s) / 2, y * vh / T.H * s + (h - vh * s) / 2]; };
+    if (T) for (const f of T.found) { const [x, y] = map(f.x, f.y); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x - 10, y - 10, 20, 20); }
+    if (T && T.Hi && items) for (const it of items) {
+      const p = this.apply(T.Hi, it.x, it.y), q = this.apply(T.Hi, it.x + (it.r || 50) / 1920, it.y); if (!p || !q) continue; const [x, y] = map(p[0], p[1]), [x2, y2] = map(q[0], q[1]); const rad = Math.max(10, Math.hypot(x2 - x, y2 - y));
+      const bob = Math.sin(performance.now() / 300 + it.id) * rad * .15; c.save(); c.globalAlpha = .35; c.fillStyle = '#000'; c.beginPath(); c.ellipse(x, y + rad * .3, rad * .7, rad * .25, 0, 0, TAU); c.fill(); c.restore();
+      c.font = `${rad * 1.6}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.e || '✨', x, y - rad * .6 + bob);
+    }
+    c.strokeStyle = col; c.lineWidth = 3; const cx = w / 2, cy = h / 2; c.beginPath(); c.arc(cx, cy, 22, 0, TAU); c.moveTo(cx - 34, cy); c.lineTo(cx - 10, cy); c.moveTo(cx + 10, cy); c.lineTo(cx + 34, cy); c.moveTo(cx, cy - 34); c.lineTo(cx, cy - 10); c.moveTo(cx, cy + 10); c.lineTo(cx, cy + 34); c.stroke();
+    const n = T ? T.n : 0; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(8, 8, 150, 24); G.t(c, n >= 3 ? `✓ Tablet erkannt (${n}/4)` : `Ecken suchen … ${n}/4`, 16, 25, 13, n >= 3 ? '#9dffb0' : '#fff');
+  }
+};
+
 
 // ---- main.js ----
 /* ============ Boot ============ */

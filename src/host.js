@@ -110,7 +110,7 @@ const HOST = {
     if (!p) return;
     if (d.t === 'pong') return;
     if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
-    if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
+    if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', src: String(d.src || '').slice(0, 20), t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
     if (d.t !== 'in') return;
     if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); return; }
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
@@ -768,6 +768,7 @@ const HOST = {
     const s = Math.min(cw / LW, ch / LH); const ox = (cw - LW * s) / 2, oy = (ch - LH * s) / 2; const d = this.dpr;
     const sh = this.shakeAmt * 16; c.setTransform(d * s, 0, 0, d * s, d * (ox + rnd(-sh, sh)), d * (oy + rnd(-sh, sh)));
     if (I && I.hud && ms.phase !== 'result') I.hud(c); FX.draw(c);
+    if (I && ms.phase === 'play' && (def.ctrl === 'point' || def.ctrl === 'ar') && (def.ctrl === 'ar' || this.mg.players.some(p => p.pt && p.pt.m === 'cam'))) MG.markers(c);
     if (ms.phase === 'intro') this.drawMGIntro(c, ms, def);
     if (ms.phase === 'count') { G.panel(c, LW / 2 - 330, LH - 150, 660, 84, 6); G.text(c, ms.cd ? 'GLEICH GEHT’S LOS' : 'HANDY IN DIE HAND', LW / 2, LH - 122, 30, INK2, 'center', null); G.t(c, GES.label(def.gest && def.gest[0] || def.ctrl), LW / 2, LH - 86, 20, '#6b6862', 'center', 600); if (ms.cd) G.big(c, ms.cd, ms.t / .9, LW, LH, INK2); }
     if (ms.phase === 'play' && ms.t < 1) G.big(c, 'LOS!', ms.t, LW, LH, INK2);

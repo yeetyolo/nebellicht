@@ -65,10 +65,16 @@ const MG = {
     else if (k === 'box') { this.box(x, y, z, 20 * s, 26 * s, 8 * s, { tint: [.95, .78, .3, 1], ry, ...nc }); this.box(x, y + 10 * s, z + 4.1 * s, 14 * s, 8 * s, .4, { tint: [.85, .25, .2, 1], ry, ...nc }); }
     else if (k === 'milk') { this.box(x, y, z, 10 * s, 20 * s, 10 * s, { tint: [.97, .97, .95, 1], ry, ...nc }); this.box(x, y + 6 * s, z + 5.1 * s, 10 * s, 5 * s, .4, { tint: [.3, .5, .85, 1], ry, ...nc }); R3.draw(PROPS.M.cube, this.m(x, y + 22 * s, z, ry, 10 * s, 4 * s, 7 * s, .0, .7), { tint: [.97, .97, .95, 1], ...nc }); }
   },
+  // camera markers (Duck-Hunt style): 4 coloured squares in the tablet corners; the phone camera finds them and knows where it points
+  MARK: [{ k: 'tl', x: 76, y: 76, c: '#ff00c8' }, { k: 'tr', x: LW - 76, y: 76, c: '#00e5ff' }, { k: 'br', x: LW - 76, y: LH - 76, c: '#ffe600' }, { k: 'bl', x: 76, y: LH - 76, c: '#5dff00' }],
+  markers(c) { for (const m of this.MARK) { c.fillStyle = '#fff'; c.fillRect(m.x - 74, m.y - 74, 148, 148); c.fillStyle = '#000'; c.fillRect(m.x - 70, m.y - 70, 140, 140); c.fillStyle = m.c; c.fillRect(m.x - 34, m.y - 34, 68, 68); } },
+  // css px of the 3D canvas <-> LW space (the 2D overlay is letterboxed to LW x LH)
+  lbox() { const s = Math.min(R3.cw / LW, R3.ch / LH); return { s, ox: (R3.cw - LW * s) / 2, oy: (R3.ch - LH * s) / 2 }; },
+  toPt(cx, cy) { const b = this.lbox(); return { x: (cx - b.ox) / b.s / LW, y: (cy - b.oy) / b.s / LH }; },
   // phone pointer ("Zeiger"): p.pt = {x,y} in 0..1 of the tablet screen
   ptUI(o = {}) { return Object.assign({ type: 'point', k: 'pt' }, o); },
   ptScreen(p) { const q = p.ps || p.pt; return q ? [q.x * LW, q.y * LH] : null; },
-  ptGround(p, y = 0) { const q = p.ps || p.pt; if (!q) return null; return R3.unproject(q.x * R3.cw, q.y * R3.ch, y); },
+  ptGround(p, y = 0) { const q = p.ps || p.pt; if (!q) return null; const b = this.lbox(); return R3.unproject(b.ox + q.x * LW * b.s, b.oy + q.y * LH * b.s, y); },
   // crosshair on the 2D overlay (LW x LH space)
   cursor(c, p, x, y, o = {}) {
     const col = pRGBs(p.col), r = o.r || 26; c.save(); c.translate(x, y); if (p.seat) c.rotate(SEAT_ANG[p.seat]);

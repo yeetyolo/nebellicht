@@ -6,7 +6,7 @@ MG.reg({
   story: 'Das Hit-Institut für angewandtes Rumgezeige. Hier wird gemessen, wie gut dein Handy auf den Bildschirm zeigt. Wissenschaft!',
   howto: 'Halte das Handy wie eine Fernbedienung, die Oberkante zeigt auf das Tablet. Erst kalibrieren: auf das Kreuz zeigen und A drücken (Mitte, oben links, unten rechts). Dann rote Knöpfe treffen, einem Ziel folgen und still halten. Am Ende kommt ein Bericht aufs Handy zum Kopieren.',
   create(players) {
-    const CAL = { c: [.5, .5], tl: [.12, .16], br: [.88, .84] }; const CAL_ORDER = ['c', 'tl', 'br'];
+    const CAL = { c: [.5, .5], tl: [.1, .14], tr: [.9, .14], br: [.9, .86], bl: [.1, .86] }; const CAL_ORDER = ['c', 'tl', 'tr', 'br', 'bl']; const NC = CAL_ORDER.length;
     const SIZES = [95, 75, 60, 48, 38]; let seed = 7; const r01 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const STATIC = []; for (let i = 0; i < 15; i++) { const corner = i % 5 === 4; const x = corner ? (r01() < .5 ? .07 : .93) : .15 + r01() * .7, y = corner ? (r01() < .5 ? .14 : .9) : .2 + r01() * .62; STATIC.push({ x: x * LW, y: y * LH, r: SIZES[i % 5] }); }
     const EDGES = [[.05, .1], [.5, .07], [.95, .1], [.97, .5], [.95, .93], [.5, .95], [.05, .93], [.03, .5]].map(([x, y]) => ({ x: x * LW, y: y * LH, r: 60 }));
@@ -27,7 +27,7 @@ MG.reg({
     function report(o) {
       const s = stats(o), q = o.p.pt || {}; const L = [];
       L.push(`HitOS Ziel-Labor · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} · Build ${BUILD}`);
-      L.push(`Spieler: ${o.p.name} · Modus: ${q.m === 'touch' ? 'TOUCH' : 'ZEIGEN (Gyro)'}${o.calFov ? ` · Kalibriert: ${o.calFov[0]}° breit, ${o.calFov[1]}° hoch` : ' · nicht kalibriert'}`);
+      L.push(`Spieler: ${o.p.name} · Modus: ${q.m === 'touch' ? 'TOUCH' : 'ZEIGEN'} · Sensor: ${q.src || '?'} · Sitz ${['unten', 'rechts', 'oben', 'links'][o.p.seat || 0]}${o.calFov ? ` · Kalibriert: ${o.calFov[0]}° breit, ${o.calFov[1]}° hoch, Restfehler ${o.calErr}` : o.calFail ? ' · Kalibrierung fehlgeschlagen' : ' · nicht kalibriert'}`);
       L.push(`Gerät: ${o.p.ua || '?'} · Tablet ${R3.cw}x${R3.ch}`);
       L.push(`Knöpfe: ${s.n}/${STATIC.length} getroffen · Zeit Ø ${s.tAvg.toFixed(2)} s, Median ${s.tMed.toFixed(2)} s · Fehlklicks ${s.miss}`);
       L.push(`  nach Größe (px Radius → Ø s): ${s.bySize.map(([r, t]) => `${r}→${t == null ? '–' : t.toFixed(2)}`).join(', ')}`);
@@ -50,15 +50,15 @@ MG.reg({
       t: 0, done: false,
       ui(p) {
         const o = P.find(o => o.p === p);
-        if (phase === 'cal') { const st = CAL_ORDER[o.cal]; return MG.ptUI({ k: 'labcal' + o.cal, label: st ? `Kalibrieren ${o.cal + 1}/3: auf das Kreuz zeigen` : 'Kalibriert ✓ Warte …', btn: st ? 'HIER!' : '✓', cal: st || null, calPts: CAL, locked: !st, calMsg: st ? 'Zeigen, still halten, A drücken' : '' }); }
+        if (phase === 'cal') { const st = CAL_ORDER[o.cal]; return MG.ptUI({ k: 'labcal' + o.cal, label: st ? `Kalibrieren ${o.cal + 1}/${NC}: auf das Kreuz zeigen` : 'Kalibriert ✓ Warte …', btn: st ? 'HIER!' : '✓', cal: st || null, calLast: o.cal === NC - 1, calPts: CAL, locked: !st, calMsg: st ? 'Zeigen, still halten, A drücken' : '' }); }
         if (phase === 'report') return { type: 'report', k: 'rep', kick: 'Ziel-Labor', title: 'Dein Messbericht', text: report(o) };
         const lab = { static: 'Rote Knöpfe treffen: zeigen + A', track: 'Dem Ziel folgen (nicht drücken)', hold: 'Auf den Punkt zeigen und STILL halten', edges: 'Ränder und Ecken: zeigen + A' }[phase];
         return MG.ptUI({ k: 'lab' + phase, label: lab, btn: phase === 'track' || phase === 'hold' ? '…' : 'A' });
       },
       input(p, d) {
-        const o = P.find(o => o.p === p); if (d.a === 'caldone') { o.calFov = d.fov; return; }
+        const o = P.find(o => o.p === p); if (d.a === 'caldone') { if (d.fail) o.calFail = true; else { o.calFov = d.fov; o.calErr = d.err; } return; }
         if (d.a !== 'btn') return; const q = raw(o);
-        if (phase === 'cal') { if (o.cal < 3) { o.cal++; Audio.sfx.click(); HOST.pushUI(p); } return; }
+        if (phase === 'cal') { if (o.cal < NC) { o.cal++; Audio.sfx.click(); HOST.pushUI(p); } return; }
         if (phase === 'report') { o.read = true; return; }
         if (!q) return;
         if (phase === 'static' && o.si < STATIC.length) { const tg = STATIC[o.si]; const dd = Math.hypot(q[0] - tg.x, q[1] - tg.y); if (!o.cur) startTarget(o); if (dd <= tg.r) { o.st.push({ t: el - o.cur.t0, r: tg.r, d0: o.cur.d0, path: o.cur.path, off: dd, over: o.cur.over }); o.si++; o.cur = null; Audio.sfx.pop(); vib(p, [25]); if (o.si < STATIC.length) startTarget(o); else { o.done = true; HOST.pushUI(p); } } else { o.misses++; Audio.sfx.tick(); } }
@@ -81,7 +81,7 @@ MG.reg({
           if (phase === 'hold' && pt > 1) { o.hold.xs.push(q[0]); o.hold.ys.push(q[1]); }
           if (phase === 'edges' && o.ei < EDGES.length) { o.et = (o.et || 0) + dt; if (o.et > 6) { o.ei++; o.et = 0; if (o.ei >= EDGES.length) o.done = true; } }
         }
-        const all = P.every(o => o.p.bot ? true : (phase === 'cal' ? o.cal >= 3 : phase === 'report' ? o.read : o.done));
+        const all = P.every(o => o.p.bot ? true : (phase === 'cal' ? o.cal >= NC : phase === 'report' ? o.read : o.done));
         if (phase === 'cal' && (all || pt > PH.cal)) go('static');
         else if (phase === 'static' && (P.every(o => o.si >= STATIC.length) || pt > PH.static)) go('track');
         else if (phase === 'track' && pt > PH.track) go('hold');
@@ -98,7 +98,7 @@ MG.reg({
         const title = { cal: 'KALIBRIEREN', static: 'ROTE KNÖPFE', track: 'FOLGEN', hold: 'STILL HALTEN', edges: 'RÄNDER', report: 'BERICHT' }[phase];
         G.panel(c, LW / 2 - 230, 16, 460, 52, 4); G.text(c, title, LW / 2, 44, 30, '#1c1b1a', 'center', null);
         const btn = (x, y, r, col, label, on) => { c.save(); c.translate(x, y); c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, r * .25, r * 1.05, r * .9, 0, 0, TAU); c.fill(); c.fillStyle = on ? '#ff6b6b' : '#d9343f'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.lineWidth = 4; c.strokeStyle = col; c.stroke(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(-r * .3, -r * .3, r * .3, 0, TAU); c.fill(); if (label) G.t(c, label, 0, 6, Math.max(14, r * .45), '#fff', 'center', 700); c.restore(); };
-        if (phase === 'cal') { P.forEach((o, i) => { const st = CAL_ORDER[o.cal]; if (!st) return; const [x, y] = [CAL[st][0] * LW, CAL[st][1] * LH]; c.strokeStyle = pRGBs(o.p.col); c.lineWidth = 6; c.beginPath(); c.moveTo(x - 60, y); c.lineTo(x + 60, y); c.moveTo(x, y - 60); c.lineTo(x, y + 60); c.stroke(); c.beginPath(); c.arc(x, y, 30 + i * 8, 0, TAU); c.stroke(); }); G.t(c, 'Auf das Kreuz zeigen und A drücken · Mitte → oben links → unten rechts', LW / 2, LH - 40, 22, '#1c1b1a', 'center'); }
+        if (phase === 'cal') { P.forEach((o, i) => { const st = CAL_ORDER[o.cal]; if (!st) return; const [x, y] = [CAL[st][0] * LW, CAL[st][1] * LH]; c.strokeStyle = pRGBs(o.p.col); c.lineWidth = 6; c.beginPath(); c.moveTo(x - 60, y); c.lineTo(x + 60, y); c.moveTo(x, y - 60); c.lineTo(x, y + 60); c.stroke(); c.beginPath(); c.arc(x, y, 30 + i * 8, 0, TAU); c.stroke(); }); G.t(c, 'Auf das Kreuz zeigen, still halten, A drücken · Mitte, dann die vier Ecken', LW / 2, LH - 40, 22, '#1c1b1a', 'center'); }
         if (phase === 'static') P.forEach(o => { const tg = STATIC[o.si]; if (tg) { const q = raw(o); btn(tg.x, tg.y, tg.r, pRGBs(o.p.col), `${o.si + 1}`, q && Math.hypot(q[0] - tg.x, q[1] - tg.y) < tg.r); } });
         if (phase === 'track') { const [x, y] = tPos(I.t); btn(x, y, 70, '#1c1b1a', '', false); }
         if (phase === 'hold') { c.fillStyle = '#d9343f'; c.beginPath(); c.arc(LW / 2, LH / 2, 14, 0, TAU); c.fill(); c.strokeStyle = 'rgba(28,27,26,.3)'; c.lineWidth = 2; for (const r of [40, 80, 120]) { c.beginPath(); c.arc(LW / 2, LH / 2, r, 0, TAU); c.stroke(); } G.t(c, `${Math.max(0, PH.hold - pt).toFixed(1)} s`, LW / 2, LH / 2 + 160, 30, '#1c1b1a', 'center'); }
@@ -142,7 +142,7 @@ MG.reg({
       input(p, d) { if (d.a !== 'btn') return; strike(P.find(o => o.p === p)); },
       botTick(p, dt) {
         const o = P.find(o => o.p === p); o.bg = o.bg || { x: rnd(-RX * .7, RX * .7), z: rnd(-RZ * .7, RZ * .7), t: rnd(4, 9) }; o.bg.t -= dt; if (o.bg.t <= 0) o.bg = null;
-        const g = o.bg || { x: o.bx, z: o.bz }; const [sx, sy] = R3.project(g.x, 0, g.z); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, sx / R3.cw, Math.min(1, dt * 3)); q.y = lerp(q.y, sy / R3.ch, Math.min(1, dt * 3));
+        const g = o.bg || { x: o.bx, z: o.bz }; const [sx, sy] = R3.project(g.x, 0, g.z); const tp = MG.toPt(sx, sy); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, tp.x, Math.min(1, dt * 3)); q.y = lerp(q.y, tp.y, Math.min(1, dt * 3));
         if (o.fish && o.fish.ph === 'bite') { o.rx = (o.rx ?? rnd(.18, .5)) - dt; if (o.rx <= 0) { o.rx = null; strike(o); } } else o.rx = null;
       },
       update(dt) {
@@ -200,6 +200,103 @@ MG.reg({
           if (!o.onW) { const q = MG.ptScreen(o.p); if (q) MG.cursor(c, o.p, q[0], q[1], { r: 18 }); }
           const [lx, ly] = R3.project(o.sx, 160, o.sz); MG.label(c, o.p, lx * s, ly * s, o.scare > 0 ? 'verscheucht' : '');
         }
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Geisterdosen (AR: look at the tablet through the phone camera; the cans only exist on your phone) ---------- */
+MG.reg({
+  id: 'ghost', name: 'Geisterdosen', icon: '👻', tag: 'AR · Durch die Handykamera schauen', minP: 1, ctrl: 'ar', gest: ['ar'],
+  story: 'Auf dem Hitplatz spuken Pfanddosen. Man sieht sie nicht. Außer durch eine Handykamera. Die Wissenschaft ist sich uneinig, die Pfandautomaten nicht.',
+  howto: 'Richte die Handykamera auf das Tablet, so dass die vier farbigen Ecken im Bild sind. Auf deinem Handy erscheinen Dinge, die auf dem Tablet unsichtbar sind. Fadenkreuz drauf, aufs Handy tippen = einsammeln. Dose +1, goldene Dose +3, Ratte −2. Wer zuerst kommt, sammelt zuerst.',
+  create(players) {
+    const DUR = 60; const n = players.length; let id = 0, el = 0;
+    const KIND = [['can', '🥫', 1, 55], ['can', '🥫', 1, 55], ['can', '🥫', 1, 55], ['gold', '🏆', 3, 45], ['rat', '🐀', -2, 55], ['bottle', '🍾', 2, 50]];
+    const items = []; const spawn = () => { const k = pick(KIND); items.push({ id: id++, k: k[0], e: k[1], v: k[2], r: k[3], x: rnd(.14, .86), y: rnd(.18, .84), t: 0, vx: k[0] === 'rat' ? rnd(-.05, .05) : 0, vy: k[0] === 'rat' ? rnd(-.04, .04) : 0 }); };
+    for (let k = 0; k < 6 + n; k++) spawn();
+    const P = players.map(p => ({ p, pts: 0, got: 0 })); const pops = [];
+    let ver = 0, lastPush = 0; const push = () => { ver++; players.forEach(p => HOST.pushUI(p)); };
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'ar', k: 'ghost', label: `${o.pts} Punkte`, sub: 'Fadenkreuz auf eine Geisterdose, dann tippen', items: items.map(it => ({ id: it.id, e: it.e, x: +it.x.toFixed(4), y: +it.y.toFixed(4), r: it.r })), v: ver }; },
+      input(p, d) {
+        if (d.a !== 'btn') return; const o = P.find(o => o.p === p); const q = p.pt; if (!q || !q.on) { Audio.sfx.tick(); return; }
+        const hit = items.filter(it => Math.hypot((it.x - q.x) * LW, (it.y - q.y) * LH) < it.r + 30).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0];
+        if (!hit) { Audio.sfx.tick(); return; } items.splice(items.indexOf(hit), 1); spawn(); o.pts += hit.v; o.got++; pops.push({ x: hit.x * LW, y: hit.y * LH, e: hit.e, v: hit.v, p, t: 0 });
+        Audio.sfx[hit.v < 0 ? 'bad' : hit.k === 'gold' ? 'star' : 'coin'](); vib(p, hit.v < 0 ? [250] : [40, 30, 60]); push();
+      },
+      botTick(p, dt) { const o = P.find(o => o.p === p); o.bt = (o.bt || rnd(1, 3)) - dt; const g = o.goal && items.includes(o.goal) ? o.goal : (o.goal = pick(items.filter(it => it.k !== 'rat'))); const q = p.pt || (p.pt = { x: .5, y: .5, on: true, m: 'cam' }); q.on = true; q.x = lerp(q.x, g.x, Math.min(1, dt * 2)); q.y = lerp(q.y, g.y, Math.min(1, dt * 2)); if (o.bt <= 0) { o.bt = rnd(1.2, 3); I.input(p, { a: 'btn' }); } },
+      update(dt) {
+        I.t += dt; el += dt; let moved = false;
+        for (const it of items) { it.t += dt; if (it.vx || it.vy) { it.x += it.vx * dt; it.y += it.vy * dt; if (it.x < .1 || it.x > .9) it.vx *= -1; if (it.y < .15 || it.y > .85) it.vy *= -1; moved = true; } }
+        if (moved && I.t - lastPush > .25) { lastPush = I.t; push(); }
+        for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > 1.2) pops.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.got} gefangen`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'ghost', label: 'Geisterdosen (Punkte)', v: best.pts, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); MG.box(0, -10, 0, 2600, 10, 1500, { t: .86 });
+        for (let x = -900; x <= 900; x += 150) MG.box(x, 0, 0, 3, .6, 1400, { t: .76, noCast: true }); for (let z = -500; z <= 500; z += 150) MG.box(0, 0, z, 2400, .6, 3, { t: .76, noCast: true });
+        R3.draw(PROPS.M.cyl, MG.m(0, 0, 0, 0, 120, 8, 120), { t: .8 }); MG.cyl(0, 8, 0, 18, 60, { t: .7 });
+        for (const [x, z] of [[-700, -330], [690, 320], [-640, 340], [720, -300]]) { MG.cyl(x, 0, z, 10, 40, { t: .6 }); MG.ball(x, 70, z, 60, { tint: [.82, .86, .78, 1] }); }
+        return MG.env(cam, [], { sunDir: [-.3, -1, -.3] });
+      },
+      hud(c) {
+        MG.chips(c, players, p => `${P.find(o => o.p === p).pts} P`); MG.timer(c, DUR - el, DUR);
+        for (const p of players) { const q = MG.ptScreen(p); if (q && p.pt && p.pt.on) MG.cursor(c, p, q[0], q[1], { r: 20, hint: false }); }
+        for (const q of pops) { c.globalAlpha = 1 - q.t / 1.2; c.font = '56px serif'; c.textAlign = 'center'; c.fillText(q.e, q.x, q.y - q.t * 80); G.text(c, (q.v > 0 ? '+' : '') + q.v + ' ' + q.p.name, q.x, q.y + 40 - q.t * 80, 26, q.v > 0 ? '#1c1b1a' : '#d9343f', 'center', 'rgba(255,255,255,.9)'); c.globalAlpha = 1; }
+        G.t(c, 'Hier ist nichts zu sehen. Schau durch dein Handy. 📷', LW / 2, LH - 36, 22, '#6b6862', 'center');
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Tauben-Safari (Duck-Hunt style: pigeons cross the tablet, aim with camera / pointer, snap a photo) ---------- */
+MG.reg({
+  id: 'safari', name: 'Tauben-Safari', icon: '📸', tag: 'Zielen · Knipsen · wie Duck Hunt', minP: 2, ctrl: 'point', gest: ['point'],
+  story: 'Der Hit-Bote sucht das Taubenfoto des Jahres. Über den Tisch fliegen Tauben, eine goldene und leider auch Möwen. Möwen will keiner sehen.',
+  howto: 'Am besten mit 📷 KAMERA: Handy aufs Tablet richten, Fadenkreuz auf eine Taube, A = Foto. Geht auch mit ZEIGEN oder TOUCH. Taube +1, goldene Taube +3, Möwe −1. Nach drei Fotos kurz Film wechseln.',
+  create(players) {
+    const DUR = 50, W = 1900, D = 1060; const n = players.length; let el = 0, id = 0;
+    const birds = []; const spawn = () => { const side = irnd(0, 3); const k = Math.random() < .1 ? 'gold' : Math.random() < .2 ? 'gull' : 'pigeon'; let x, z, a; if (side === 0) { x = -W / 2 - 60; z = rnd(-D / 3, D / 3); a = Math.PI / 2 + rnd(-.5, .5); } else if (side === 1) { x = W / 2 + 60; z = rnd(-D / 3, D / 3); a = -Math.PI / 2 + rnd(-.5, .5); } else if (side === 2) { z = -D / 2 - 60; x = rnd(-W / 3, W / 3); a = rnd(-.5, .5); } else { z = D / 2 + 60; x = rnd(-W / 3, W / 3); a = Math.PI + rnd(-.5, .5); } birds.push({ id: id++, k, x, z, a, sp: k === 'gold' ? 420 : rnd(220, 330), t: rnd(10), wob: rnd(TAU) }); };
+    for (let k = 0; k < 4 + n; k++) spawn();
+    const P = players.map(p => ({ p, pts: 0, film: 3, rl: 0, flash: 0, shots: 0, hits: 0 })); const pops = [];
+    const scr = b => { const [x, y] = R3.project(b.x, 60, b.z); const tp = MG.toPt(x, y); return [tp.x * LW, tp.y * LH]; };
+    function snap(o) {
+      if (o.rl > 0) return; const q = MG.ptScreen(o.p); if (!q || !(o.p.pt && o.p.pt.on)) return; o.film--; o.shots++; o.flash = .15; Audio.sfx.click(); if (o.film <= 0) { o.rl = .9; HOST.pushUI(o.p); }
+      const hit = birds.map(b => ({ b, d: Math.hypot(scr(b)[0] - q[0], scr(b)[1] - q[1]) })).filter(h => h.d < 70).sort((a, b) => a.d - b.d)[0]; if (!hit) return;
+      const v = hit.b.k === 'gold' ? 3 : hit.b.k === 'gull' ? -1 : 1; o.pts += v; o.hits++; const [x, y] = scr(hit.b); pops.push({ x, y, v, p: o.p, t: 0 }); birds.splice(birds.indexOf(hit.b), 1); spawn(); Audio.sfx[v < 0 ? 'bad' : v > 1 ? 'star' : 'ding'](); vib(o.p, v < 0 ? [200] : [40, 30, 40]);
+    }
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return MG.ptUI({ k: 'saf' + (o.rl > 0 ? 'r' : ''), label: o.rl > 0 ? 'Film wechseln …' : `📸 ${'●'.repeat(o.film)} · ${o.pts} Punkte`, btn: o.rl > 0 ? '…' : '📸', locked: o.rl > 0 }); },
+      input(p, d) { if (d.a === 'btn') snap(P.find(o => o.p === p)); },
+      botTick(p, dt) { const o = P.find(o => o.p === p); const g = o.goal && birds.includes(o.goal) ? o.goal : (o.goal = pick(birds.filter(b => b.k !== 'gull'))); if (!g) return; const [gx, gy] = scr(g); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, gx / LW, Math.min(1, dt * 4)); q.y = lerp(q.y, gy / LH, Math.min(1, dt * 4)); o.bt = (o.bt || .8) - dt; if (o.bt <= 0 && Math.hypot(q.x * LW - gx, q.y * LH - gy) < 40) { o.bt = rnd(.4, 1.2); snap(o); } },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const o of P) { o.flash -= dt; if (o.rl > 0) { o.rl -= dt; if (o.rl <= 0) { o.film = 3; HOST.pushUI(o.p); } } }
+        for (const b of birds) { b.t += dt; b.a += Math.sin(b.t * 1.3 + b.wob) * dt * .6; b.x += Math.sin(b.a) * b.sp * dt; b.z += Math.cos(b.a) * b.sp * dt; }
+        for (let k = birds.length - 1; k >= 0; k--) { const b = birds[k]; if (Math.abs(b.x) > W / 2 + 200 || Math.abs(b.z) > D / 2 + 200) { birds.splice(k, 1); spawn(); } }
+        for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > 1) pops.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.hits}/${o.shots} Fotos`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'safari', label: 'Tauben-Safari (Punkte)', v: best.pts, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); MG.box(0, -10, 0, 2600, 10, 1500, { tint: [.8, .84, .76, 1] });
+        for (let k = 0; k < 12; k++) { const x = ((k * 433) % 1700) - 850, z = ((k * 257) % 900) - 450; MG.cyl(x, 0, z, 10, 50, { t: .6 }); MG.ball(x, 90, z, 70 + (k % 3) * 15, { tint: [.78, .84, .74, 1] }); }
+        for (const b of birds) { const fl = Math.sin(b.t * 18) * .7; const tint = b.k === 'gold' ? [1, .8, .25, 1] : b.k === 'gull' ? [.98, .98, .97, 1] : [.62, .64, .7, 1]; const S = b.k === 'gull' ? 1.6 : 1.3; const y = 160;
+          R3.draw(PROPS.M.sphere, MG.m(b.x, y, b.z, b.a, 16 * S, 13 * S, 26 * S), { tint, emis: b.k === 'gold' ? [.4, .3, .05] : null }); MG.ball(b.x + Math.sin(b.a) * 24 * S, y + 6, b.z + Math.cos(b.a) * 24 * S, 10 * S, { tint: b.k === 'gull' ? [.98, .98, .97, 1] : [.5, .52, .58, 1] });
+          for (const sd of [-1, 1]) R3.draw(PROPS.M.cube, MG.m(b.x + Math.cos(b.a) * sd * 24 * S, y + 4, b.z - Math.sin(b.a) * sd * 24 * S, b.a, 30 * S, 3, 18 * S, 0, sd * fl), { tint: b.k === 'gull' ? [.85, .86, .88, 1] : tint });
+          R3.draw(PROPS.M.cyl, MG.m(b.x + 60, 1, b.z + 40, 0, 20 * S, 1, 26 * S), { tint: [.55, .58, .52, 1], noCast: true }); }
+        return MG.env(cam, [], { sunDir: [-.3, -1, -.2] });
+      },
+      hud(c) {
+        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.pts} P · ${'●'.repeat(Math.max(0, o.film))}`; }); MG.timer(c, DUR - el, DUR);
+        for (const o of P) { const q = MG.ptScreen(o.p); if (q && o.p.pt && o.p.pt.on) MG.cursor(c, o.p, q[0], q[1], { r: 30, fire: o.flash > 0, hint: false }); if (o.flash > 0 && q) { c.fillStyle = `rgba(255,255,255,${o.flash * 3})`; c.beginPath(); c.arc(q[0], q[1], 90, 0, TAU); c.fill(); } }
+        for (const q of pops) G.text(c, (q.v > 0 ? '+' : '') + q.v, q.x, q.y - q.t * 70, 40, q.v > 0 ? '#1c1b1a' : '#d9343f', 'center', 'rgba(255,255,255,.9)');
       }
     };
     return I;

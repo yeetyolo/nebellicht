@@ -34,7 +34,8 @@ const CTRL = {
     const M = this.mot; if (M.asked && !(force && !M.gOk)) return; if (M.listening && !force) return; M.asked = true;
     try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
     try { if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (e) { }
-    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
+    if (!M.rosTried) { M.rosTried = true; try { if (typeof RelativeOrientationSensor !== 'undefined') { const S = new RelativeOrientationSensor({ frequency: 60, referenceFrame: 'device' }); S.addEventListener('reading', () => { const q = S.quaternion; if (!q) return; const [x, y, z, w] = q; const vx = 2 * (x * y - w * z), vy = 1 - 2 * (x * x + z * z), vz = 2 * (y * z + w * x); M.oa = Math.atan2(-vx, vy) * 180 / Math.PI; M.ob = Math.asin(clamp(vz, -1, 1)) * 180 / Math.PI; M.oOk = true; M.ot = performance.now(); M.src = 'gyro-fusion'; M.rosT = M.ot; }); S.addEventListener('error', () => { M.rosT = 0; }); S.start(); } } catch (e) { } }
+    if (!M.oriOn) { M.oriOn = true; window.addEventListener('deviceorientation', e => { if (e.alpha == null && e.beta == null) return; if (M.rosT && performance.now() - M.rosT < 300) return; M.src = e.absolute ? 'orientation-abs' : 'orientation'; M.oOk = true; M.oa = e.alpha || 0; M.ob = e.beta || 0; M.og = e.gamma || 0; M.ot = performance.now(); }); }
     if (M.listening) return; M.listening = true;
     window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); const rr = e.rotationRate; if (rr) { M.rb = rr.beta || 0; M.rg = rr.gamma || 0; M.ra = rr.alpha || 0; } this.onShake(M); });
     this.wake();
@@ -56,7 +57,7 @@ const CTRL = {
   /* ---------- render ---------- */
   render(prev) {
     const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k;
-    if (same && ['pad', 'aim', 'roll', 'point', 'tilt'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
+    if (same && ['pad', 'aim', 'roll', 'point', 'tilt', 'ar'].includes(u.type) && this.root.querySelector('.ph-body')) { this.update(u, prev); return; }
     if (same && u.type === 'creator' && this.root.querySelector('.creator')) { this.updCreator(); return; }
     this.teardown(); const col = this.me ? pRGBs(this.me.col) : '#f2efe8'; this.root.style.setProperty('--pc', col);
     let h = '';
@@ -76,6 +77,7 @@ const CTRL = {
       case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle${u.dosen ? ` · +${u.dosen} 🥫` : ''}</h2>` : ''}`; break;
       case 'pad': h = this.padHtml(u); break;
       case 'point': h = this.pointHtml(u); break;
+      case 'ar': h = this.arHtml(u); break;
       case 'tilt': h = this.tiltHtml(u); break;
       case 'report': h = `<div class="kick">${esc(u.kick || 'Bericht')}</div><h2>${esc(u.title || '')}</h2><pre class="report" id="rep">${esc(u.text || '')}</pre><button class="bigbtn" id="repcp">📋 Bericht kopieren</button><p class="kick center">Kopieren und Claude in den Chat einfügen.</p>`; break;
       case 'touch': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="tray tpad" id="tpad"><canvas id="tpc"></canvas><div class="hint">${esc(u.hint || 'Finger drauflassen und bewegen')}</div></div>`; break;
@@ -93,7 +95,7 @@ const CTRL = {
     this.root.innerHTML = this.bar() + `<div class="ph-body">${h}</div>`;
     this.bind(u);
   },
-  teardown() { this.dice = null; this.preview = false; this.gestOn = false; const cv = document.getElementById('gl'); if (cv && cv.parentElement !== document.body) { cv.style.display = 'none'; document.body.appendChild(cv); } this.ax = { x: 0, y: 0, f: 0, b: 0 }; },
+  teardown() { if (typeof CAMT !== 'undefined' && !(this.ui && (this.ui.type === 'point' || this.ui.type === 'ar'))) CAMT.stop(); this.dice = null; this.preview = false; this.gestOn = false; const cv = document.getElementById('gl'); if (cv && cv.parentElement !== document.body) { cv.style.display = 'none'; document.body.appendChild(cv); } this.ax = { x: 0, y: 0, f: 0, b: 0 }; },
   bind(u) {
     const R = this.root; const on = (sel, fn) => R.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => { e.preventDefault(); fn(el); }));
     on('[data-act="roll"]', () => this.send('roll_req'));
@@ -115,6 +117,7 @@ const CTRL = {
     if (u.type === 'tap') { const b = document.getElementById('tapb'); b.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.send('tap'); this.flashBtn(); }); }
     if (u.type === 'aim') this.bindAim(u);
     if (u.type === 'point') this.bindPoint(u);
+    if (u.type === 'ar') this.bindAR(u);
     if (u.type === 'tilt') this.bindTilt(u);
     if (u.type === 'report') { const b = document.getElementById('repcp'); b.onclick = async () => { const tx = u.text || ''; try { await navigator.clipboard.writeText(tx); b.textContent = '✓ Kopiert'; } catch (e) { const r = document.createRange(); r.selectNodeContents(document.getElementById('rep')); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); b.textContent = 'Markiert – jetzt kopieren'; } }; }
     if (u.type === 'mgintro') { this.gestOn = true; this.gestT = 0; }
@@ -126,6 +129,7 @@ const CTRL = {
     if (u.type === 'aim') this.aimLocked = u.locked;
     if (u.type === 'point') { const b = document.getElementById('ptA'); if (b) { b.disabled = !!u.locked; b.textContent = u.btn || 'A'; } const c = document.getElementById('ptcal'); if (c) c.textContent = u.calMsg || ''; }
     if (u.type === 'tilt') { const b = document.getElementById('tlA'); if (b) b.disabled = !!u.locked; }
+    if (u.type === 'ar' || u.type === 'point') { this.arItems = u.items || []; const sb = document.getElementById('arsub'); if (sb && u.sub) sb.textContent = u.sub; }
   },
   /* ---------- pointer: aim the phone at the tablet screen like a remote ---------- */
   // pointer mapping: tablet offset from centre = M · (yaw, pitch) offset. Default depends on the seat; 3-point calibration solves M exactly.
@@ -133,54 +137,85 @@ const CTRL = {
   ptMode() { return store.get('ptmode', 'gyro'); },
   wrap(d) { return ((d + 540) % 360) - 180; },
   pointHtml(u) {
-    const touch = this.ptMode() === 'touch';
-    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="ptz"><canvas id="ptc"></canvas><div class="hint" id="pthint">${touch ? 'Finger = Zeiger auf dem Tablet' : 'Handy wie eine Fernbedienung auf das Tablet richten'}</div></div>
+    const m = this.ptMode(), cam = m === 'cam', touch = m === 'touch';
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz ${cam ? 'camz' : ''}" id="ptz">${cam ? '<video id="ptv" playsinline muted autoplay></video>' : ''}<canvas id="ptc"></canvas><div class="hint" id="pthint">${cam ? 'Kamera auf das Tablet richten, alle 4 farbigen Ecken ins Bild' : touch ? 'Finger = Zeiger auf dem Tablet' : 'Handy wie eine Fernbedienung auf das Tablet richten'}</div></div>
       <p class="kick center" id="ptcal">${esc(u.calMsg || '')}</p>
       <div class="ptrow"><button class="tapbtn" id="ptA" ${u.locked ? 'disabled' : ''}>${esc(u.btn || 'A')}</button></div>
-      <div class="steersw"><button data-ptm="gyro" class="${touch ? '' : 'on'}">ZEIGEN</button><button data-ptm="touch" class="${touch ? 'on' : ''}">TOUCH</button>${touch ? '' : '<button data-ptm="center">⌖ MITTE</button>'}</div>
-      <p class="kick center">${touch ? 'Ohne Bewegungssensor: das Feld ist der Bildschirm.' : 'Auf die Bildschirmmitte zeigen und ⌖ MITTE tippen, falls der Zeiger daneben liegt.'}</p>`;
+      <div class="steersw"><button data-ptm="cam" class="${cam ? 'on' : ''}">📷 KAMERA</button><button data-ptm="gyro" class="${m === 'gyro' ? 'on' : ''}">ZEIGEN</button><button data-ptm="touch" class="${touch ? 'on' : ''}">TOUCH</button>${m === 'gyro' ? '<button data-ptm="center">⌖ MITTE</button>' : ''}</div>
+      <p class="kick center">${cam ? 'Am genauesten: Die Kamera sieht die Ecken-Marker und weiß, wohin du zielst. Das Fadenkreuz ist die Bildmitte.' : touch ? 'Ohne Sensor: das Feld ist der Bildschirm.' : 'Auf die Bildschirmmitte zeigen und ⌖ MITTE tippen, falls der Zeiger daneben liegt.'}</p>`;
   },
   bindPoint(u) {
     const z = document.getElementById('ptz'), cv = document.getElementById('ptc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
-    const M = this.mot; const touch = this.ptMode() === 'touch'; if (!touch) this.askMotion(true);
-    const P = this.pt = { x: .5, y: .5, sx: .5, sy: .5, on: false, hold: false, touchPos: null, lastSend: 0, lastRaw: null };
-    this.root.querySelectorAll('[data-ptm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const v = b.dataset.ptm; if (v === 'center') { this.ptCenter(); this.vib([20, 30, 20]); return; } store.set('ptmode', v); if (v === 'gyro') this.askMotion(true); this.vib(10); this.render(null); }));
+    const M = this.mot; const mode = this.ptMode(), touch = mode === 'touch', cam = mode === 'cam'; if (mode === 'gyro') this.askMotion(true);
+    const P = this.pt = { x: .5, y: .5, sx: .5, sy: .5, on: false, hold: false, touchPos: null, lastSend: 0, lastRaw: null, cam };
+    if (cam) CAMT.start(document.getElementById('ptv')).then(ok => { if (!ok) { const h = document.getElementById('pthint'); if (h) h.textContent = 'Kamera nicht erlaubt → ZEIGEN oder TOUCH'; } });
+    this.root.querySelectorAll('[data-ptm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const v = b.dataset.ptm; if (v === 'center') { this.ptCenter(); this.vib([20, 30, 20]); return; } store.set('ptmode', v); CAMT.stop(); if (v === 'gyro') this.askMotion(true); this.vib(10); this.render(null); }));
     const A = document.getElementById('ptA');
-    const dn = e => { e.preventDefault(); if (this.ui.locked) return; P.hold = true; A.classList.add('on'); if (this.ui.cal) this.ptCalStep(this.ui.cal); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy }); this.vib(12); };
+    const dn = e => { e.preventDefault(); if (this.ui.locked) return; P.hold = true; A.classList.add('on'); if (this.ui.cal && mode === 'gyro') this.ptCalStep(this.ui.cal); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy }); this.vib(12); if (cam) P.flash = performance.now(); };
     const up = () => { if (!P.hold) return; P.hold = false; A.classList.remove('on'); this.net.send({ t: 'in', a: 'btnup', b: 'A', k: this.ui.k }); };
     A.addEventListener('pointerdown', dn); A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); A.addEventListener('pointerleave', up);
+    if (cam) z.addEventListener('pointerdown', dn);
     if (touch) {
       const set = e => { const b = z.getBoundingClientRect(); P.touchPos = { x: clamp((e.clientX - b.left) / b.width, 0, 1), y: clamp((e.clientY - b.top) / b.height, 0, 1) }; };
       z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (P.touchPos) set(e); });
       const u2 = () => { P.touchPos = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
     }
     const loop = () => {
-      if (!document.body.contains(cv) || this.pt !== P) return; const now = performance.now(); let raw = null;
+      if (!document.body.contains(cv) || this.pt !== P) { if (cam && !(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); let raw = null;
       if (touch) { if (P.touchPos) { raw = P.touchPos; P.on = true; } else P.on = false; }
+      else if (cam) { const T = CAMT.track(); if (T && T.aim) { raw = T.aim; P.on = true; } else P.on = false; }
       else if (M.oOk && now - (M.ot || 0) < 500) { const C = this.ptCal(); if (!C.set) { this.ptCenter(); } const K = this.ptCal(); const du = this.wrap(M.oa - K.a0), db = M.ob - K.b0; raw = { x: .5 + K.M[0] * du + K.M[1] * db, y: .5 + K.M[2] * du + K.M[3] * db }; P.on = true; }
       else P.on = false;
-      if (raw) { const sp = P.lastRaw ? Math.hypot(raw.x - P.lastRaw.x, raw.y - P.lastRaw.y) : 1; const a = clamp(.18 + sp * 14, .18, .85); P.sx = lerp(P.sx, raw.x, a); P.sy = lerp(P.sy, raw.y, a); P.lastRaw = raw; }
-      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: touch ? 'touch' : 'gyro', hold: P.hold }); }
-      // phone mini-view of the tablet screen
-      const w = r.width, h = r.height; c.clearRect(0, 0, w, h); const sw = Math.min(w - 20, (h - 20) * 16 / 9), sh = sw * 9 / 16, ox = (w - sw) / 2, oy = (h - sh) / 2;
-      c.strokeStyle = 'rgba(28,27,26,.5)'; c.lineWidth = 2; c.strokeRect(ox, oy, sw, sh); c.setLineDash([3, 5]); c.beginPath(); c.moveTo(ox + sw / 2, oy); c.lineTo(ox + sw / 2, oy + sh); c.moveTo(ox, oy + sh / 2); c.lineTo(ox + sw, oy + sh / 2); c.stroke(); c.setLineDash([]);
-      const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; const px = ox + clamp(P.sx, -.05, 1.05) * sw, py = oy + clamp(P.sy, -.05, 1.05) * sh;
-      c.fillStyle = P.on ? col : 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(px, py, P.hold ? 14 : 10, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.stroke();
-      if (!P.on) G.t(c, touch ? 'Finger aufs Feld' : (M.oOk ? 'Sensor schläft …' : 'Kein Bewegungssensor? → TOUCH'), w / 2, h - 14, 13, '#6b6862', 'center');
+      if (raw) { if (touch) { P.sx = lerp(P.sx, raw.x, .6); P.sy = lerp(P.sy, raw.y, .6); } else { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), raw.x, dt, cam ? 1.5 : .9); P.sy = this.euro(P.fy || (P.fy = {}), raw.y, dt, cam ? 1.5 : .9); } P.lastRaw = raw; }
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: mode, hold: P.hold, src: cam ? 'cam' : touch ? 'touch' : (M.src || '?') }); }
+      const w = r.width, h = r.height; c.clearRect(0, 0, w, h);
+      if (cam) { CAMT.drawOverlay(c, w, h, this.ui && this.ui.items, this.me); if (P.flash && now - P.flash < 120) { c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(0, 0, w, h); } }
+      else {
+        const sw = Math.min(w - 20, (h - 20) * 16 / 9), sh = sw * 9 / 16, ox = (w - sw) / 2, oy = (h - sh) / 2;
+        c.strokeStyle = 'rgba(28,27,26,.5)'; c.lineWidth = 2; c.strokeRect(ox, oy, sw, sh); c.setLineDash([3, 5]); c.beginPath(); c.moveTo(ox + sw / 2, oy); c.lineTo(ox + sw / 2, oy + sh); c.moveTo(ox, oy + sh / 2); c.lineTo(ox + sw, oy + sh / 2); c.stroke(); c.setLineDash([]);
+        const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; const px = ox + clamp(P.sx, -.05, 1.05) * sw, py = oy + clamp(P.sy, -.05, 1.05) * sh;
+        c.fillStyle = P.on ? col : 'rgba(0,0,0,.2)'; c.beginPath(); c.arc(px, py, P.hold ? 14 : 10, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.stroke();
+        if (!P.on) G.t(c, touch ? 'Finger aufs Feld' : (M.oOk ? 'Sensor schläft …' : 'Kein Bewegungssensor? → KAMERA oder TOUCH'), w / 2, h - 14, 13, '#6b6862', 'center');
+      }
       requestAnimationFrame(loop);
     };
     loop();
   },
+  /* ---------- AR: look at the tablet through the camera, see things only your phone shows ---------- */
+  arHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray camz arz" id="arz"><video id="arv" playsinline muted autoplay></video><canvas id="arc"></canvas><div class="hint" id="arhint">Kamera auf das Tablet richten</div></div><p class="kick center" id="arsub">${esc(u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen')}</p>`; },
+  bindAR(u) {
+    const z = document.getElementById('arz'), cv = document.getElementById('arc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: true }; this.arItems = u.items || [];
+    CAMT.start(document.getElementById('arv')).then(ok => { if (!ok) { const h = document.getElementById('arhint'); if (h) h.textContent = 'Kamera nicht erlaubt. Bitte im Browser erlauben und neu laden.'; } });
+    z.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    const loop = () => {
+      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); const T = CAMT.track();
+      if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false;
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: 'cam', src: 'cam' }); }
+      c.clearRect(0, 0, r.width, r.height); CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true); if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  },
+  // One-Euro filter: strong smoothing when the pointer rests, little lag when it moves fast
+  euro(F, x, dt, minC = .9, beta = 6, dC = 1.2) {
+    const al = c => { const r = 2 * Math.PI * c * dt; return r / (r + 1); };
+    if (F.x == null) { F.x = x; F.dx = 0; return x; }
+    const dx = (x - F.x) / dt; F.dx = F.dx + al(dC) * (dx - F.dx); const c = minC + beta * Math.abs(F.dx); F.x = F.x + al(c) * (x - F.x); return F.x;
+  },
   ptCenter() { const M = this.mot; if (!M.oOk) return; const C = this.ptCal(); C.a0 = M.oa; C.b0 = M.ob; C.set = true; store.set('ptcal', C); if (this.pt) { this.pt.sx = .5; this.pt.sy = .5; } },
-  // 3-point calibration (lab): centre, top-left target, bottom-right target at known screen spots
+  // calibration (lab): centre, then 4 corner targets; least-squares fit of the 2x2 map (works from any seat, any tilt)
   ptCalStep(step) {
     const M = this.mot; if (!M.oOk || this.ptMode() === 'touch') return; this.ptRaw = this.ptRaw || {}; this.ptRaw[step] = { a: M.oa, b: M.ob };
-    const R = this.ptRaw; if (step === 'c') this.ptCenter();
-    if (step === 'br' && R.tl && R.c) { const C = this.ptCal(); const T = this.ui.calPts || { tl: [.12, .16], br: [.88, .84] };
-      const u1 = [this.wrap(R.tl.a - R.c.a), R.tl.b - R.c.b], u2 = [this.wrap(M.oa - R.c.a), M.ob - R.c.b]; const t1 = [T.tl[0] - .5, T.tl[1] - .5], t2 = [T.br[0] - .5, T.br[1] - .5];
-      const det = u1[0] * u2[1] - u2[0] * u1[1];
-      if (Math.abs(det) > 6) { const i00 = u2[1] / det, i01 = -u2[0] / det, i10 = -u1[1] / det, i11 = u1[0] / det; C.M = [t1[0] * i00 + t2[0] * i10, t1[0] * i01 + t2[0] * i11, t1[1] * i00 + t2[1] * i10, t1[1] * i01 + t2[1] * i11]; C.a0 = R.c.a; C.b0 = R.c.b; C.set = true; C.cal = true; C.seat = store.get('seat', 0); store.set('ptcal', C);
-        const span = (a, b) => +Math.hypot(a, b).toFixed(3); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)] }); } }
+    const R = this.ptRaw, T = this.ui.calPts || {}; if (step === 'c') { this.ptRaw = { c: R.c }; this.ptCenter(); return; }
+    if (!this.ui.calLast || !R.c) return;
+    let a00 = 0, a01 = 0, a11 = 0, b00 = 0, b01 = 0, b10 = 0, b11 = 0, n = 0;
+    for (const k of Object.keys(T)) { if (k === 'c' || !R[k]) continue; const u = [this.wrap(R[k].a - R.c.a), R[k].b - R.c.b], t = [T[k][0] - .5, T[k][1] - .5]; a00 += u[0] * u[0]; a01 += u[0] * u[1]; a11 += u[1] * u[1]; b00 += t[0] * u[0]; b01 += t[0] * u[1]; b10 += t[1] * u[0]; b11 += t[1] * u[1]; n++; }
+    const det = a00 * a11 - a01 * a01; if (n < 2 || Math.abs(det) < 20) { this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fail: 1 }); return; }
+    const i00 = a11 / det, i01 = -a01 / det, i11 = a00 / det; const C = this.ptCal();
+    C.M = [b00 * i00 + b01 * i01, b00 * i01 + b01 * i11, b10 * i00 + b11 * i01, b10 * i01 + b11 * i11]; C.a0 = R.c.a; C.b0 = R.c.b; C.set = true; C.cal = true; C.seat = store.get('seat', 0); store.set('ptcal', C);
+    let err = 0; for (const k of Object.keys(T)) { if (k === 'c' || !R[k]) continue; const u = [this.wrap(R[k].a - R.c.a), R[k].b - R.c.b]; err += Math.hypot(C.M[0] * u[0] + C.M[1] * u[1] - (T[k][0] - .5), C.M[2] * u[0] + C.M[3] * u[1] - (T[k][1] - .5)); }
+    const span = (a, b) => Math.hypot(a, b); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)], err: +(err / n).toFixed(3) });
   },
   /* ---------- tilt: phone as a flight stick (pitch + roll), neutral pose = how you hold it at the start ---------- */
   tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ HOCH/RUNTER TAUSCHEN</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
@@ -346,3 +381,58 @@ const CTRL = {
     requestAnimationFrame(t => this.frame(t));
   }
 };
+
+/* ============ CAMT: camera tracking of the 4 coloured corner markers -> homography camera image -> tablet ============ */
+const CAMT = {
+  st: null, vid: null, cv: null, ctx: null, W: 240, H: 180, last: null, lastT: 0, busy: false,
+  // hue targets of MG.MARK (tl magenta, tr cyan, br yellow, bl lime) and their tablet positions (normalized to LW x LH)
+  K: [{ k: 'tl', h: 315, u: 76 / 1920, v: 76 / 1080 }, { k: 'tr', h: 187, u: 1 - 76 / 1920, v: 76 / 1080 }, { k: 'br', h: 54, u: 1 - 76 / 1920, v: 1 - 76 / 1080 }, { k: 'bl', h: 98, u: 76 / 1920, v: 1 - 76 / 1080 }],
+  async start(vid) {
+    if (!vid) return false; this.vid = vid;
+    try { if (!this.st || !this.st.active) this.st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); vid.srcObject = this.st; await vid.play().catch(() => { }); return true; } catch (e) { return false; }
+  },
+  stop() { if (this.st) { this.st.getTracks().forEach(t => t.stop()); this.st = null; } this.last = null; },
+  hue(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return [0, 0, mx / 255]; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; return [h, d / mx, mx / 255]; },
+  track() {
+    const v = this.vid; if (!v || !v.videoWidth || v.readyState < 2) return null; const now = performance.now(); if (now - this.lastT < 30) return this.last; this.lastT = now;
+    if (!this.cv) { this.cv = document.createElement('canvas'); this.ctx = this.cv.getContext('2d', { willReadFrequently: true }); }
+    const W = this.W, H = Math.round(W * v.videoHeight / v.videoWidth); this.H = H; if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
+    this.ctx.drawImage(v, 0, 0, W, H); const d = this.ctx.getImageData(0, 0, W, H).data; const cls = new Int8Array(W * H).fill(-1);
+    for (let i = 0, p = 0; i < W * H; i++, p += 4) { const [h, s, l] = this.hue(d[p], d[p + 1], d[p + 2]); if (s < .5 || l < .35) continue; for (let k = 0; k < 4; k++) { let dh = Math.abs(h - this.K[k].h); if (dh > 180) dh = 360 - dh; if (dh < 20) { cls[i] = k; break; } } }
+    // largest connected blob per colour
+    const seen = new Uint8Array(W * H), stack = new Int32Array(W * H); const best = [null, null, null, null];
+    const V = (x, y) => { x = clamp(Math.round(x), 0, W - 1); y = clamp(Math.round(y), 0, H - 1); const q = (y * W + x) * 4; return Math.max(d[q], d[q + 1], d[q + 2]) / 255; };
+    for (let i = 0; i < W * H; i++) { const k = cls[i]; if (k < 0 || seen[i]) continue; let sp = 0, n = 0, sx = 0, sy = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; stack[sp++] = i; seen[i] = 1;
+      while (sp) { const j = stack[--sp]; n++; const x = j % W, y = (j / W) | 0; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x > 0 && !seen[j - 1] && cls[j - 1] === k) { seen[j - 1] = 1; stack[sp++] = j - 1; } if (x < W - 1 && !seen[j + 1] && cls[j + 1] === k) { seen[j + 1] = 1; stack[sp++] = j + 1; } if (y > 0 && !seen[j - W] && cls[j - W] === k) { seen[j - W] = 1; stack[sp++] = j - W; } if (y < H - 1 && !seen[j + W] && cls[j + W] === k) { seen[j + W] = 1; stack[sp++] = j + W; } }
+      if (n >= 4 && CAMT.dbg) CAMT.dbg.push({ k, n, x0, x1, y0, y1 });
+      if (n < 4) continue; const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (bw * bh), asp = bw / bh; if (fill < .5 || asp < .4 || asp > 2.5) continue;
+      // real markers sit in a black frame: most samples just outside the blob must be dark
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ex = bw * .5 + Math.max(1, bw * .26), ey = bh * .5 + Math.max(1, bh * .26); let dark = 0; for (let a = 0; a < 8; a++) { const an = a / 8 * TAU; if (V(cx + Math.cos(an) * ex, cy + Math.sin(an) * ey) < .38) dark++; } if (CAMT.dbg) CAMT.dbg.push({ k, n, fill: +fill.toFixed(2), dark }); if (dark < 5) continue;
+      const sc = n * fill * dark; if (!best[k] || sc > best[k].sc) best[k] = { n, sc, x: sx / n + .5, y: sy / n + .5 }; }
+    const found = best.map((b, k) => b ? { ...b, k } : null).filter(Boolean); let Hm = null;
+    if (found.length === 4) Hm = this.homog(found.map(f => [f.x, f.y]), found.map(f => [this.K[f.k].u, this.K[f.k].v]));
+    else if (found.length === 3) Hm = this.affine(found.map(f => [f.x, f.y]), found.map(f => [this.K[f.k].u, this.K[f.k].v]));
+    const res = { found, n: found.length, W, H, Hm, Hi: Hm ? this.inv3(Hm) : null, aim: null };
+    if (Hm) { const a = this.apply(Hm, W / 2, H / 2); if (a && a[0] > -.3 && a[0] < 1.3 && a[1] > -.3 && a[1] < 1.3) res.aim = { x: a[0], y: a[1] }; }
+    this.last = res; return res;
+  },
+  apply(Hm, x, y) { const w = Hm[6] * x + Hm[7] * y + Hm[8]; if (Math.abs(w) < 1e-9) return null; return [(Hm[0] * x + Hm[1] * y + Hm[2]) / w, (Hm[3] * x + Hm[4] * y + Hm[5]) / w]; },
+  solve(A, b) { const n = b.length; for (let i = 0; i < n; i++) { let m = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]]; if (Math.abs(A[i][i]) < 1e-12) return null; for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } } const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; } return x; },
+  homog(S, D) { const A = [], b = []; for (let i = 0; i < 4; i++) { const [x, y] = S[i], [u, v] = D[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); } const h = this.solve(A, b); return h ? [...h, 1] : null; },
+  affine(S, D) { const A = [], b = []; for (let i = 0; i < 3; i++) { const [x, y] = S[i], [u, v] = D[i]; A.push([x, y, 1, 0, 0, 0]); b.push(u); A.push([0, 0, 0, x, y, 1]); b.push(v); } const h = this.solve(A, b); return h ? [...h, 0, 0, 1] : null; },
+  inv3(m) { const [a, b, c, d, e, f, g, h, i] = m; const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g; const det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null; const k = 1 / det; return [A * k, -(b * i - c * h) * k, (b * f - c * e) * k, B * k, (a * i - c * g) * k, -(a * f - c * d) * k, C * k, -(a * h - b * g) * k, (a * e - b * d) * k]; },
+  // overlay on top of the <video> (object-fit: cover): markers, crosshair, and AR items placed on the tablet plane
+  drawOverlay(c, w, h, items, me, ar) {
+    const T = this.last, v = this.vid; const col = me ? pRGBs(me.col, 50) : '#fff';
+    const map = (x, y) => { if (!v || !v.videoWidth || !T) return [x, y]; const vw = v.videoWidth, vh = v.videoHeight, s = Math.max(w / vw, h / vh); return [x * vw / T.W * s + (w - vw * s) / 2, y * vh / T.H * s + (h - vh * s) / 2]; };
+    if (T) for (const f of T.found) { const [x, y] = map(f.x, f.y); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(x - 10, y - 10, 20, 20); }
+    if (T && T.Hi && items) for (const it of items) {
+      const p = this.apply(T.Hi, it.x, it.y), q = this.apply(T.Hi, it.x + (it.r || 50) / 1920, it.y); if (!p || !q) continue; const [x, y] = map(p[0], p[1]), [x2, y2] = map(q[0], q[1]); const rad = Math.max(10, Math.hypot(x2 - x, y2 - y));
+      const bob = Math.sin(performance.now() / 300 + it.id) * rad * .15; c.save(); c.globalAlpha = .35; c.fillStyle = '#000'; c.beginPath(); c.ellipse(x, y + rad * .3, rad * .7, rad * .25, 0, 0, TAU); c.fill(); c.restore();
+      c.font = `${rad * 1.6}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.e || '✨', x, y - rad * .6 + bob);
+    }
+    c.strokeStyle = col; c.lineWidth = 3; const cx = w / 2, cy = h / 2; c.beginPath(); c.arc(cx, cy, 22, 0, TAU); c.moveTo(cx - 34, cy); c.lineTo(cx - 10, cy); c.moveTo(cx + 10, cy); c.lineTo(cx + 34, cy); c.moveTo(cx, cy - 34); c.lineTo(cx, cy - 10); c.moveTo(cx, cy + 10); c.lineTo(cx, cy + 34); c.stroke();
+    const n = T ? T.n : 0; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(8, 8, 150, 24); G.t(c, n >= 3 ? `✓ Tablet erkannt (${n}/4)` : `Ecken suchen … ${n}/4`, 16, 25, 13, n >= 3 ? '#9dffb0' : '#fff');
+  }
+};
+
