@@ -153,11 +153,15 @@ const R3 = (() => {
   const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aCol; layout(location=3) in vec2 aUV; layout(location=4) in vec2 aAnc;
 uniform mat4 uModel; uniform mat3 uNorM; uniform mat4 uVP; uniform int uMode; uniform vec4 uCam; uniform vec2 uAnchor; uniform float uAttrAnc;
-uniform vec4 uField[8]; uniform int uNF; uniform float uFK; uniform mat4 uLightVP; uniform float uBend;
+uniform vec4 uField[8]; uniform int uNF; uniform float uFK; uniform mat4 uLightVP; uniform float uBend; uniform float uWind; uniform float uTime; uniform vec4 uPush[4];
 out vec3 vW; out vec3 vN; out vec4 vC; out vec2 vUV; out vec4 vLS;
 vec2 shearAt(vec2 p){ vec2 s=vec2(0.); float ws=0.; for(int i=0;i<8;i++){ if(i>=uNF) break; vec2 d=p-uField[i].xy; float w=1./(dot(d,d)*uFK+1.); w=w*w*w; s+=uField[i].zw*w; ws+=w; } return ws>0.? s/ws : vec2(0.); }
 void main(){
-  vec4 w=uModel*vec4(aPos,1.); vW=w.xyz; vN=normalize(uNorM*aNor); vC=aCol; vUV=aUV; vLS=uLightVP*w;
+  vec4 w=uModel*vec4(aPos,1.);
+  if(uWind>0.){ float h=max(w.y,0.); vec2 wv=vec2(sin(uTime*1.6+w.x*.04+w.z*.017)+.5*sin(uTime*3.1+w.z*.09), cos(uTime*1.2+w.z*.035))*h*uWind*.09; float flat_=0.;
+    for(int i=0;i<4;i++){ if(uPush[i].w<=0.) continue; vec2 dp=w.xz-uPush[i].xz; float dd=length(dp); float k=clamp(1.-dd/uPush[i].w,0.,1.); k=k*k; wv+=dp/max(dd,.01)*k*h*.9; flat_=max(flat_,k); }
+    w.xz+=wv; w.y*=1.-flat_*.65; }
+  vW=w.xyz; vN=normalize(uNorM*aNor); vC=aCol; vUV=aUV; vLS=uLightVP*w;
   if(uMode==1){ vec2 anc = uAttrAnc>.5 ? (uModel*vec4(aAnc.x,0.,aAnc.y,1.)).xz : uAnchor; vec2 sh=shearAt(anc)*uBend; vec2 sp=w.xz+w.y*sh;
     gl_Position=vec4((sp.x-uCam.x)*uCam.z, -(sp.y-uCam.y)*uCam.w, clamp(.3-w.y/3000.,-1.,1.), 1.); }
   else gl_Position=uVP*w;
@@ -293,9 +297,13 @@ void main(){
     if (pr.u.uAttrAnc != null) { gl.uniform1f(pr.u.uAttrAnc, o.attrAnc ? 1 : 0); gl.uniform2f(pr.u.uAnchor, o.anchor ? o.anchor[0] : d.mat[12], o.anchor ? o.anchor[1] : d.mat[14]); }
     if (pr.u.uShTex) gl.uniform1f(pr.u.uShTex, o.texGlow || 0);
     if (pr.u.uBend) gl.uniform1f(pr.u.uBend, o.bend ?? 1);
+    if (pr.u.uWind) gl.uniform1f(pr.u.uWind, o.wind || 0);
   }
+  const pushArr = new Float32Array(16);
   function camU(pr, sc) {
     const c = sc.cam; gl.uniform1i(pr.u.uMode, c.mode === 'field' ? 1 : 0);
+    if (pr.u.uTime) gl.uniform1f(pr.u.uTime, sc.time || performance.now() / 1000);
+    if (pr.u.uPush) { pushArr.fill(0); (sc.push || []).slice(0, 4).forEach((q, i) => pushArr.set([q[0], 0, q[1], q[2] || 30], i * 4)); gl.uniform4fv(pr.u.uPush, pushArr); }
     if (c.mode === 'field') { gl.uniform4f(pr.u.uCam, c.x, c.z, 2 * c.zoom / R3.cw, 2 * c.zoom / R3.ch); const F = sc.field || []; const arr = new Float32Array(32); F.slice(0, 8).forEach((f, i) => arr.set(f, i * 4)); gl.uniform4fv(pr.u.uField, arr); gl.uniform1i(pr.u.uNF, Math.min(8, F.length)); gl.uniform1f(pr.u.uFK, sc.fieldK || 1e-5); }
     else gl.uniformMatrix4fv(pr.u.uVP, false, c.vp);
     if (pr.u.uLightVP) gl.uniformMatrix4fv(pr.u.uLightVP, false, sc._lvp || ID);

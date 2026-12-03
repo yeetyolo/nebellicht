@@ -47,7 +47,7 @@ const HOST = {
     if (!R3.init(this.glc, { low: NET.qs.has('low') })) { this.fatal = 'Dein Browser kann kein WebGL2. Bitte Chrome, Edge oder Safari (aktuell) verwenden.'; return; }
     const at = await ATLAS.build(); R3.uploadAtlas(at); AV.build(); PROPS.build(); LIFE.build(); DICE.build();
     this.board = CITY.init(); this.cloutNode = this.pickCloutNode(); this.ready = true; this.overview(true);
-    this.ticker = shuffle(NEWS).slice(0, 6); this.scene = 'title'; LOBBY.render(); if (this.onReady) this.onReady();
+    this.ticker = shuffle(NEWS).slice(0, 6); CITY.onStory(t => { if (this.scene === 'board') this.news(t); }); this.scene = 'title'; LOBBY.render(); if (this.onReady) this.onReady();
   },
   resize() { const d = Math.min(window.devicePixelRatio || 1, 2); this.dpr = d; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.cv.style.width = innerWidth + 'px'; this.cv.style.height = innerHeight + 'px'; if (R3.ok) R3.resize(innerWidth, innerHeight); },
   get cw() { return innerWidth; }, get ch() { return innerHeight; },
@@ -59,7 +59,7 @@ const HOST = {
     cv.addEventListener('pointerdown', e => { if (!ok()) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (er) { } start(); const t = now(); if (P.size === 1 && t - lastTap < .3) { this.userCam = null; g = null; } lastTap = t; });
     cv.addEventListener('pointermove', e => { if (!P.has(e.pointerId) || !g || !this.userCam) return; P.set(e.pointerId, { x: e.clientX, y: e.clientY }); const pts = [...P.values()]; const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length; const U = this.userCam;
       if (pts.length > 1 && g.d > 10) { const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y); U.zoom = g.zoom * d / g.d; }
-      U.x = g.x - (cx - g.cx) / U.zoom; U.z = g.z - (cy - g.cy) / (U.zoom * .82); clampU(U); U.t = now(); });
+      U.x = g.x - (cx - g.cx) / U.zoom; U.z = g.z - (cy - g.cy) / U.zoom; clampU(U); U.t = now(); });
     const end = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (this.userCam) { this.userCam.t = now(); this.userCam.down = P.size > 0; } if (P.size) start(); else g = null; if (this.userCam && P.size) this.userCam.down = true; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', e => { if (!ok()) return; e.preventDefault(); const c = this.userCam || { x: this.cam.x, z: this.cam.z, zoom: this.cam.zoom }; const U = this.userCam = { ...c, t: now(), down: false }; U.zoom *= Math.exp(-e.deltaY * .0015); clampU(U); }, { passive: false });
@@ -465,7 +465,7 @@ const HOST = {
     if (this.choice) for (const n of this.choice.opts) { R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), n.x, 2, n.z, 0, 0, 0, 34 + Math.sin(S.t * 6) * 4), { anchor: [n.x, n.z], tint: [...AV.rgb(this.choice.p.col), .9] }); }
     const { lights, A } = CITY.draw(cam, extra);
     const fl = this.flashT || 0;
-    R3.frame({ cam, field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .9 - A.day * .55, bloomTh: .75 + A.day * .15, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: [.55, .55, .6], fadeA: S.fog * .28, ink: .75, sat: .9 });
+    R3.frame({ cam, time: CITY.S.t, push: this.players.map(p => [p.pos.x, p.pos.z, 34]), field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .9 - A.day * .55, bloomTh: .75 + A.day * .15, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: [.55, .55, .6], fadeA: S.fog * .28, ink: .75, sat: .9 });
     // 2D overlay labels
     if (this.scene !== 'title') this.drawMapLabels(c);
     if (showPieces) this.drawLabels(c);
@@ -473,7 +473,7 @@ const HOST = {
     if (this.story) this.drawStory(c, cw, ch);
     if (this.roulette) this.drawRoulette(c, cw, ch);
     if (this.podium) this.drawPodium(c, cw, ch);
-    if (this.scene === 'board' || this.scene === 'final') this.drawToast(c, cw, ch);
+    if (this.scene === 'board' || this.scene === 'final') { this.drawBubbles(c); this.drawToast(c, cw, ch); }
   },
   drawPieces() {
     const groups = {}; this.players.forEach(p => { (groups[p.node] = groups[p.node] || []).push(p); }); const t = CITY.S.t;
@@ -535,6 +535,10 @@ const HOST = {
     G.t(c, `${TOD_NAME[this.tod || 0]} · ${W_NAME[this.weather || 'klar']}`, 270, 44, 12, '#999', 'left', 600);
     if (this.finaleAnnounced) { G.panel(c, 356, 14, 150, 54, 4, 'rgba(120,10,30,.85)'); G.text(c, 'LAST CALL ×2', 431, 41, 22, '#fff', 'center', null); }
     const onAir = (Math.sin(t * 3) > 0); G.panel(c, cw - 196, 14, 180, 54, 4); c.fillStyle = onAir ? '#ff3a4a' : '#5a1a20'; c.beginPath(); c.arc(cw - 176, 41, 7, 0, TAU); c.fill(); G.text(c, 'ON AIR', cw - 160, 34, 18, '#fff', 'left', null); G.m(c, 'HIT-RADIO 66,6', cw - 160, 54, 12, '#aaa');
+  },
+  drawBubbles(c) {
+    for (const b of CITY.bubbles) { const [x, y] = R3.project(b.x, b.y, b.z, [b.x, b.z]); const k = Math.min(1, b.t / .2) * (1 - clamp((b.t - b.dur + .3) / .3, 0, 1)); if (k <= 0) continue; c.save(); c.globalAlpha = k; c.font = `700 14px ${FONT_T}`; const w = c.measureText(b.text).width + 20; const yy = y - 26 - (1 - k) * 8;
+      G.rr(c, x - w / 2, yy - 14, w, 28, 12); c.fillStyle = '#f2efe8'; c.fill(); c.beginPath(); c.moveTo(x - 6, yy + 13); c.lineTo(x + 2, yy + 22); c.lineTo(x + 6, yy + 13); c.fill(); G.t(c, b.text, x, yy + 1, 14, '#111', 'center', 700); c.restore(); }
   },
   drawToast(c, cw, ch) {
     if (this.userCam) { const tx = 'FREIE KAMERA · Doppeltippen = zurück zum Spiel'; c.font = `700 14px ${FONT_T}`; const w = c.measureText(tx).width + 30; G.panel(c, cw / 2 - w / 2, 20, w, 32, 16, 'rgba(10,10,12,.8)', 'rgba(255,255,255,.2)'); G.t(c, tx, cw / 2, 37, 14, '#fff', 'center', 700); }
