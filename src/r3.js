@@ -167,7 +167,7 @@ precision highp float; precision highp sampler2DShadow;
 in vec3 vW; in vec3 vN; in vec4 vC; in vec2 vUV; in vec4 vLS;
 uniform vec4 uTint; uniform vec3 uEmis; uniform sampler2D uAtlas; uniform sampler2DShadow uShadow; uniform float uShadowOn; uniform float uShTex;
 uniform vec3 uSky; uniform vec3 uGnd; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uPaper; uniform float uAOy;
-uniform int uNL; uniform vec4 uLP[40]; uniform vec4 uLC[40];
+uniform int uNL; uniform vec4 uLP[48]; uniform vec4 uLC[48]; uniform vec4 uLD[48];
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oNrm;
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
@@ -181,7 +181,7 @@ void main(){
   if(uShadowOn>.5){ vec3 lp=vLS.xyz/vLS.w*.5+.5; if(lp.x>0.&&lp.x<1.&&lp.y>0.&&lp.y<1.&&lp.z<1.){ float b=.0012; sh=0.; vec2 ts=vec2(1.)/vec2(textureSize(uShadow,0));
     for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) sh+=texture(uShadow,vec3(lp.xy+vec2(float(i),float(j))*ts*1.4,lp.z-b)); sh/=9.; } }
   vec3 lit=mix(uGnd,uSky,n.y*.5+.5) + uSunCol*max(dot(n,-uSunDir),0.)*sh;
-  for(int i=0;i<40;i++){ if(i>=uNL) break; vec3 d=uLP[i].xyz-vW; float dl=length(d); float r=uLP[i].w; if(dl>r) continue; float a=1.-dl/r; a=a*a*(1.+a); float nd=max(dot(n,d/max(dl,.001)),0.)*.8+.2; lit+=uLC[i].rgb*uLC[i].a*a*nd; }
+  for(int i=0;i<48;i++){ if(i>=uNL) break; vec3 d=uLP[i].xyz-vW; float dl=length(d); float r=uLP[i].w; if(dl>r) continue; vec3 ld=d/max(dl,.001); float a=1.-dl/r; a=a*a*(1.+a); if(uLD[i].w>0.){ a*=smoothstep(uLD[i].w,uLD[i].w+(1.-uLD[i].w)*.45,dot(-ld,uLD[i].xyz)); if(a<=0.) continue; } float nd=max(dot(n,ld),0.)*.85+.15; lit+=uLC[i].rgb*uLC[i].a*a*nd; }
   if(abs(n.y)<.75) lit*=mix(.5,1.,smoothstep(uAOy,uAOy+22.,vW.y));
   vec3 col=base.rgb*lit + base.rgb*emi*1.6 + uEmis;
   oCol=vec4(col,base.a);
@@ -326,9 +326,9 @@ void main(){
     const pr = P.main; gl.useProgram(pr.p); camU(pr, sc);
     gl.uniform3fv(pr.u.uSky, sc.sky || [.2, .2, .25]); gl.uniform3fv(pr.u.uGnd, sc.gnd || [.08, .08, .1]); gl.uniform3fv(pr.u.uSunDir, sd); gl.uniform3fv(pr.u.uSunCol, sc.sunCol || [0, 0, 0]); gl.uniform1f(pr.u.uPaper, sc.paper ?? 1); gl.uniform1f(pr.u.uAOy, sc.aoY ?? 0);
     gl.uniform1f(pr.u.uShadowOn, shadowOn ? 1 : 0);
-    const L = (sc.lights || []).slice(0, 40); const lp = new Float32Array(160), lc = new Float32Array(160);
-    L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.c[0], l.c[1], l.c[2], l.i ?? 1], i * 4); });
-    gl.uniform1i(pr.u.uNL, L.length); gl.uniform4fv(pr.u.uLP, lp); gl.uniform4fv(pr.u.uLC, lc);
+    const L = (sc.lights || []).slice(0, 48); const lp = new Float32Array(192), lc = new Float32Array(192), ld = new Float32Array(192);
+    L.forEach((l, i) => { lp.set([l.x, l.y, l.z, l.r], i * 4); lc.set([l.c[0], l.c[1], l.c[2], l.i ?? 1], i * 4); if (l.dir) { const q = Math.hypot(...l.dir) || 1; ld.set([l.dir[0] / q, l.dir[1] / q, l.dir[2] / q, l.cut ?? .7], i * 4); } });
+    gl.uniform1i(pr.u.uNL, L.length); gl.uniform4fv(pr.u.uLP, lp); gl.uniform4fv(pr.u.uLC, lc); gl.uniform4fv(pr.u.uLD, ld);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(pr.u.uAtlas, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.shadow); gl.uniform1i(pr.u.uShadow, 1);
     const trans = [];

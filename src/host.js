@@ -429,7 +429,7 @@ const HOST = {
     }
   },
   playerLights() {
-    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 220 : 130, c, i: cur ? 1.9 : 1.1 }); } return L;
+    const L = []; for (const p of this.players) { const cur = this.curPlayer === p; const c = AV.rgb(p.col); L.push({ x: p.pos.x, y: 46, z: p.pos.z + 10, r: cur ? 220 : 130, c, i: cur ? 1.9 : 1.1 }); if (cur) L.push({ x: p.pos.x, y: 300, z: p.pos.z, r: 620, c, i: .55 + Math.sin(CITY.S.t * 2) * .08 }); } return L;
   },
   draw() {
     const c = this.c, d = this.dpr, cw = this.cw, ch = this.ch;
