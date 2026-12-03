@@ -30,10 +30,11 @@ const CTRL = {
   send(a, extra = {}) { const k = this.ui && this.ui.k; this.net.send({ t: 'in', a, k, ...extra }); this.vib(8); },
   onMsg(d) { if (d.t === 'vib') { this.vib(d.p); return; } if (d.t === 'ui') { const prev = this.ui; this.ui = d.ui; if (d.ui.me) this.me = d.ui.me; this.render(prev); } },
   /* ---------- motion ---------- */
-  async askMotion() {
-    const M = this.mot; if (M.asked) return; M.asked = true;
+  async askMotion(force) {
+    const M = this.mot; if (M.asked && !(force && !M.gOk)) return; if (M.listening && !force) return; M.asked = true;
     try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return; } } catch (e) { return; }
-    window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); this.onShake(M); });
+    if (M.listening) return; M.listening = true;
+    window.addEventListener('devicemotion', e => { const a = e.acceleration && e.acceleration.x != null ? e.acceleration : null; const g = e.accelerationIncludingGravity; if (!a && !g) return; M.ok = true; if (g && g.x != null) { M.gOk = true; M.gx = g.x; M.gy = g.y; M.gz = g.z; } const v = a || { x: (g.x || 0) * .3, y: (g.y || 0) * .3, z: ((g.z || 0) - 9.8) * .3 }; M.ax = v.x || 0; M.ay = v.y || 0; M.az = v.z || 0; M.mag = Math.hypot(M.ax, M.ay, M.az); this.onShake(M); });
     this.wake();
   },
   onShake(M) {
@@ -42,13 +43,13 @@ const CTRL = {
     if (u.type === 'tap' && u.shake && M.mag > 14 && t - (this.lastShake || 0) > 160 && !u.locked) { this.lastShake = t; this.send('shake'); this.flashBtn(); }
   },
   /* ---------- continuous axis ---------- */
-  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
+  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; if (u.mode === 'drive' && this.steer() === 'tilt') { this.ax.x = this.tiltVal(); const w = document.getElementById('wheel'); if (w) w.style.transform = `rotate(${this.ax.x * 90}deg)`; } this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
   /* ---------- status bar ---------- */
   bar() {
     const m = this.me; const tm = new Date(); const clock = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0'); const col = m ? pRGBs(m.col) : '#fff';
-    return `<div class="sbar" style="--pc:${col}"><span class="os">HitOS</span><span class="me"><i></i>${esc(m ? m.name : this.av.name)}</span><span class="st">${m && m.round ? `<span>★ <b>${m.clout}</b></span><span>€ <b>${m.kohle}</b></span><span>▮${m.cards.length}</span>` : ''}<span>${clock}</span></span></div>`;
+    return `<div class="sbar" style="--pc:${col}"><span class="os">HitOS</span><span class="me"><i></i>${esc(m ? m.name : this.av.name)}</span><span class="st">${m && m.round ? `<span>✦ <b>${m.clout}</b></span><span>🥫<b>${m.dosen ?? 0}</b></span><span>€ <b>${m.kohle}</b></span>` : ''}<span>${clock}</span></span></div>`;
   },
-  wallet(cards, usable) { if (!cards || !cards.length) return '<p class="kick center">Wallet leer. Hinterhof-Deals oder Hitmarkt helfen.</p>'; return `<div class="wallet">${cards.map((c, i) => `<button class="wcard ${usable && c.usable !== false && !c.passive ? '' : 'off'}" data-card="${i}"><span class="ic">${c.icon}</span><b>${esc(c.name)}</b><em>${c.passive ? 'PASSIV' : usable ? 'EINSETZEN' : ''}</em><small>${esc(c.desc)}</small></button>`).join('')}</div>`; },
+  wallet(cards, usable) { if (!cards || !cards.length) return '<p class="kick center">Wallet leer. Hinterhof-Deals oder Hitmarkt helfen.</p>'; return `<div class="wallet">${cards.map((c, i) => `<button class="wcard ${usable && c.usable !== false && !c.passive ? '' : 'off'}" data-card="${i}"><span class="ic">${c.icon}</span><b>${esc(c.name)}</b><em>${c.secret && c.passive ? 'GEHEIM' : c.passive ? 'PASSIV' : usable ? 'EINSETZEN' : ''}</em><small>${esc(c.desc)}</small></button>`).join('')}</div>`; },
   /* ---------- render ---------- */
   render(prev) {
     const u = this.ui; if (!u) return; const same = prev && prev.type === u.type && prev.k === u.k;
@@ -59,16 +60,17 @@ const CTRL = {
     switch (u.type) {
       case 'creator': h = this.creatorHtml(); break;
       case 'msg': h = `<div class="sheet center"><p class="big">${esc(u.text)}</p></div>`; break;
-      case 'wait': h = `<div class="kick">${esc(u.sub || 'Hit the Town')}</div><h1>${esc(u.text)}</h1>${(u.feed || []).slice().reverse().map(f => `<div class="notif"><span class="ic">📻</span><div><small>HIT-RADIO · gerade eben</small>${esc(f)}</div></div>`).join('')}${u.emotes ? `<div class="emotes">${['😂', '😱', '🖕', '🔥', '💸', '🐀'].map(e => `<button data-emote="${e}">${e}</button>`).join('')}</div>` : ''}${this.me && this.me.cards.length ? `<div class="kick">Deine Wallet</div>${this.wallet(this.me.cards, false)}` : ''}`; break;
+      case 'wait': h = `<div class="kick">${esc(u.sub || 'Hit the Town')}</div><h1>${esc(u.text)}</h1>${(u.feed || []).slice().reverse().map(f => `<div class="notif"><span class="ic">📻</span><div><small>HIT-RADIO · gerade eben</small>${esc(f)}</div></div>`).join('')}${u.emotes ? `<div class="emotes">${['😂', '😱', '🖕', '🔥', '💸', '🐀'].map(e => `<button data-emote="${e}">${e}</button>`).join('')}</div>` : ''}${u.secrets && u.secrets.length ? `<div class="kick">Geheim-Items · jetzt einsetzbar</div><div class="wallet">${u.secrets.map(c => `<button class="wcard ${c.usable ? '' : 'off'}" data-secret="${c.id}"><span class="ic">${c.icon}</span><b>${esc(c.name)}</b><em>${c.usable ? 'EINSETZEN' : 'GERADE NICHT'}</em><small>${esc(c.desc)}</small></button>`).join('')}</div>` : ''}${this.me && this.me.cards.some(c => !c.secret) ? `<div class="kick">Deine Wallet</div>${this.wallet(this.me.cards.filter(c => !c.secret), false)}` : ''}`; break;
+      case 'list': h = `<div class="kick">${esc(u.kick || '')}</div><h1>${esc(u.title)}</h1>${u.text ? `<p>${esc(u.text)}</p>` : ''}<div class="list">${u.options.map(o => `<button class="opt ${u.sel === o.i ? 'picked' : ''}" data-li="${o.i}" ${o.off ? 'disabled' : ''} ${o.col != null ? `style="--pc:${pRGBs(o.col)}"` : ''}><span class="ic">${o.icon || '•'}</span><b>${esc(o.label)}</b><em>${esc(o.tag || '')}</em><small>${esc(o.sub || '')}</small></button>`).join('')}</div>${u.confirm ? `<button class="bigbtn" data-act="lgo">${esc(u.confirm)}</button>` : ''}${u.skip ? `<button class="bigbtn dark" data-act="lskip">${esc(u.skip)}</button>` : ''}`; break;
       case 'turn': h = `<div class="kick">Runde ${this.me ? this.me.round : ''} · Platz ${this.me ? this.me.rank : ''}</div><h1>Du bist dran.</h1>${u.anchor ? '<div class="notif"><span class="ic">🔒</span><div><small>ORDNUNGSAMT</small>Parkkralle! Du würfelst nur 1 bis 3.</div></div>' : ''}<div class="kick">Wallet · Karte antippen zum Einsetzen</div>${this.wallet(u.cards, true)}<button class="bigbtn" data-act="roll">Würfeln</button>`; break;
       case 'roll': h = `<div class="kick">${esc(u.label || 'Würfeln')}${u.anchor ? ' · Parkkralle (1–3)' : ''}</div><div class="tray" id="tray"><div class="val" id="dval"></div><div class="hint" id="dhint">Handy schütteln oder Würfel wegschnippen</div></div>`; break;
       case 'path': h = `<div class="kick">Navi · noch ${u.steps} Felder</div><h1>Wohin?</h1><div class="list">${u.options.map(o => `<button class="opt" data-path="${o.i}"><span class="ic">${{ Norden: '↑', Süden: '↓', Osten: '→', Westen: '←' }[o.dir] || '↗'}</span><b>${esc(o.label)}</b><em>${esc(o.dir)}</em><small>${esc(o.hint || 'Kein Rampenlicht in Sicht')}</small></button>`).join('')}</div>`; break;
-      case 'target': h = `<div class="kick">Kontakte</div><h1>${esc(u.title)}</h1><div class="list">${u.options.map(o => `<button class="opt" style="--pc:${pRGBs(o.col)}" data-target="${o.id}"><span class="ic">${['🐀', '🐦', '🐈', '🦝', '🐶', '🦊', '🐛', '🐸'][o.av.sp] || '👤'}</span><b>${esc(o.name)}</b><em>★${o.clout} €${o.kohle}</em><small>${esc(AV.speciesName(o.av))}</small></button>`).join('')}</div>`; break;
+      case 'target': h = `<div class="kick">Kontakte</div><h1>${esc(u.title)}</h1><div class="list">${u.options.map(o => `<button class="opt" style="--pc:${pRGBs(o.col)}" data-target="${o.id}"><span class="ic">${['🐀', '🐦', '🐈', '🦝', '🐶', '🦊', '🐛', '🐸'][o.av.sp] || '👤'}</span><b>${esc(o.name)}</b><em>✦${o.clout} €${o.kohle}</em><small>${esc(AV.speciesName(o.av))}</small></button>`).join('')}</div>`; break;
       case 'shop': h = `<div class="kick">Hitmarkt Lieferdienst · ${esc(u.deal || '')}</div><h1>Was darf’s sein?</h1><div class="list">${u.items.map(it => `<button class="opt" data-buy="${it.id}" ${!u.canBuy || it.price > (this.me ? this.me.kohle : 0) ? 'disabled' : ''}><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><em>${it.price} €</em><small>${esc(it.desc)}</small></button>`).join('')}</div><button class="bigbtn dark" data-act="leave">Fertig</button>`; break;
       case 'yesno': h = `<div class="sheet"><div class="kick">Angebot</div><h2>${esc(u.title)}</h2><p>${esc(u.text)}</p></div><button class="bigbtn" data-act="yes">${esc(u.yes || 'Ja')}</button><button class="bigbtn dark" data-act="no">${esc(u.no || 'Nein')}</button>`; break;
       case 'number10': h = `<div class="kick">Navi-App</div><h1>${esc(u.title)}</h1><div class="grid10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-num="${n}">${n}</button>`).join('')}</div>`; break;
       case 'mgintro': h = `<div class="kick">${u.duel ? 'BEEF' : 'MINISPIEL'}${u.part ? '' : ' · nur zuschauen'}</div><h1>${esc(u.name)}</h1><canvas class="gest" id="gest" width="340" height="340"></canvas><p class="center">${esc(GES.label(u.gest[0] || u.ctrl))}</p><p class="kick">${esc(u.howto)}</p>${u.part ? `<button class="bigbtn ${u.ready ? 'dark' : ''}" data-act="mgready" ${u.ready ? 'disabled' : ''}>${u.ready ? 'Bereit. Warte …' : 'Bereit'}</button>` : ''}`; break;
-      case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle</h2>` : ''}`; break;
+      case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle${u.dosen ? ` · +${u.dosen} 🥫` : ''}</h2>` : ''}`; break;
       case 'pad': h = this.padHtml(u); break;
       case 'tap': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><button class="tapbtn ${u.red ? 'red' : (u.label === 'JETZT!' || /^GRÜN/.test(u.label || '')) ? 'go' : ''}" id="tapb" ${u.locked ? 'disabled' : ''}>${u.red ? 'STOPP' : 'TAP'}</button>${u.shake ? '<p class="kick center">oder Handy schütteln</p>' : ''}`; break;
       case 'aim': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="aimz" id="aimz"><canvas id="aimc"></canvas></div><p class="kick center">Wind ${u.wind ? (u.wind[0] > 0 ? '→' : '←') + ' ' + Math.round(Math.hypot(...u.wind)) : ''} · Dein Dach: ${u.hp} HP</p>`; break;
@@ -92,6 +94,8 @@ const CTRL = {
     on('[data-act="yes"]', () => this.send('yes')); on('[data-act="no"]', () => this.send('no')); on('[data-num]', el => this.send('num', { v: +el.dataset.num }));
     on('[data-act="mgready"]', () => this.send('mgready')); on('[data-emote]', el => this.send('emote', { k: el.dataset.emote }));
     on('[data-ans]', el => this.send('ans', { i: +el.dataset.ans })); on('[data-vote]', el => this.send('vote', { id: +el.dataset.vote })); on('[data-deal]', el => this.send('deal', { v: el.dataset.deal }));
+    on('[data-secret]', el => { if (!el.classList.contains('off')) this.net.send({ t: 'in', a: 'secret', id: el.dataset.secret }); });
+    if (u.type === 'list') { let sel = u.sel ?? (u.confirm ? 0 : -1); on('[data-li]', el => { const i = +el.dataset.li; if (u.confirm) { sel = i; R.querySelectorAll('[data-li]').forEach(b => b.classList.toggle('picked', +b.dataset.li === i)); this.net.send({ t: 'in', a: 'preview', i, k: u.k }); } else this.send('pick', { i }); }); on('[data-act="lgo"]', () => this.send('pick', { i: sel })); on('[data-act="lskip"]', () => this.send('pick', { i: -1 })); }
     on('[data-act="text"]', () => { const v = (document.getElementById('tin') || {}).value || ''; if (v.trim()) this.send('text', { v }); });
     if (u.type === 'number' && !u.locked) { let v = ''; on('[data-np]', el => { const n = el.dataset.np; if (n === '⌫') v = v.slice(0, -1); else if (n === 'OK') { if (v) this.send('num', { v: +v }); return; } else if (v.length < 9) v += n; document.getElementById('disp').textContent = v ? (+v).toLocaleString('de-DE') : '0'; }); }
     if (u.type === 'creator') this.bindCreator();
@@ -144,21 +148,35 @@ const CTRL = {
   },
   /* ---------- pads ---------- */
   padHtml(u) {
-    const L = u.mode === 'drive' ? 'LENKEN' : 'LAUFEN';
+    const drive = u.mode === 'drive'; const tilt = drive && this.steer() === 'tilt';
     let right = '';
-    if (u.mode === 'drive') right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<button class="pbtn" data-hold="f">${esc(u.btnA || 'GAS')}</button><button class="pbtn alt" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button>`;
-    else if (u.mode === 'brawl') right = `<button class="pbtn alt" data-press="B">B<br><small>Sprung</small></button><button class="pbtn" data-press="A">A<br><small>Schlag</small></button>`;
+    if (drive) right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<div class="pedals"><button class="pbtn pedal brk" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button><button class="pbtn pedal gas" data-hold="f">${esc(u.btnA || 'GAS')}</button></div>`;
+    else if (u.mode === 'brawl') right = `<button class="pbtn" data-press="A">A<small>SCHLAG</small></button><button class="pbtn alt" data-press="B">B<small>SPRUNG</small></button>`;
     else right = `<button class="pbtn" data-press="X">${esc(u.btnA || '!')}</button>`;
-    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick"><div class="zl">${L}</div><div class="base"></div><div class="knob" id="knob"></div></div><div class="btns">${right}</div></div><p class="kick center">Handy quer halten geht auch</p>`;
+    const left = tilt ? `<div class="zl">HANDY NEIGEN</div><div class="wheel" id="wheel"><i></i></div>` : `<div class="zl">${drive ? 'LENKEN' : 'LAUFEN'}</div><div class="base"></div><div class="knob" id="knob"></div>`;
+    const sw = drive ? `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}</div>` : '';
+    return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick">${left}${sw}</div><div class="btns">${right}</div></div><p class="kick center">${tilt ? 'Handy wie ein Lenkrad drehen. Falsche Richtung? ⇄ antippen.' : 'Handy quer halten geht auch'}</p>`;
+  },
+  steer() { return store.get('steer', 'stick'); },
+  // steering by tilt: gravity projected onto the screen's x axis, works in portrait and landscape
+  tiltVal() {
+    const M = this.mot; if (!M.gOk) return 0; const ang = (screen.orientation && screen.orientation.angle) ?? (window.orientation || 0);
+    let up; if (ang === 90) up = -M.gy; else if (ang === 270 || ang === -90) up = M.gy; else up = M.gx;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let v = (ios ? up : -up) / 9.8; if (store.get('steerflip', false)) v = -v; v = clamp(v / .55, -1, 1); return Math.abs(v) < .06 ? 0 : v;
   },
   bindPad(u) {
     const z = document.getElementById('stick'), kn = document.getElementById('knob'); let id = null, cx = 0, cy = 0;
-    const set = (x, y) => { const R = 60; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } kn.style.left = `calc(50% + ${dx}px)`; kn.style.top = `calc(50% + ${dy}px)`; this.ax.x = dx / R; this.ax.y = u.mode === 'drive' ? 0 : dy / R; };
-    z.addEventListener('pointerdown', e => { id = e.pointerId; z.setPointerCapture(id); const r = z.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e.clientX, e.clientY); });
-    z.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX, e.clientY); });
-    const end = e => { if (e.pointerId !== id) return; id = null; kn.style.left = '50%'; kn.style.top = '50%'; this.ax.x = 0; this.ax.y = 0; }; z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
+    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else { store.set('steer', v); if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
+    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('pointerdown', e => e.stopPropagation()));
+    if (kn) {
+      const set = (x, y) => { const R = 60; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } kn.style.left = `calc(50% + ${dx}px)`; kn.style.top = `calc(50% + ${dy}px)`; this.ax.x = dx / R; this.ax.y = u.mode === 'drive' ? 0 : dy / R; };
+      z.addEventListener('pointerdown', e => { id = e.pointerId; z.setPointerCapture(id); const r = z.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e.clientX, e.clientY); });
+      z.addEventListener('pointermove', e => { if (e.pointerId === id) set(e.clientX, e.clientY); });
+      const end = e => { if (e.pointerId !== id) return; id = null; kn.style.left = '50%'; kn.style.top = '50%'; this.ax.x = 0; this.ax.y = 0; }; z.addEventListener('pointerup', end); z.addEventListener('pointercancel', end);
+    } else { this.askMotion(true); }
     this.root.querySelectorAll('[data-hold]').forEach(b => { const k = b.dataset.hold; const dn = e => { e.preventDefault(); this.ax[k] = 1; b.classList.add('on'); this.vib(6); }, up = () => { this.ax[k] = 0; b.classList.remove('on'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); });
-    this.root.querySelectorAll('[data-press]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: b.dataset.press }); b.classList.add('on'); this.vib(10); setTimeout(() => b.classList.remove('on'), 100); }));
+    this.root.querySelectorAll('[data-press]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: b.dataset.press }); b.classList.add('on'); this.vib(10); setTimeout(() => b.classList.remove('on'), 110); }));
     const it = document.getElementById('itemb'); if (it) it.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: 'item' }); this.vib([20, 20, 20]); });
     this.update(u);
   },

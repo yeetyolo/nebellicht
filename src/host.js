@@ -1,14 +1,22 @@
 /* ============ HOST: tablet game flow, board logic, rendering ============ */
-const CARDS = {
-  dbl: { name: 'Doppelter Espresso', price: 8, desc: 'Zwei Würfel. Herzrasen inklusive.', icon: '☕' },
-  wind: { name: 'E-Scooter', price: 4, desc: '+3 auf deinen Wurf. Parken egal.', icon: '🛴' },
-  comp: { name: 'Navi-App', price: 12, desc: 'Wähle deine Augenzahl (1–10).', icon: '📍' },
-  crab: { name: 'Taschendieb', price: 8, desc: 'Klaue jemandem 5–10 Kohle.', icon: '🫳', target: true, hostile: true },
-  anchor: { name: 'Parkkralle', price: 6, desc: 'Gegner würfelt nächstes Mal nur 1–3.', icon: '🔒', target: true, hostile: true },
-  swap: { name: 'Falsches Taxi', price: 10, desc: 'Tausche den Platz mit jemandem.', icon: '🚕', target: true, hostile: true },
-  bell: { name: 'Fake News', price: 12, desc: 'Das Rampenlicht zieht woanders hin.', icon: '📰' },
-  gold: { name: 'Steuertrick', price: 5, desc: 'Dreifache Kohle auf deinem Zielfeld, kein Verlust.', icon: '🧾' },
-  mirror: { name: 'Anwalt', price: 7, desc: 'Passiv: schmettert die nächste fiese Karte zurück.', icon: '⚖️', passive: true }
+const ITEMS = {
+  leiter: { name: 'Leiter', price: 6, desc: '+3 Stockwerke Kletterhöhe beim Sprühen.', icon: '🪜' },
+  scooter: { name: 'E-Scooter', price: 5, desc: '+3 Schritte auf deinen Wurf. Parken egal.', icon: '🛴' },
+  navi: { name: 'Navi-App', price: 9, desc: 'Wähle deine Augenzahl (1–10).', icon: '📍' },
+  doppel: { name: 'Doppel-Caps', price: 9, desc: 'Diesen Zug darfst du zwei Bilder sprühen.', icon: '🎨' },
+  tausch: { name: 'Farbtausch', price: 12, desc: 'Geheim, im Zug eines anderen: Sein nächstes Bild wird in deiner Farbe gesprüht.', icon: '🔄', secret: true },
+  tauben: { name: 'Taubenfutter', price: 7, desc: 'Geheim, im Zug eines anderen: Tauben ruinieren sein nächstes Bild.', icon: '🐦', secret: true },
+  eimer: { name: 'Farbeimer', price: 9, desc: 'Jederzeit: Ein Eimer auf dem Tramdach färbt 5 Straßenecken in deiner Farbe.', icon: '🪣', secret: true },
+  ball: { name: 'Farbball', price: 8, desc: 'Jederzeit: Ein Schuss, und der Bolzplatz leuchtet in deiner Farbe.', icon: '⚽', secret: true }
+};
+const CARDS = ITEMS;
+const TEAMS = ['FC Kiez 04', 'SV Hafen 07'];
+const NODE_INFO = {
+  street: { name: 'Straße', icon: '•', hint: 'Nur ein Tag auf dem Asphalt (+1✦).' }, start: { name: 'Späti', icon: '🏪', hint: 'Späti am Eck: Dose aufs Haus.' },
+  dose: { name: 'Dosenversteck', icon: '🥫', hint: 'Dosenversteck: +2 Dosen.' }, kohle: { name: 'Kohle', icon: '€', hint: 'Hier liegt Geld rum.' },
+  item: { name: 'Hinterhof', icon: '🧥', hint: 'Hinterhof-Deal: ein Item.' }, shop: { name: 'Hitmarkt', icon: '🛒', hint: 'Hitmarkt: Dosen und Items kaufen.' },
+  event: { name: 'Hit-Radio', icon: '📻', hint: 'Irgendwas passiert. Radio an.' }, cops: { name: 'Polizei', icon: '🚓', hint: 'Polizeistreife. Meistens harmlos.' },
+  duel: { name: 'Beef', icon: '⚔️', hint: 'Beef: Duell um Dosen und Kohle.' }, tram: { name: 'Tram', icon: '🚋', hint: 'Tramhalt: fahr quer durch die Stadt.' }
 };
 const CLOUT_PRICE = 20;
 const WEATHERS = ['klar', 'klar', 'regen', 'nebel', 'smog', 'klar', 'gewitter', 'regen'];
@@ -40,13 +48,13 @@ const HOST = {
   round: 0, rounds: 10, mode: 30, cloutNode: null, mg: null, mgState: null, trans: 0, transDir: 0, shakeAmt: 0, fast: 1, ready: false, ticker: [], tickX: 0, clock: 0,
   async init() {
     this.glc = document.getElementById('gl'); this.cv = document.getElementById('cv'); this.c = this.cv.getContext('2d'); this.initTouch();
-    if (NET.qs.has('fast')) this.fast = +NET.qs.get('fast') || 4;
+    if (NET.qs.has('fast')) this.fast = +NET.qs.get('fast') || 4; if (NET.qs.has('teams')) this.teams = true;
     window.addEventListener('resize', () => this.resize()); this.resize();
     this.net = new NET.Host({ onMsg: (cid, d) => this.onMsg(cid, d), onLeave: cid => this.onLeave(cid), onStatus: () => LOBBY.render() });
     this.scene = 'boot'; this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
     if (!R3.init(this.glc, { low: NET.qs.has('low') })) { this.fatal = 'Dein Browser kann kein WebGL2. Bitte Chrome, Edge oder Safari (aktuell) verwenden.'; return; }
     const at = await ATLAS.build(); R3.uploadAtlas(at); AV.build(); PROPS.build(); LIFE.build(); DICE.build();
-    this.board = CITY.init(); this.cloutNode = this.pickCloutNode(); this.ready = true; this.overview(true);
+    this.board = CITY.init(); this.ready = true; this.overview(true);
     this.ticker = shuffle(NEWS).slice(0, 6); CITY.onStory(t => { if (this.scene === 'board') this.news(t); }); this.scene = 'title'; LOBBY.render(); if (this.onReady) this.onReady();
   },
   resize() { const d = Math.min(window.devicePixelRatio || 1, 2); this.dpr = d; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.cv.style.width = innerWidth + 'px'; this.cv.style.height = innerHeight + 'px'; if (R3.ok) R3.resize(innerWidth, innerHeight); },
@@ -78,7 +86,7 @@ const HOST = {
   focus(x, z, zk = 2.6) { this.camT = { x, z: z - 20, zoom: this.overviewZ() * zk }; },
   overview(snap) { this.camT = { x: CITY.W / 2, z: CITY.H / 2 - 10, zoom: this.overviewZ() }; if (snap) this.cam = { ...this.camT }; },
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); },
-  pickCloutNode(exclude) { const cands = this.board.nodes.filter(n => ['plus', 'event', 'minus', 'card'].includes(n.type) && n.id !== exclude && !this.players.some(p => p.node === n.id) && n.next.length === 1); return pick(cands).id; },
+  pickCloutNodeOld(exclude) { const cands = this.board.nodes.filter(n => ['plus', 'event', 'minus', 'card'].includes(n.type) && n.id !== exclude && !this.players.some(p => p.node === n.id) && n.next.length === 1); return pick(cands).id; },
   news(s) { this.ticker.push(s); if (this.ticker.length > 14) this.ticker.shift(); this.toastQ = this.toastQ || []; this.toastQ.push(s); if (this.toastQ.length > 3) this.toastQ.shift(); },
   /* ---------- networking ---------- */
   onMsg(cid, d) {
@@ -99,6 +107,8 @@ const HOST = {
     if (d.t === 'ax') { p.ax = { x: +d.x || 0, y: +d.y || 0, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
     if (d.t !== 'in') return;
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
+    if (d.a === 'preview' && this.route && this.route.p === p && !this.route.go) { this.route.sel = clamp(d.i | 0, 0, this.route.opts.length - 1); return; }
+    if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
     if (d.a === 'emote') { p.emote = { k: String(d.k || '').slice(0, 4), t: 0 }; return; }
     if (d.a === 'mgready' && this.mgState) { this.mgState.ready.add(p.id); this.pushUI(p); return; }
     if (d.a === 'shake' && this.dice && this.dice.p === p) { this.dice.shake = Math.min(1, (this.dice.shake || 0) + .4); return; }
@@ -114,9 +124,9 @@ const HOST = {
     this.players.push(p); return p;
   },
   removePlayer(p) { this.players = this.players.filter(q => q !== p); this.players.forEach((q, i) => q.id = i); if (p.cid) this.net.send(p.cid, { t: 'ui', ui: { type: 'msg', text: 'Du wurdest aus der Lobby geworfen. Kein Drama.' } }); LOBBY.render(); },
-  me(p) { return { name: p.name, av: p.av, col: p.col, kohle: p.kohle, clout: p.clout, cards: p.cards.map(c => ({ id: c, ...CARDS[c] })), rank: this.rankOf(p), round: this.round, rounds: this.rounds, n: this.players.length }; },
+  me(p) { return { name: p.name, av: p.av, col: this.running && this.teamMode ? this.paintCol(p.id) : p.col, kohle: p.kohle, clout: p.clout, dosen: p.dosen || 0, cards: p.cards.filter(c => ITEMS[c]).map(c => ({ id: c, ...ITEMS[c] })), rank: this.rankOf(p), round: this.round, rounds: this.rounds, n: this.players.length }; },
   rankOf(p) { return this.standings().findIndex(q => q === p) + 1; },
-  standings() { return this.players.slice().sort((a, b) => b.clout - a.clout || b.kohle - a.kohle); },
+  standings() { return this.players.slice().sort((a, b) => this.score(b) - this.score(a) || (b.dosen || 0) - (a.dosen || 0) || b.kohle - a.kohle); },
   uiFor(p) {
     if (p.pending) return p.pending.ui;
     if (this.scene === 'lobby' || this.scene === 'title' || this.scene === 'boot') return { type: 'creator', ready: p.ready };
@@ -124,11 +134,11 @@ const HOST = {
       const ms = this.mgState, part = this.mg.players.includes(p);
       if (ms.phase === 'intro' || ms.phase === 'count') return { type: 'mgintro', name: this.mg.def.name, howto: this.mg.def.howto, ctrl: this.mg.def.ctrl, gest: this.mg.def.gest || [], ready: ms.ready.has(p.id), part, duel: !!this.mg.opt.duel };
       if (ms.phase === 'play' && part && this.mg.inst) return this.mg.inst.ui(p);
-      if (ms.phase === 'result' && ms.res) { const g = ms.res.gain[p.id]; return { type: 'result', place: ms.res.place[p.id], gain: g, part, n: this.mg.players.length }; }
+      if (ms.phase === 'result' && ms.res) { const g = ms.res.gain[p.id]; return { type: 'result', place: ms.res.place[p.id], gain: g, dosen: (ms.res.dz || {})[p.id] || 0, part, n: this.mg.players.length }; }
       return { type: 'wait', text: part ? 'Gleich geht’s los …' : 'Zuschauen. Anfeuern. Lästern.', sub: this.mg.def.name };
     }
     if (this.scene === 'final') return { type: 'wait', text: 'Siegerehrung läuft …', sub: 'Schau aufs Tablet.' };
-    const cur = this.curPlayer; return { type: 'wait', text: cur && cur !== p ? cur.name + ' ist dran' : 'Schau aufs Tablet', sub: this.round ? `Runde ${this.round} von ${this.rounds}` : '', feed: this.feed.slice(-4), emotes: true };
+    const cur = this.curPlayer; const secrets = this.running && this.scene === 'board' ? p.cards.filter(c => ITEMS[c] && ITEMS[c].secret).map(c => ({ id: c, ...ITEMS[c], usable: this.secretOK(p, c) })) : []; return { type: 'wait', text: cur && cur !== p ? cur.name + ' ist dran' : 'Schau aufs Tablet', sub: this.round ? `Runde ${this.round} von ${this.rounds}` + (this.teamMode ? ' · ' + TEAMS[p.team] : '') : '', feed: this.feed.slice(-4), emotes: true, secrets };
   },
   feed: [],
   pushUI(p, force) { if (!p || p.bot || !p.cid) return; const ui = this.uiFor(p); ui.me = this.me(p); const s = JSON.stringify(ui); if (!force && s === p.uiStr) return; p.uiStr = s; this.net.send(p.cid, { t: 'ui', ui }); },
@@ -149,14 +159,18 @@ const HOST = {
   async startGame(arcadeId) {
     if (this.running || !this.ready) return; this.running = true; Audio.init(); FX.clear(); LOBBY.hide();
     const n = this.players.length;
-    this.rounds = this.mode === 10 ? Math.max(3, Math.round(10 * 60 / (n * 30 + 85))) : Math.round(this.mode * 60 / (n * 30 + 85));
+    this.rounds = Math.max(3, Math.round(this.mode * 60 / (n * 38 + 85)));
     if (NET.qs.has('rounds')) this.rounds = +NET.qs.get('rounds');
-    const st = this.board.start; this.players.forEach(p => { Object.assign(p, { kohle: 10, clout: 0, cards: ['wind'], node: st.id, pos: { x: st.x, z: st.z, hop: 0 }, mgWins: 0, maxKohle: 10, red: 0, anchor: false, mirror: false }); });
-    this.feed = []; this.stats = { mgPlayed: [] };
+    const st = this.board.start; this.players.forEach(p => { Object.assign(p, { kohle: 8, clout: 0, dosen: 4, bonus: 0, cards: ['leiter'], node: st.id, pos: { x: st.x + rnd(-10, 10), z: st.z + rnd(-10, 10), hop: 0 }, mgWins: 0, maxKohle: 8, red: 0, overs: 0, bestPiece: 0, team: -1 }); });
+    for (const s of this.board.spots) { s.owner = -1; s.cov = 0; s.pts = 0; } for (const nd of this.board.nodes) nd.owner = -1;
+    this.teamMode = this.teams && n >= 4 && !arcadeId;
+    if (this.teamMode) { shuffle(this.players).forEach((p, i) => p.team = i % 2); this.teamCol = [0, 1].map(t => this.players.find(p => p.team === t).col); }
+    this.feed = []; this.stats = { mgPlayed: [] }; this.recount();
     if (arcadeId) { await this.arcade(arcadeId); this.running = false; return; }
     this.scene = 'board'; this.pushAll(); Audio.music('chill');
     await this.storyIntro();
     this.order = shuffle(this.players);
+    if (this.teamMode) await this.banner('Zwei Crews, zwei Vereine', TEAMS.map((t, i) => `${t}: ${this.players.filter(p => p.team === i).map(p => p.name).join(' & ')}`).join('   ·   '), 3.6);
     await this.banner('Reihenfolge', this.order.map(p => p.name).join('  →  '), 3);
     for (this.round = 1; this.round <= this.rounds; this.round++) {
       await this.roundStart();
@@ -172,173 +186,242 @@ const HOST = {
     const st = this.story = { i: 0, t: 0 }; const names = this.players.map(p => p.name).join(', ');
     const pages = [
       { t: 'Willkommen in HIT.', s: 'Hier ist Hit-Radio auf 66,6. Guten Abend, Hit! Die Stadt, in der die Laternen einem Konzern gehören und die Ratten eine Gewerkschaft haben.', f: [1200, 1250, 2.2] },
-      { t: 'LUMEN AG', s: 'Seit LUMEN das Licht privatisiert hat, leuchtet nur, wer zahlt. Der Rest der Stadt: Schatten, Schnäppchen, Schicksale. Und der Turm da in der Mitte? Gehört natürlich auch LUMEN.', f: [1200, 750, 2.6] },
-      { t: 'Euer „Plan“', s: `${names}. Kein Plan, aber Handy. Macht Kohle, kauft euch Clout im Rampenlicht (${CLOUT_PRICE} Kohle) und gewinnt jeden noch so dummen Wettbewerb. Wer nach ${this.rounds} Runden den meisten Clout hat, kriegt den Schlüssel zum LUMEN-Turm und knipst das Licht an. Für alle. Oder nur für sich.`, f: null }
+      { t: 'GRAU IN GRAU', s: 'LUMEN AG hat die Farbe verboten. Zu teuer, sagen sie. Die Stadt ist so grau wie ein Montag. Aber eure Dosen leuchten im Dunkeln.', f: [1200, 750, 2.6] },
+      { t: 'Euer „Plan“', s: `${names}. Würfeln, laufen, klettern, sprühen. Je höher ihr kommt, desto mehr leuchtet eure Fassade. Übermalt euch gegenseitig. Wer nach ${this.rounds} Runden am meisten Glow hat, bekommt den LUMEN-Turm.`, f: null }
     ];
     for (let i = 0; i < pages.length; i++) {
       st.i = i; st.t = 0; st.page = pages[i];
-      if (pages[i].f) this.focus(pages[i].f[0], pages[i].f[1], pages[i].f[2]); else { const n = this.board.nodes[this.cloutNode]; this.focus(n.x, n.z, 2.8); }
+      if (pages[i].f) this.focus(pages[i].f[0], pages[i].f[1], pages[i].f[2]); else { const n = this.board.start; this.focus(n.x, n.z, 2.6); }
       const t0 = now(); st.skip = false; while (now() - t0 < 8 / this.fast && !st.skip) await wait(.1);
     }
     this.story = null; this.overview(); await wait(1);
   },
   async roundStart() {
-    const S = CITY.S; const finale = this.round > this.rounds - 3 && this.rounds >= 5;
+    const S = CITY.S; const finale = this.round > this.rounds - 2 && this.rounds >= 4;
     const tod = (this.round - 1) % 5; this.tod = tod; S.tod = Math.floor((this.round - 1) / 5) * 5 + tod; if (this.round === 1) S.todT = S.tod; this.clock = TOD_CLOCK[tod];
     const w = this.round === 1 ? 'klar' : finale && Math.random() < .5 ? 'gewitter' : pick(WEATHERS); CITY.setWeather(w); this.weather = w;
     Audio.music(tod === 3 ? 'night' : tod === 0 ? 'day' : 'chill'); Audio.amb(w === 'regen' || w === 'gewitter' ? .8 : .45);
     this.overview();
-    await this.banner(`Runde ${this.round} / ${this.rounds}`, `${TOD_NAME[tod]} · ${this.clockStr()} · ${W_NAME[w]}${tod >= 2 && tod <= 3 ? ' · Nachtzuschlag: Kohle-Felder zählen doppelt' : ''}`, 2.6);
+    await this.banner(`Runde ${this.round} / ${this.rounds}`, `${TOD_NAME[tod]} · ${this.clockStr()} · ${W_NAME[w]}${tod >= 2 && tod <= 3 ? ' · Nachtschicht: Dosenverstecke geben doppelt' : ''}`, 2.6);
     if (finale && !this.finaleAnnounced) {
       this.finaleAnnounced = true; Audio.music('tense');
-      await this.banner('LAST CALL', 'Die letzten 3 Runden. Alles zählt doppelt. Wer jetzt noch nüchtern ist, hat verloren.', 3.2, '#ff5a6a');
-      const last = this.standings().slice(-1)[0]; last.kohle += 10; this.giveCard(last, pick(['dbl', 'comp', 'crab']));
-      this.focus(last.pos.x, last.pos.z, 2.6); await this.radio(`Mitleidspaket für ${last.name}: 10 Kohle und eine Karte. Nicht weinen, nur gewinnen.`, 3.2);
+      await this.banner('LAST CALL', 'Die letzten 2 Runden. Der LUMEN-Turm ist offen zum Besprühen (12 Glow). Jede Landung gibt eine Extra-Dose.', 3.6, '#ff5a6a');
+      const last = this.standings().slice(-1)[0]; last.dosen += 3; this.giveItem(last, pick(['tausch', 'eimer', 'leiter']));
+      this.focus(last.pos.x, last.pos.z, 2.6); await this.radio(`Mitleidspaket für ${last.name}: 3 Dosen und ein Item. Nicht weinen, sprühen.`, 3.2);
     }
   },
   clockStr() { const m = Math.floor(this.clock) % (24 * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); },
-  mult() { return (this.tod === 2 || this.tod === 3 ? 2 : 1) * (this.finaleAnnounced ? 2 : 1); },
-  giveCard(p, c) { if (p.cards.length >= 3) { p.kohle += 3; FX.float(...this.scr(p), 'Hand voll: +3 €', '#fff', 30); return false; } p.cards.push(c); return true; },
+  mult() { return (this.tod === 2 || this.tod === 3 ? 2 : 1); },
+  giveItem(p, c) { if (p.cards.length >= 4) { p.dosen += 1; FX.float(...this.scr(p), 'Taschen voll: +1 Dose', '#fff', 30); return false; } p.cards.push(c); return true; },
   scr(p, y = 70) { return R3.project(p.pos.x, y, p.pos.z, [p.pos.x, p.pos.z]); },
+  /* ---------- graffiti scoring ---------- */
+  key(p) { return this.teamMode ? 't' + p.team : 'p' + p.id; },
+  ownerKey(id) { const q = this.players[id]; return q ? this.key(q) : ''; },
+  paintCol(id) { const q = this.players[id]; if (!q) return 0; return this.teamMode ? this.teamCol[q.team] : q.col; },
+  recount() {
+    const B = this.board; for (const p of this.players) p.clout = p.bonus || 0;
+    for (const s of B.spots) if (s.owner >= 0 && this.players[s.owner]) this.players[s.owner].clout += s.pts;
+    for (const n of B.nodes) if (n.owner >= 0 && this.players[n.owner]) this.players[n.owner].clout += 1;
+    if (this.teamMode) { this.teamGlow = [0, 0]; for (const p of this.players) this.teamGlow[p.team] += p.clout; }
+  },
+  score(p) { return this.teamMode ? this.teamGlow[p.team] * 1000 + p.clout : p.clout; },
+  leaderKey() { const st = this.standings(); if (st.length < 2 || this.score(st[0]) === this.score(st[1]) && !this.teamMode) return null; if (this.teamMode && this.teamGlow[0] === this.teamGlow[1]) return null; return this.key(st[0]); },
+  reach(climb, mod) { return 2 + climb * 2 + (mod && mod.leiter ? 3 : 0); },
+  spotCost(s, p) { let c = s.land ? 3 : s.v <= 3 ? 1 : s.v <= 7 ? 2 : 3; if (s.owner >= 0 && this.ownerKey(s.owner) !== this.key(p) && this.ownerKey(s.owner) !== this.leaderKey()) c += 1; return c; },
+  spotPts(s, reach) { const cov = Math.min(s.st, reach); return { cov, pts: Math.max(1, Math.round(s.v * cov / s.st)) }; },
+  paintOpts(p, n, climb, mod) {
+    const B = this.board; const ids = new Set(n.spots || []); for (const m of n.next) for (const id of (B.nodes[m].spots || [])) ids.add(id);
+    const out = []; const R = this.reach(climb, mod);
+    for (const id of ids) { const s = B.spots[id]; if (s.name === 'LUMEN-Turm' && !this.finaleAnnounced) continue; const { cov, pts } = this.spotPts(s, R); const mine = s.owner >= 0 && this.ownerKey(s.owner) === this.key(p); const cost = this.spotCost(s, p);
+      const lead = s.owner >= 0 && this.ownerKey(s.owner) === this.leaderKey(); const beats = s.owner < 0 || (!mine && (pts > s.pts || (pts === s.pts && lead))) || (mine && pts > s.pts); out.push({ s, cov, pts, cost, mine, ok: beats && cost <= p.dosen, beats, gain: mine ? pts - s.pts : pts }); }
+    return out.sort((a, b) => b.ok - a.ok || b.gain - a.gain);
+  },
+  nodeScore(p, n, climb, mod) {
+    const best = this.paintOpts(p, n, climb, mod).filter(o => o.ok)[0]; let sc = best ? best.gain + (best.s.owner >= 0 && !best.mine ? best.s.pts * .6 : 0) : 0;
+    sc += { dose: 3.2, kohle: 1.5, item: 2.2, tram: 1.8, shop: p.kohle >= 6 ? 1.6 : 0, event: 1, cops: -.6, duel: .5, start: 1, street: 0 }[n.type] || 0;
+    if (n.owner < 0 || this.ownerKey(n.owner) !== this.key(p)) sc += .7; if (!best && p.dosen < 2 && n.type === 'dose') sc += 3;
+    return { sc, best };
+  },
+  routes(p, R, mod) {
+    const N = this.board.nodes; const s0 = N[p.node]; const dist = new Map([[s0.id, 0]]), par = new Map(), first = new Map(); const q = [s0.id];
+    while (q.length) { const c = q.shift(); const d = dist.get(c); if (d >= R) continue; for (const m of shuffle(N[c].next.slice())) { if (dist.has(m)) continue; dist.set(m, d + 1); par.set(m, c); first.set(m, c === s0.id ? m : first.get(c)); q.push(m); } }
+    const cands = []; for (const [id, d] of dist) { if (!d) continue; const climb = R - d; const { sc, best } = this.nodeScore(p, N[id], climb, mod); cands.push({ id, d, climb, sc: sc + d * .02, best, first: first.get(id) }); }
+    cands.sort((a, b) => b.sc - a.sc); const opts = []; const usedF = new Set(); const far = (a, b) => Math.hypot(N[a.id].x - N[b.id].x, N[a.id].z - N[b.id].z) > 110;
+    for (const c of cands) { if (opts.length >= 4) break; if (usedF.has(c.first)) continue; usedF.add(c.first); opts.push(c); }
+    const maxD = Math.max(...cands.map(c => c.d)); const fr = cands.find(c => c.d === maxD && opts.every(o => far(o, c))); if (fr) opts.push(fr);
+    for (const c of cands) { if (opts.length >= 5) break; if (!opts.includes(c) && opts.every(o => far(o, c))) opts.push(c); }
+    for (const o of opts) { const path = [o.id]; let c = o.id; while (par.has(c)) { c = par.get(c); path.unshift(c); } o.path = path; }
+    const ang = o => Math.atan2(N[o.id].z - s0.z, N[o.id].x - s0.x); opts.sort((a, b) => ang(a) - ang(b));
+    return opts;
+  },
+  /* ---------- turn ---------- */
   async turn(p) {
-    const B = this.board; this.focus(p.pos.x, p.pos.z, 2.6); Audio.sfx.ding(); vib(p, [80, 60, 80]);
-    await this.banner(`${p.name} ist dran`, p.bot ? `${AV.speciesName(p.av)} · Computer` : `${AV.speciesName(p.av)} · Schau aufs Handy`, 1.5, pRGBs(p.col));
-    let mod = { dice: 1, plus: 0, exact: 0, gold: false }; let usedCard = false;
+    const B = this.board, N = B.nodes; this.focus(p.pos.x, p.pos.z, 2.6); Audio.sfx.ding(); vib(p, [80, 60, 80]); this.turnMods = {};
+    await this.banner(`${p.name} ist dran`, (this.teamMode ? TEAMS[p.team] + ' · ' : '') + (p.bot ? `${AV.speciesName(p.av)} · Computer` : `${AV.speciesName(p.av)} · Schau aufs Handy`), 1.5, pRGBs(this.paintCol(p.id)));
+    const mod = { dice: 1, plus: 0, exact: 0, leiter: false, doppel: false }; this.curMod = mod; let used = false;
     while (true) {
-      const usable = p.cards.map((c, i) => ({ i, id: c, ...CARDS[c], usable: !CARDS[c].passive && !usedCard }));
-      const r = await this.ask(p, { type: 'turn', cards: usable, anchor: p.anchor }, () => this.botCard(p, usedCard));
-      if (r && r.a === 'card' && !usedCard) { const ci = r.i | 0, cid = p.cards[ci]; if (!cid || CARDS[cid].passive) continue; p.cards.splice(ci, 1); usedCard = true; Audio.sfx.card(); await this.useCard(p, cid, mod); continue; }
+      const usable = p.cards.map((c, i) => ({ i, id: c, ...ITEMS[c], usable: !used && (!ITEMS[c].secret || c === 'eimer' || c === 'ball'), passive: ITEMS[c].secret && c !== 'eimer' && c !== 'ball' }));
+      const r = await this.ask(p, { type: 'turn', cards: usable }, () => this.botItem(p, used));
+      if (r && r.a === 'card' && !used) { const ci = r.i | 0, id = p.cards[ci]; if (!id) continue; const I = ITEMS[id]; if (I.secret && id !== 'eimer' && id !== 'ball') continue; p.cards.splice(ci, 1); used = true; Audio.sfx.card(); await this.useItem(p, id, mod); continue; }
       break;
     }
-    let total = 0; const dice = mod.exact ? [mod.exact] : [];
-    if (!mod.exact) {
-      for (let d = 0; d < mod.dice; d++) {
-        this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.dice();
-        const r = await this.ask(p, { type: 'roll', label: mod.dice > 1 ? `Würfel ${d + 1} von ${mod.dice}` : 'Würfeln', anchor: p.anchor, n: d }, () => ({ a: 'roll', v: irnd(1, 10) }), 40);
-        let v = clamp((r && r.v) | 0, 1, 10); if (!r || !r.v) v = irnd(1, 10);
-        if (p.anchor) v = Math.ceil(v / 10 * 3);
-        this.dice.rolling = false; this.dice.v = v; this.dice.land = { t: 0, from: this.dice.q.slice(), to: DICE.quatFor(p.anchor ? [1, 3, 5][v - 1] || 1 : v, rnd(TAU)) }; Audio.sfx.diceStop(); vib(p, [60]);
-        dice.push(v); await wait(1.1);
-      }
+    let total; const dice = [];
+    if (mod.exact) dice.push(mod.exact);
+    else {
+      this.dice = { p, v: 0, rolling: true, t: 0, q: Q.norm([rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), 1]), w: [rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)], shake: .6 }; Audio.sfx.dice();
+      const r = await this.ask(p, { type: 'roll', label: 'Würfeln · Weite oder Höhe', n: 0 }, () => ({ a: 'roll', v: irnd(1, 10) }), 40);
+      let v = clamp((r && r.v) | 0, 1, 10); if (!r || !r.v) v = irnd(1, 10);
+      this.dice.rolling = false; this.dice.v = v; this.dice.land = { t: 0, from: this.dice.q.slice(), to: DICE.quatFor(v, rnd(TAU)) }; Audio.sfx.diceStop(); vib(p, [60]);
+      dice.push(v); await wait(1.1);
     }
-    p.anchor = false; total = dice.reduce((a, b) => a + b, 0) + mod.plus; this.dice.show = true;
-    if (dice.length > 1 || mod.plus) await this.banner(`${total} Felder`, dice.join(' + ') + (mod.plus ? ` + ${mod.plus}` : ''), 1.2);
-    this.dice = null; this.steps = total;
-    let steps = total;
-    while (steps > 0) {
-      const n = B.nodes[p.node]; let nextId = n.next[0];
-      if (n.next.length > 1) {
-        const opts = n.next.map((id, i) => { const nn = B.nodes[id]; return { i, label: nn.seg || 'Weg ' + (i + 1), hint: this.pathHint(id), dir: this.dirName(n, nn) }; });
-        this.choice = { p, opts: n.next.map(id => B.nodes[id]) };
-        const r = await this.ask(p, { type: 'path', options: opts, steps }, () => ({ a: 'path', i: this.botPath(p, n) }));
-        this.choice = null; nextId = n.next[clamp(r.i | 0, 0, n.next.length - 1)];
-      }
-      await this.hop(p, nextId); steps--; this.steps = steps;
-      const nn = B.nodes[nextId];
-      if (nextId === this.cloutNode) await this.cloutOffer(p);
-      if (nn.type === 'shop' && steps > 0) await this.shop(p, true);
-      if (nn.type === 'start' && steps > 0) { p.kohle += 3; FX.float(...this.scr(p), '+3 € Späti-Rabatt', '#fff', 30); Audio.sfx.coin(); }
-    }
-    this.steps = 0; await this.land(p, mod);
-    p.maxKohle = Math.max(p.maxKohle, p.kohle); this.clock += irnd(8, 25); this.pushAll(); await wait(.5);
+    total = dice[0] + mod.plus; this.dice = null;
+    if (mod.plus) await this.banner(`${total} Schritte`, `${dice[0]} + ${mod.plus}`, 1.1);
+    // route choice with live preview on the tablet
+    const opts = this.routes(p, total, mod);
+    const T = { p, opts, sel: 0, total }; this.route = T; this.fitRoute(T);
+    const ui = () => ({ type: 'list', kick: `Wurf ${total} · Weit laufen oder hoch klettern`, title: 'Wohin?', confirm: 'Los, hier lang!', sel: T.sel, options: opts.map((o, i) => this.routeOpt(p, o, i)) });
+    const r = await this.ask(p, ui(), () => { let bi = 0; opts.forEach((o, i) => { if (o.sc > opts[bi].sc) bi = i; }); T.sel = bi; return { a: 'pick', i: bi }; }, 60);
+    const ch = opts[clamp((r && r.i >= 0 ? r.i : T.sel) | 0, 0, opts.length - 1)]; T.sel = opts.indexOf(ch); T.go = true; await wait(.5);
+    // walk
+    this.steps = ch.path.length - 1; this.focus(p.pos.x, p.pos.z, 2.4);
+    for (let i = 1; i < ch.path.length; i++) { await this.hop(p, ch.path[i]); this.steps--; T.walked = i; }
+    this.route = null; this.steps = 0;
+    await this.land(p, ch.climb, mod);
+    p.maxKohle = Math.max(p.maxKohle, p.kohle); this.clock += irnd(8, 25); this.recount(); this.pushAll(); await wait(.5);
   },
-  dirName(a, b) { const dx = b.x - a.x, dz = b.z - a.z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'Osten' : 'Westen') : (dz > 0 ? 'Süden' : 'Norden'); },
-  pathHint(id) { let n = this.board.nodes[id], d = 1; const seen = new Set(); while (d < 50 && n && !seen.has(n.id)) { if (n.id === this.cloutNode) return `Rampenlicht in ${d}`; seen.add(n.id); n = this.board.nodes[n.next[0]]; d++; } return ''; },
-  botPath(p, n) { let best = 0, bd = 99; n.next.forEach((id, i) => { const h = this.pathHint(id); const d = h ? +h.split(' ').pop() : 60; if (d < bd || (d === bd && Math.random() < .5)) { bd = d; best = i; } }); return Math.random() < .8 ? best : irnd(0, n.next.length - 1); },
-  botCard(p, used) { if (used) return { a: 'roll' }; for (let i = 0; i < p.cards.length; i++) { if (p.cards[i] === 'mirror') continue; if (Math.random() < .55) return { a: 'card', i }; } return { a: 'roll' }; },
+  fitRoute(T) { const N = this.board.nodes; const xs = [T.p.pos.x], zs = [T.p.pos.z]; for (const o of T.opts) { xs.push(N[o.id].x); zs.push(N[o.id].z); } const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); const zk = Math.min(this.cw / (x1 - x0 + 360), (this.ch - 220) / (z1 - z0 + 300)); this.camT = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 - 10, zoom: clamp(zk, this.overviewZ(), this.overviewZ() * 3) }; },
+  routeOpt(p, o, i) {
+    const N = this.board.nodes, n = N[o.id], s0 = N[o.path[0]]; const dir = this.dirName(s0, n); const R = this.reach(o.climb, this.curMod);
+    const icon = o.best ? '🎨' : NODE_INFO[n.type].icon; let sub;
+    if (o.best) sub = `${o.best.s.name}: Stock ${o.best.cov}/${o.best.s.st} · +${o.best.pts}✦ · ${o.best.cost} 🥫${o.best.s.owner >= 0 && !o.best.mine ? ' · übermalt ' + this.players[o.best.s.owner].name : ''}`;
+    else sub = NODE_INFO[n.type].hint;
+    return { i, icon, label: `${'①②③④⑤⑥'[i]} ${dir} · ${o.d} Schritte`, tag: `Klettern ${o.climb}`, sub: (o.best && n.type !== 'street' ? NODE_INFO[n.type].name + ' · ' : '') + sub };
+  },
+  dirName(a, b) { const dx = b.x - a.x, dz = b.z - a.z; const ang = Math.atan2(dz, dx); const names = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten']; return names[(Math.round(ang / (Math.PI / 4)) + 8) % 8]; },
+  botItem(p, used) { if (used) return { a: 'roll' }; for (let i = 0; i < p.cards.length; i++) { const c = p.cards[i]; if (ITEMS[c].secret && c !== 'eimer' && c !== 'ball') continue; if (Math.random() < .5) return { a: 'card', i }; } return { a: 'roll' }; },
   async pickTarget(p, title) {
-    const others = this.players.filter(q => q !== p);
-    const r = await this.ask(p, { type: 'target', title, options: others.map(q => ({ id: q.id, name: q.name, av: q.av, col: q.col, kohle: q.kohle, clout: q.clout })) }, () => ({ a: 'target', id: this.standings().find(q => q !== p).id }));
-    return this.players[r.id] && this.players[r.id] !== p ? this.players[r.id] : others[0];
+    const others = this.players.filter(q => q !== p && (!this.teamMode || q.team !== p.team)); if (!others.length) return this.players.find(q => q !== p);
+    const r = await this.ask(p, { type: 'target', title, options: others.map(q => ({ id: q.id, name: q.name, av: q.av, col: q.col, kohle: q.kohle, clout: q.clout })) }, () => ({ a: 'target', id: this.standings().find(q => others.includes(q)).id }));
+    return this.players[r.id] && others.includes(this.players[r.id]) ? this.players[r.id] : others[0];
   },
-  async useCard(p, cid, mod) {
-    const C = CARDS[cid]; await this.banner(`${C.icon}  ${C.name}`, `${p.name}: ${C.desc}`, 1.7);
-    if (cid === 'dbl') mod.dice = 2; if (cid === 'wind') mod.plus += 3; if (cid === 'gold') mod.gold = true;
-    if (cid === 'comp') { const r = await this.ask(p, { type: 'number10', title: 'Wohin, Chef?' }, () => ({ a: 'num', v: irnd(4, 10) })); mod.exact = clamp(r.v | 0, 1, 10); }
-    if (cid === 'bell') await this.moveClout('Fake News! Das Rampenlicht zieht um …');
-    if (C.target) {
-      let tgt = await this.pickTarget(p, C.name + ': Wen erwischt es?'); let src = p;
-      if (tgt.cards.includes('mirror')) { tgt.cards = tgt.cards.filter(c => c !== 'mirror'); this.focus(tgt.pos.x, tgt.pos.z, 2.6); await this.banner('⚖️  Einspruch!', `${tgt.name}s Anwalt schmettert die Karte zurück. Kostenpflichtig.`, 2.2); [src, tgt] = [tgt, p]; }
-      if (cid === 'crab') { const amt = Math.min(tgt.kohle, irnd(5, 10)); tgt.kohle -= amt; src.kohle += amt; this.focus(tgt.pos.x, tgt.pos.z, 2.6); Audio.sfx.bad(); vib(tgt, [200]); FX.float(...this.scr(tgt), `−${amt} €`, '#ff7a7a', 40); await wait(1); this.focus(src.pos.x, src.pos.z, 2.6); FX.float(...this.scr(src), `+${amt} €`, '#9f9', 40); Audio.sfx.coin(); this.notify(`${src.name} hat ${tgt.name} ${amt} Kohle abgezogen.`); await wait(1); }
-      if (cid === 'anchor') { tgt.anchor = true; vib(tgt, [150]); this.focus(tgt.pos.x, tgt.pos.z, 2.6); await this.banner('🔒  Parkkralle', `${tgt.name} würfelt nächstes Mal nur 1–3.`, 1.8); this.notify(`${tgt.name} hat eine Parkkralle.`); }
-      if (cid === 'swap') { const a = src.node, b = tgt.node; Audio.sfx.whoosh(); src.node = b; tgt.node = a; const pa = { ...src.pos }; src.pos = { x: tgt.pos.x, z: tgt.pos.z, hop: 0 }; tgt.pos = { x: pa.x, z: pa.z, hop: 0 }; FX.burst(...this.scr(src), 30, '#fff', 300, .8, 8, 0); FX.burst(...this.scr(tgt), 30, '#fff', 300, .8, 8, 0); this.focus(p.pos.x, p.pos.z, 2.4); await wait(1.2); }
-    }
-    this.focus(p.pos.x, p.pos.z, 2.6); this.pushAll();
+  async useItem(p, id, mod) {
+    const C = ITEMS[id]; await this.banner(`${C.icon}  ${C.name}`, `${p.name}: ${C.desc}`, 1.7);
+    if (id === 'scooter') mod.plus += 3; if (id === 'leiter') mod.leiter = true; if (id === 'doppel') mod.doppel = true;
+    if (id === 'navi') { const r = await this.ask(p, { type: 'number10', title: 'Wie viele Schritte?' }, () => ({ a: 'num', v: irnd(3, 10) })); mod.exact = clamp(r.v | 0, 1, 10); }
+    if (id === 'eimer') this.bucket(p); if (id === 'ball') this.ballShot(p);
+    this.curMod = mod; this.focus(p.pos.x, p.pos.z, 2.6); this.pushAll();
   },
+  // secret items, usable from the wait screen during other players' turns
+  secretOK(p, id) { const cur = this.curPlayer; if (!this.running || this.scene !== 'board' || !ITEMS[id] || !ITEMS[id].secret) return false; if (id === 'tausch' || id === 'tauben') return !!(cur && cur !== p && this.turnMods && !this.turnMods[id] && (!this.teamMode || cur.team !== p.team)); return true; },
+  useSecret(p, id) {
+    const i = p.cards.indexOf(id); if (i < 0 || !this.secretOK(p, id)) return; p.cards.splice(i, 1); vib(p, [40, 30, 40]);
+    if (id === 'tausch') { this.turnMods.tausch = p; this.news('Irgendwer hat gerade heimlich Farbe getauscht. Hit-Radio weiß nichts. Offiziell.'); }
+    if (id === 'tauben') { this.turnMods.tauben = p; Audio.sfx.flap(); this.news('Ungewöhnlich viele Tauben sammeln sich. Die Stadt hält den Atem an.'); }
+    if (id === 'eimer') this.bucket(p); if (id === 'ball') this.ballShot(p);
+    this.recount(); this.pushAll();
+  },
+  bucket(p) { const N = this.board.nodes; const k = this.key(p); const tl = N.filter(n => n.tramLine && (n.owner < 0 || this.ownerKey(n.owner) !== k)); const pool = tl.length >= 4 ? tl : N.filter(n => n.owner < 0); shuffle(pool).slice(0, 5).forEach(n => { n.owner = p.id; n.fresh = 1; }); Audio.sfx.tram(); this.news(`Ein Farbeimer auf dem Tramdach der HitVG. Fünf Haltestellen leuchten jetzt in ${p.name}s Farbe. Die HitVG: „Sieht doch gut aus.“`); this.recount(); },
+  ballShot(p) { const s = this.board.spots.find(s => s.name === 'Bolzplatz'); if (!s) return; s.owner = p.id; s.cov = s.st; s.pts = s.v; s.fresh = 1; Audio.sfx.bump(); this.news(`Farbball! ${p.name} drischt einen Ball voller Farbe auf den Bolzplatz. ${pick(TEAMS)} spricht von Vandalismus und Kunst gleichzeitig.`); this.recount(); },
   async hop(p, nid) {
-    const n = this.board.nodes[nid]; const T = .3 / this.fast; p.ry = Math.atan2(n.x - p.pos.x, n.z - p.pos.z); p.node = nid;
+    const n = this.board.nodes[nid]; const T = .26 / this.fast; p.ry = Math.atan2(n.x - p.pos.x, n.z - p.pos.z); p.node = nid;
     p.anim = { fx: p.pos.x, fz: p.pos.z, tx: n.x, tz: n.z, t0: now(), T }; Audio.sfx.hop();
     await new Promise(res => setTimeout(res, T * 1000 + 10));
     p.anim = null; p.pos.x = n.x; p.pos.z = n.z; p.pos.hop = 0;
   },
-  async cloutOffer(p) {
+  async shop(p) {
+    const items = [{ id: 'dosen3', name: '3 Dosen', price: 6, desc: 'Leuchtfarbe, garantiert nicht genehmigt.', icon: '🥫' }].concat(Object.entries(ITEMS).map(([id, c]) => ({ id, name: c.name, price: c.price, desc: c.desc, icon: c.icon })));
     this.focus(p.pos.x, p.pos.z, 3);
-    if (p.kohle < CLOUT_PRICE) { await this.banner('Im Rampenlicht', `${p.name} ist pleite (${p.kohle}/${CLOUT_PRICE}). Clout gibt’s nicht auf Pump.`, 2); return; }
-    const r = await this.ask(p, { type: 'yesno', title: 'Clout kaufen?', text: `${CLOUT_PRICE} Kohle für 1 Clout. Ruhm ist teuer, aber dafür vergänglich.`, yes: `Kaufen (${CLOUT_PRICE} €)`, no: 'Lieber nicht' }, () => ({ a: 'yes' }));
-    if (r.a === 'yes') {
-      p.kohle -= CLOUT_PRICE; p.clout++; Audio.sfx.star(); vib(p, [80, 40, 80, 40, 200]); const [sx, sy] = this.scr(p); FX.confetti(sx, sy, 90); FX.burst(sx, sy, 30, '#fff', 400, 1.2, 10, 0, 'star');
-      this.flashCol = AV.rgb(p.col); this.flashT = 1; this.news(`${p.name} kauft sich Clout. Fans: „Wer?“`); this.notify(`${p.name} hat jetzt ${p.clout} Clout.`);
-      await this.banner('★  CLOUT  ★', `${p.name} hat jetzt ${p.clout}. Die Fans rasten aus (beide).`, 2.4); await this.moveClout('Das Rampenlicht zieht weiter …');
-      this.focus(p.pos.x, p.pos.z, 2.6);
-    }
-  },
-  async moveClout(txt) {
-    const from = this.board.nodes[this.cloutNode]; this.cloutNode = this.pickCloutNode(this.cloutNode); const to = this.board.nodes[this.cloutNode];
-    this.cloutFly = { fx: from.x, fz: from.z, tx: to.x, tz: to.z, t: 0 }; this.overview(); Audio.sfx.whoosh();
-    await this.banner(txt, `Neuer Ort: ${CITY.DISTRICTS[to.dist]}, ${to.seg}`, 2.2); this.cloutFly = null;
-  },
-  async shop(p, passing) {
-    const items = Object.entries(CARDS).map(([id, c]) => ({ id, name: c.name, price: c.price, desc: c.desc, icon: c.icon }));
-    this.focus(p.pos.x, p.pos.z, 3);
-    const deal = pick(['Heute: 0 % Rabatt auf alles!', 'Neu: Chips mit Chipsgeschmack.', 'Kassiererin Krähe sagt: „Na?“', 'Pfandannahme defekt seit 2014.']);
-    if (p.bot) { const aff = items.filter(i => i.price <= p.kohle - 6 && p.cards.length < 3); if (aff.length && Math.random() < .7) { const it = pick(aff); p.kohle -= it.price; p.cards.push(it.id); Audio.sfx.coin(); await this.banner('🛒  Hitmarkt', `${p.name} kauft ${it.icon} ${it.name}. ${deal}`, 1.8); } return; }
+    const deal = pick(['Heute: 0 % Rabatt auf alles!', 'Neu: Dosen mit Dosengeschmack.', 'Kassiererin Krähe sagt: „Na?“', 'Pfandannahme defekt seit 2014.']);
+    if (p.bot) { for (let k = 0; k < 2; k++) { const want = p.dosen < 4 && p.kohle >= 6 ? items[0] : pick(items.filter(i => i.id !== 'dosen3' && i.price <= p.kohle - 2 && p.cards.length < 4)); if (!want || Math.random() < .25) break; p.kohle -= want.price; if (want.id === 'dosen3') p.dosen += 3; else p.cards.push(want.id); Audio.sfx.coin(); await this.banner('🛒  Hitmarkt', `${p.name} kauft ${want.icon} ${want.name}. ${deal}`, 1.6); } return; }
     await this.banner('🛒  Hitmarkt', deal, 1.2);
-    for (let k = 0; k < 2; k++) {
-      const r = await this.ask(p, { type: 'shop', items, canBuy: p.cards.length < 3, title: 'Hitmarkt', deal }, () => ({ a: 'leave' }), 40);
-      if (r.a !== 'buy') return; const it = CARDS[r.id]; if (!it || it.price > p.kohle || p.cards.length >= 3) return;
-      p.kohle -= it.price; p.cards.push(r.id); Audio.sfx.coin(); FX.float(...this.scr(p), `${it.icon} ${it.name}`, '#fff', 30);
+    for (let k = 0; k < 3; k++) {
+      const r = await this.ask(p, { type: 'shop', items, canBuy: true, title: 'Hitmarkt', deal }, () => ({ a: 'leave' }), 40);
+      if (r.a !== 'buy') return; const it = items.find(i => i.id === r.id); if (!it || it.price > p.kohle) return; if (it.id !== 'dosen3' && p.cards.length >= 4) continue;
+      p.kohle -= it.price; if (it.id === 'dosen3') p.dosen += 3; else p.cards.push(it.id); Audio.sfx.coin(); FX.float(...this.scr(p), `${it.icon} ${it.name}`, '#fff', 30); this.pushUI(p, true);
     }
   },
-  async land(p, mod) {
-    const n = this.board.nodes[p.node]; const m = this.mult(); const [sx, sy] = this.scr(p); this.focus(p.pos.x, p.pos.z, 2.8); this.landNode = n; setTimeout(() => { if (this.landNode === n) this.landNode = null; }, 2600 / this.fast);
-    const gain = (v) => { const k = mod.gold && v > 0 ? 3 : 1; if (mod.gold && v < 0) v = 0; v *= k; p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); FX.burst(sx, sy, 16, '#fff', 260, .8, 7, 400); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } return v; };
+  tagNode(p, n) { if (n.owner >= 0 && this.ownerKey(n.owner) === this.key(p)) return; n.owner = p.id; n.fresh = 1; Audio.sfx.spray(); },
+  async land(p, climb, mod) {
+    let n = this.board.nodes[p.node]; const m = this.mult(); const [sx, sy] = this.scr(p); this.focus(p.pos.x, p.pos.z, 2.8); this.landNode = n; setTimeout(() => { if (this.landNode === n) this.landNode = null; }, 2600 / this.fast);
+    const cash = v => { p.kohle = Math.max(0, p.kohle + v); FX.float(sx, sy - 30, (v >= 0 ? '+' : '−') + Math.abs(v) + ' €', v >= 0 ? '#bfffc8' : '#ff8a8a', 46); if (v > 0) { Audio.sfx.coin(); vib(p, [40]); } else if (v < 0) { Audio.sfx.bad(); vib(p, [250]); } };
+    const cans = v => { p.dosen = Math.max(0, p.dosen + v); FX.float(sx, sy - 60, (v >= 0 ? '+' : '−') + Math.abs(v) + ' 🥫', v >= 0 ? '#bfffc8' : '#ff8a8a', 40); if (v > 0) { Audio.sfx.spray(); vib(p, [40]); } };
+    this.tagNode(p, n);
+    if (this.finaleAnnounced) cans(1);
     switch (n.type) {
-      case 'plus': gain(3 * m); await wait(1); break;
-      case 'start': await this.banner('Späti am Eck', 'Der Besitzer kennt dich. +5 Kohle, weil er dich mag. Oder Mitleid.', 1.6); gain(5 * m); break;
-      case 'minus': p.red++; await this.banner('Strafzettel', pick(['Falsch geparkt. Du hast kein Auto. Egal.', 'Zu laut gegessen. −3.', 'Bei Rot über die Straße. Die Ratte hat gepetzt.']), 1.4, '#ff8a8a'); gain(-3 * m); break;
-      case 'card': { const c = pick(['dbl', 'wind', 'wind', 'crab', 'anchor', 'swap', 'gold', 'mirror', 'comp', 'bell']); Audio.sfx.card(); if (this.giveCard(p, c)) await this.banner(`Hinterhof-Deal: ${CARDS[c].icon} ${CARDS[c].name}`, `Ein Typ im Trenchcoat steckt ${p.name} eine Karte zu. ${CARDS[c].desc}`, 2.2); break; }
-      case 'shop': await this.shop(p, false); break;
-      case 'boost': await this.banner('Pfandautomat', 'Er funktioniert! Ein Wunder. +6 Kohle.', 1.8); gain(6); break;
-      case 'storm': CITY.S.flash = 1; Audio.sfx.flash(); this.shake(.4); await this.banner('BLITZER', `${p.name} war zu schnell. Zu Fuß. −5 Kohle und ein unvorteilhaftes Foto.`, 2, '#fff36b'); p.red++; gain(-5 * m); break;
-      case 'whirl': { Audio.sfx.train(); const other = this.board.whirls.find(w => w.id !== n.id) || n; await this.banner('U-Bahn', `${p.name} steigt in die U6. Nächster Halt: ${CITY.DISTRICTS[other.dist]}.`, 1.8); this.whirl = { p, t: 0 }; await wait(.8); p.node = other.id; p.pos = { x: other.x, z: other.z, hop: 0 }; this.whirl = null; this.focus(p.pos.x, p.pos.z, 2.8); await wait(1); break; }
+      case 'dose': await this.banner('Dosenversteck', pick(['Hinter dem Stromkasten. Wie immer.', 'Im Blumenkübel vom Ordnungsamt. Ironisch.', 'Unter einer Bank, neben einem Kaugummi von 2009.', 'Die Ratte vom Kanal 3 hat sie aufbewahrt. Sie will nichts dafür. Noch.']), 1.6); cans(2 * m); break;
+      case 'kohle': { const v = irnd(4, 7); await this.banner(pick(['Pfandautomat', 'Gully-Fund', 'Trinkgeld']), pick(['Er funktioniert! Ein Wunder.', 'Ein Zehner im Gully. Ein bisschen nass.', 'Ein Tourist hält dich für Kunst und zahlt.']), 1.5); cash(v); break; }
+      case 'start': await this.banner('Späti am Eck', 'Der Besitzer kennt dich. Eine Dose aufs Haus, weil er dich mag. Oder Mitleid.', 1.6); cans(1); cash(2); break;
+      case 'item': { const c = pick(['leiter', 'scooter', 'navi', 'doppel', 'tausch', 'tauben', 'eimer', 'ball']); Audio.sfx.card(); if (this.giveItem(p, c)) await this.banner(`Hinterhof-Deal: ${ITEMS[c].icon} ${ITEMS[c].name}`, `Ein Typ im Trenchcoat steckt ${p.name} etwas zu.${ITEMS[c].secret ? ' Geheim. Nicht rumzeigen.' : ' ' + ITEMS[c].desc}`, 2.2); break; }
+      case 'shop': await this.shop(p); break;
+      case 'cops': await this.cops(p, cans, cash); break;
       case 'duel': await this.duel(p); break;
-      case 'event': await this.event(p, gain); break;
+      case 'event': await this.event(p, cash, cans); break;
+      case 'tram': { const nn = await this.tram(p); if (nn) { n = nn; this.tagNode(p, n); } break; }
     }
-    this.pushAll();
+    this.recount(); this.pushAll();
+    await this.paint(p, n, climb, mod);
+    if (mod.doppel && p.dosen > 0) await this.paint(p, n, climb, mod, true);
   },
-  async event(p, gain) {
-    const e = pick(['racc', 'viral', 'gentri', 'pfand', 'taxi', 'influ', 'blackout', 'shit', 'pigeon', 'weather', 'tax']); Audio.sfx.radio();
+  async paint(p, n, climb, mod, second) {
+    const opts = this.paintOpts(p, n, climb, mod).slice(0, 6); if (!opts.length) return;
+    if (!opts.some(o => o.ok)) { if (!second) await this.banner('Nichts zu holen', p.dosen < 1 ? `${p.name} hat keine Dosen mehr. Hitmarkt, Dosenverstecke oder Minispiele helfen.` : 'Hier kommt man nicht hoch genug, um was zu übermalen.', 1.8); return; }
+    this.paintSel = { p, opts, sel: 0 }; const fo = opts[0].s; this.focus(fo.cx, fo.cz, 2.6);
+    const ui = { type: 'list', kick: `Kletterhöhe ${this.reach(climb, mod)} Stockwerke · ${p.dosen} 🥫`, title: second ? 'Noch ein Bild?' : 'Was sprühst du?', confirm: 'Sprühen!', skip: 'Lieber nicht', sel: 0,
+      options: opts.map((o, i) => ({ i, off: !o.ok, icon: o.s.land ? '🏛️' : o.s.st >= 6 ? '🏢' : '🧱', col: o.s.owner >= 0 ? this.paintCol(o.s.owner) : null, label: o.s.name, tag: `+${o.pts}✦ · ${o.cost} 🥫`, sub: `Stock ${o.cov} von ${o.s.st}${o.s.owner >= 0 ? (o.mine ? ' · schon deins (' + o.s.pts + '✦)' : ` · gehört ${this.players[o.s.owner].name} (${o.s.pts}✦)${o.beats ? '' : ' · zu hoch für dich'}`) : ' · noch grau'}` })) };
+    const r = await this.ask(p, ui, () => { const i = opts.findIndex(o => o.ok); return { a: 'pick', i }; }, 60);
+    this.paintSel = null; const o = opts[r && r.i >= 0 ? r.i : -1]; if (!o || !o.ok) return;
+    const s = o.s; p.dosen -= o.cost; this.focus(s.cx, s.cz, 2.8);
+    if (this.turnMods.tauben) { const t = this.turnMods.tauben; this.turnMods.tauben = null; Audio.sfx.flap(); this.pigeons = { s, t: 0 }; await this.banner('🐦  TAUBENFUTTER!', `${t.name} hat Futter gestreut. 40 Tauben landen auf ${p.name}s Leiter. Das Bild ist ruiniert, die Dosen sind weg.`, 3, '#ffd36b'); this.pigeons = null; this.news(`${t.name} und 40 Tauben sabotieren ${p.name}. Die Tauben bestreiten alles.`); return; }
+    let painter = p; if (this.turnMods.tausch) { painter = this.turnMods.tausch; this.turnMods.tausch = null; }
+    const prev = s.owner; s.owner = painter.id; s.cov = o.cov; s.pts = o.pts; s.fresh = 1; s.sprayT = 0; Audio.sfx.spray(); setTimeout(() => Audio.sfx.spray(), 300); vib(p, [30, 30, 30, 30, 120]);
+    if (prev >= 0 && this.ownerKey(prev) !== this.key(painter)) painter.overs++; painter.bestPiece = Math.max(painter.bestPiece, o.pts);
+    const [sx, sy] = R3.project(s.cx, s.h * .6, s.cz, [s.cx, s.cz]); FX.burst(sx, sy, 40, pRGBs(this.paintCol(painter.id)), 380, 1.1, 9, 300); this.flashCol = AV.rgb(this.paintCol(painter.id)); this.flashT = .5;
+    this.recount();
+    if (painter !== p) { await this.banner('🔄  FARBTAUSCH!', `${p.name} sprüht ${s.name}, aber die Farbe ist plötzlich die von ${painter.name}. +${o.pts}✦ für ${painter.name}.`, 3, pRGBs(this.paintCol(painter.id))); this.news(`Farbtausch-Skandal: ${p.name} sprüht für ${painter.name}. Ungewollt.`); return; }
+    await this.banner(prev >= 0 && this.ownerKey(prev) !== this.key(p) ? `ÜBERMALT: ${s.name}` : s.name, `${p.name} kommt bis Stock ${o.cov} von ${s.st}. +${o.pts} Glow.${prev >= 0 && this.ownerKey(prev) !== this.key(p) ? ` Sorry, ${this.players[prev].name}.` : ''}`, 2.2, pRGBs(this.paintCol(p.id)));
+    if (prev >= 0 && this.ownerKey(prev) !== this.key(p)) { vib(this.players[prev], [200]); this.news(`${p.name} übermalt ${this.players[prev].name}s ${s.name}. Kunstkritiker: „Besser.“`); }
+    else if (s.land) this.news(`${p.name} hat ${s.name} besprüht. LUMEN prüft rechtliche Schritte und ein Like.`);
+  },
+  async tram(p) {
+    const stops = this.board.tramStops.filter(n => n.id !== p.node); if (!stops.length) return null;
+    const r = await this.ask(p, { type: 'list', kick: 'HitVG Linie 6 · Ticket 2 €', title: 'Wohin mit der Tram?', options: stops.map((n, i) => ({ i, icon: '🚋', label: `Halt ${n.seg || CITY.DISTRICTS[n.dist]}`, tag: CITY.DISTRICTS[n.dist], sub: (n.spots || []).length + ' Wände in der Nähe' })), skip: 'Zu Fuß ist auch schön' }, () => ({ a: 'pick', i: irnd(0, stops.length - 1) }));
+    if (!r || r.i < 0) return null; const to = stops[clamp(r.i | 0, 0, stops.length - 1)];
+    if (p.kohle >= 2) p.kohle -= 2; else if (Math.random() < .5) { await this.banner('Kontrolle!', `${p.name} fährt schwarz. Der Kontrolleur ist eine Krähe und nimmt eine Dose als Pfand.`, 2); p.dosen = Math.max(0, p.dosen - 1); }
+    Audio.sfx.tram(); this.whirl = { p, t: 0 }; await this.banner('HitVG Linie 6', `${p.name} fährt bis ${CITY.DISTRICTS[to.dist]}. Bitte nicht an die Türen lehnen. Oder doch.`, 1.8, '#ffd84a');
+    p.node = to.id; p.pos = { x: to.x, z: to.z, hop: 0 }; this.whirl = null; this.focus(to.x, to.z, 2.8); await wait(.8); return to;
+  },
+  async cops(p, cans, cash) {
+    Audio.sfx.siren(); const e = irnd(0, 3);
+    if (e === 0) { await this.radio(`Zwei Polizisten fragen ${p.name} nach dem Weg zum Revier. ${p.name} zeigt ihn ihnen. Sie bedanken sich und geben 2 € Finderlohn.`, 3); cash(2); }
+    if (e === 1) { await this.radio(`Kontrolle! Wachtmeister Dachs beschlagnahmt eine Dose. Er wollte schon immer mal sprühen. Man sieht ihn später an einer Wand.`, 3); cans(-1); }
+    if (e === 2) { await this.radio(`Die Polizei hält ${p.name}s Spraydose für ein Deo. „Riecht gut“, sagt sie, und geht.`, 3); }
+    if (e === 3) { await this.radio(`Polizeihund Bello ist ${p.name}s größter Fan. Er bringt eine Dose, die er gefunden hat. Gute Hund.`, 3); cans(1); }
+  },
+  async event(p, cash, cans) {
+    const e = pick(['racc', 'viral', 'pfand', 'taxi', 'influ', 'blackout', 'pigeon', 'weather', 'clean', 'derby', 'rain']); Audio.sfx.radio();
     const o = pick(this.players.filter(q => q !== p)) || p;
-    if (e === 'racc') { const v = Math.min(p.kohle, 5); await this.radio(`Waschbär-Überfall! Ein Waschbär mit Sonnenbrille klaut ${p.name} ${v} Kohle und verliert sie bei ${o.name}.`); p.kohle -= v; o.kohle += v; vib(p, [200]); vib(o, [50]); }
-    if (e === 'viral') { await this.radio(`${p.name} ist viral! Ein Video, wie ${p.name} gegen eine Laterne läuft: 2 Millionen Views. +8 Kohle.`); gain(8); }
-    if (e === 'gentri') { const s = this.players.slice().sort((a, b) => b.kohle - a.kohle); const rich = s[0], poor = s[s.length - 1]; if (rich !== poor) { const v = Math.min(rich.kohle, 6); rich.kohle -= v; poor.kohle += v; await this.radio(`Gentrifizierung, aber rückwärts: ${rich.name} zahlt ${poor.name} ${v} Kohle Mietzuschuss. Freiwillig. Ungefähr.`); } else { await this.radio('Alle gleich arm. Sozialismus erreicht. +5.'); gain(5); } }
-    if (e === 'pfand') { await this.radio('Pfandflaschen-Regen! Nach einem Festival liegen überall Flaschen. Alle +4.'); this.players.forEach(q => { q.kohle += 4; vib(q, [40]); }); Audio.sfx.coin(); }
-    if (e === 'taxi') { await this.radio(`Ein Schwarztaxi bringt ${p.name} direkt vors Rampenlicht. Kostet nur ein bisschen Würde.`); const tgt = this.board.nodes.find(n => n.next.includes(this.cloutNode)) || this.board.nodes[this.cloutNode]; p.node = tgt.id; p.pos = { x: tgt.x, z: tgt.z, hop: 0 }; this.focus(tgt.x, tgt.z, 2.8); await wait(1); }
-    if (e === 'influ') { const c = pick(Object.keys(CARDS)); await this.radio(`Influencer-Deal! ${p.name} bekommt ${CARDS[c].icon} ${CARDS[c].name} von einer Marke, die es nächste Woche nicht mehr gibt.`); this.giveCard(p, c); }
-    if (e === 'blackout') { CITY.S.blackout = 1; Audio.sfx.power(); await this.radio('Stromausfall! LUMEN hat vergessen, die eigene Stromrechnung zu zahlen. Bis Rundenende ist es dunkel. Alle +2 Kohle aus der Kaffeekasse.', 3.4); this.players.forEach(q => q.kohle += 2); }
-    if (e === 'shit') { await this.radio(`Shitstorm! Jemand hat ${p.name}s alte Posts gefunden. −5 Kohle für die PR-Agentur.`); p.red++; gain(-5); }
-    if (e === 'pigeon') { Audio.sfx.flap(); await this.radio(`Eine Taube hat ${p.name} getroffen. Das bringt Glück, sagt man. Also: +3 Kohle. Und ein Fleck.`); gain(3); }
-    if (e === 'weather') { const w = pick(['regen', 'nebel', 'klar', 'gewitter', 'smog'].filter(x => x !== this.weather)); CITY.setWeather(w); this.weather = w; await this.radio(`Wetterumschwung: ${W_NAME[w]}. Unser Meteorologe hat gewürfelt. Alle +2.`); this.players.forEach(q => q.kohle += 2); }
-    if (e === 'tax') { const v = Math.max(1, Math.round(p.kohle * .1)); await this.radio(`Post vom Finanzamt für ${p.name}. 10 % auf alles, außer auf Tiernahrung. −${v}.`); p.kohle -= v; vib(p, [200]); }
+    if (e === 'racc') { const v = Math.min(p.dosen, 1); await this.radio(`Waschbär-Überfall! Ein Waschbär mit Sonnenbrille klaut ${p.name} eine Dose und verliert sie bei ${o.name}.`); p.dosen -= v; o.dosen += v; }
+    if (e === 'viral') { await this.radio(`${p.name} ist viral! Ein Video, wie ${p.name} an einer Fassade hängt: 2 Millionen Views. +6 Kohle.`); cash(6); }
+    if (e === 'pfand') { await this.radio('Pfandflaschen-Regen! Nach einem Festival liegen überall Flaschen. Alle +3 Kohle.'); this.players.forEach(q => { q.kohle += 3; vib(q, [40]); }); Audio.sfx.coin(); }
+    if (e === 'taxi') { const tgt = pick(this.board.nodes.filter(n => n.type === 'dose')); await this.radio(`Ein Schwarztaxi bringt ${p.name} zu einem Dosenversteck in ${CITY.DISTRICTS[tgt.dist]}. Kostet nur ein bisschen Würde.`); p.node = tgt.id; p.pos = { x: tgt.x, z: tgt.z, hop: 0 }; this.focus(tgt.x, tgt.z, 2.8); this.tagNode(p, tgt); cans(2); await wait(1); }
+    if (e === 'influ') { const c = pick(Object.keys(ITEMS)); await this.radio(`Influencer-Deal! ${p.name} bekommt ${ITEMS[c].icon} ${ITEMS[c].name} von einer Marke, die es nächste Woche nicht mehr gibt.`); this.giveItem(p, c); }
+    if (e === 'blackout') { CITY.S.blackout = 1; Audio.sfx.power(); await this.radio('Stromausfall! LUMEN hat die eigene Stromrechnung vergessen. Bis Rundenende leuchten nur noch eure Bilder. Alle +1 Dose.', 3.4); this.players.forEach(q => q.dosen += 1); }
+    if (e === 'pigeon') { Audio.sfx.flap(); await this.radio(`Eine Taube hat ${p.name} getroffen. Das bringt Glück, sagt man. Also: +3 Kohle. Und ein Fleck.`); cash(3); }
+    if (e === 'weather') { const w = pick(['regen', 'nebel', 'klar', 'gewitter', 'smog'].filter(x => x !== this.weather)); CITY.setWeather(w); this.weather = w; await this.radio(`Wetterumschwung: ${W_NAME[w]}. Unser Meteorologe hat gewürfelt. Alle +2 Kohle.`); this.players.forEach(q => q.kohle += 2); }
+    if (e === 'clean') { const lk = this.leaderKey(); const vic = this.board.spots.filter(s => s.owner >= 0 && this.ownerKey(s.owner) === lk).sort((a, b) => b.pts - a.pts)[0];
+      if (vic) { const vp = this.players[vic.owner]; vic.owner = -1; vic.pts = 0; vic.cov = 0; this.focus(vic.cx, vic.cz, 2.6); Audio.sfx.bad(); await this.radio(`Die Stadtreinigung „Krähe & Söhne“ schrubbt ${vp.name}s ${vic.name} grau. Wer vorne liegt, fällt auf.`, 3.2); this.recount(); }
+      else { await this.radio('Die Stadtreinigung hat heute frei. Sie streikt für mehr Grau.'); } }
+    if (e === 'derby') { await this.radio(`Derby-Tag! ${TEAMS[0]} gegen ${TEAMS[1]}. Die Fans sprühen vor Freude: ${p.name} bekommt 2 Dosen aus der Kurve.`, 3); cans(2); }
+    if (e === 'rain') { CITY.setWeather('regen'); this.weather = 'regen'; await this.radio(`Regen! Frische Farbe läuft. ${p.name}s Hose auch. Ein Trostpflaster: +2 Kohle.`); cash(2); }
     this.news(pick(NEWS));
   },
   async duel(p) {
-    const others = this.players.filter(q => q !== p); if (!others.length) return;
-    await this.banner('BEEF!', `${p.name} sucht Streit. Einsatz: 8 Kohle.`, 1.8, '#ff6bd0');
+    const others = this.players.filter(q => q !== p && (!this.teamMode || q.team !== p.team)); if (!others.length) return;
+    await this.banner('BEEF!', `${p.name} sucht Streit. Einsatz: 2 Dosen und 5 Kohle.`, 1.8, '#ff6bd0');
     const o = await this.pickTarget(p, 'Mit wem hast du Beef?');
     const id = pick(MG.list.filter(m => m.duel).map(m => m.id)); const res = await this.playMG(id, [p, o], { duel: true, rounds: 3 });
     const win = res.order[0].length === 1 ? this.players[res.order[0][0]] : null;
-    if (win) { const lose = win === p ? o : p; const v = Math.min(8, lose.kohle); lose.kohle -= v; win.kohle += v; this.news(`${win.name} gewinnt Beef gegen ${lose.name}. Diss-Track folgt.`); await this.banner(`${win.name} gewinnt den Beef`, `+${v} Kohle von ${lose.name}.`, 2.4, pRGBs(win.col)); }
+    if (win) { const lose = win === p ? o : p; const d = Math.min(2, lose.dosen), v = Math.min(5, lose.kohle); lose.dosen -= d; win.dosen += d; lose.kohle -= v; win.kohle += v; this.news(`${win.name} gewinnt Beef gegen ${lose.name}. Diss-Track folgt.`); await this.banner(`${win.name} gewinnt den Beef`, `+${d} Dosen und +${v} Kohle von ${lose.name}.`, 2.4, pRGBs(win.col)); }
     else await this.banner('Unentschieden', 'Beide gehen nach Hause und posten was Passiv-Aggressives.', 2);
   },
   async minigameRound() {
@@ -361,11 +444,12 @@ const HOST = {
     this.mgState.phase = 'play'; this.mgState.t = 0; if (this.mg.inst.start) this.mg.inst.start(); this.pushAll();
     await new Promise(res => { this.mgDone = res; });
     this.mgState.phase = 'end'; this.mgState.t = 0; Audio.sfx.fanfare(); await wait(1.6);
-    const r = this.mg.inst.result(); const gain = {}, place = {}; const rew = opt.duel ? [0, 0] : [10, 6, 3, 1, 1, 1, 1, 1];
+    const r = this.mg.inst.result(); const gain = {}, place = {}; const rew = opt.duel ? [0, 0] : [6, 4, 2, 1, 1, 1, 1, 1];
     let pl = 0; r.order.forEach(gr => { gr.forEach(pid => { place[pid] = pl + 1; gain[pid] = r.payout ? r.payout[pid] : (rew[pl] ?? 1); }); pl += gr.length; });
+    const dz = {}; if (!this.arcadeMode && !opt.duel) for (const p of players) { dz[p.id] = [3, 2, 1][place[p.id] - 1] || 0; p.dosen = (p.dosen || 0) + dz[p.id]; }
     if (!this.arcadeMode) { for (const p of players) { p.kohle += gain[p.id] || 0; p.maxKohle = Math.max(p.maxKohle, p.kohle); } if (!opt.duel) r.order[0].forEach(pid => this.players[pid].mgWins++); }
     if (r.records) this.saveRecords(r.records);
-    this.mgState.phase = 'result'; this.mgState.res = { ...r, gain, place }; this.mgState.t = 0; this.pushAll();
+    this.mgState.phase = 'result'; this.mgState.res = { ...r, gain, place, dz }; this.mgState.t = 0; this.pushAll();
     players.forEach(p => vib(p, place[p.id] === 1 ? [80, 40, 80, 40, 240] : [60]));
     await wait(6.5);
     await this.transition(() => { this.scene = 'board'; this.mg = null; this.mgState = null; FX.clear(); this.pushAll(); });
@@ -376,16 +460,19 @@ const HOST = {
     this.scene = 'final'; this.pushAll(); const S = CITY.S; S.tod = Math.floor(S.tod / 5) * 5 + 3; CITY.setWeather('klar'); Audio.music('night');
     this.focus(1200, 750, 2);
     await this.radio('Letzte Sendung heute. Zeit für die Preise, die niemand wollte, aber alle brauchen.', 3.2);
-    const awards = [{ name: 'Minispiel-Profi', why: 'die meisten Minispiel-Siege', key: p => p.mgWins }, { name: 'Geldsack', why: 'die meiste Kohle auf einmal', key: p => p.maxKohle }, { name: 'Pechvogel', why: 'die meisten Strafzettel und Blitzer', key: p => p.red }];
-    for (const a of awards) { const best = Math.max(...this.players.map(a.key)); const ws = this.players.filter(p => a.key(p) === best && best > 0); if (!ws.length) continue; ws.forEach(w => w.clout++); this.focus(ws[0].pos.x, ws[0].pos.z, 2.8); Audio.sfx.star(); ws.forEach(w => vib(w, [80, 40, 160])); await this.banner(a.name, `${ws.map(w => w.name).join(' & ')}: für ${a.why}. +1 Clout`, 3.2); }
-    const st = this.standings(); const win = st[0]; this.winner = win;
+    const awards = [{ name: 'Minispiel-Profi', why: 'die meisten Minispiel-Siege', key: p => p.mgWins }, { name: 'Größtes Werk', why: 'das hellste einzelne Bild', key: p => p.bestPiece }, { name: 'Übermaler', why: 'die meisten übermalten Bilder', key: p => p.overs }];
+    for (const a of awards) { const best = Math.max(...this.players.map(a.key)); const ws = this.players.filter(p => a.key(p) === best && best > 0); if (!ws.length) continue; ws.forEach(w => w.bonus += 3); this.recount(); this.focus(ws[0].pos.x, ws[0].pos.z, 2.8); Audio.sfx.star(); ws.forEach(w => vib(w, [80, 40, 160])); await this.banner(a.name, `${ws.map(w => w.name).join(' & ')}: für ${a.why}. +3 Glow`, 3.2); }
+    // the whole city lights up: show the map
+    this.overview(); await this.banner('So sieht Hit jetzt aus', this.teamMode ? `${TEAMS[0]}: ${this.teamGlow[0]} Glow  ·  ${TEAMS[1]}: ${this.teamGlow[1]} Glow` : this.standings().map(p => `${p.name} ${p.clout}`).join('  ·  '), 4);
+    const st = this.standings(); const win = st[0]; this.winner = win; const wcol = this.paintCol(win.id);
     // everyone walks to the plaza
     this.players.forEach((p, i) => { const a = i / this.players.length * TAU; p.pos = { x: 1200 + Math.cos(a) * 120, z: 750 + 190 + Math.sin(a) * 30, hop: 0 }; p.ry = Math.PI; });
-    this.focus(1200, 820, 3.4); await wait(1.2); await this.banner('Den Schlüssel zum LUMEN-Turm bekommt …', '', 2.6);
-    S.towerCol = AV.rgb(win.col); const t0 = now(); const lt = setInterval(() => { S.towerOn = clamp((now() - t0) / 2, 0, 1); if (S.towerOn >= 1) clearInterval(lt); }, 50);
-    Audio.sfx.fanfare(); FX.confetti(innerWidth / 2, innerHeight / 3, 160); this.players.forEach(p => vib(p, p === win ? [100, 50, 100, 50, 400] : [100]));
+    this.focus(1200, 820, 3.4); await wait(1.2); await this.banner(this.teamMode ? 'Den LUMEN-Turm bekommt der Verein …' : 'Den Schlüssel zum LUMEN-Turm bekommt …', '', 2.6);
+    S.towerCol = AV.rgb(wcol); const t0 = now(); const lt = setInterval(() => { S.towerOn = clamp((now() - t0) / 2, 0, 1); if (S.towerOn >= 1) clearInterval(lt); }, 50);
+    Audio.sfx.fanfare(); FX.confetti(innerWidth / 2, innerHeight / 3, 160); this.players.forEach(p => vib(p, (this.teamMode ? p.team === win.team : p === win) ? [100, 50, 100, 50, 400] : [100]));
     this.focus(1200, 750, 1.6);
-    await this.banner(`${win.name}`, `${win.clout} Clout · ${win.kohle} Kohle · Hit leuchtet in deiner Farbe.`, 4.5, pRGBs(win.col));
+    if (this.teamMode) await this.banner(TEAMS[win.team], `${this.players.filter(p => p.team === win.team).map(p => p.name).join(' & ')} · ${this.teamGlow[win.team]} Glow · Hit leuchtet in euren Vereinsfarben.`, 4.5, pRGBs(wcol));
+    else await this.banner(`${win.name}`, `${win.clout} Glow · ${win.dosen} Dosen übrig · Hit leuchtet in deiner Farbe.`, 4.5, pRGBs(wcol));
     this.overview(); S.tod = Math.floor(S.tod / 5) * 5 + 4;
     this.saveGame(st); this.podium = { t: 0, st }; this.pushAll(); Audio.music('party');
     await wait(12); this.podium = null; S.towerOn = 0;
@@ -393,7 +480,7 @@ const HOST = {
   },
   saveGame(st) {
     const hof = store.get('hof2', { games: [], records: {}, wins: {} });
-    hof.games.unshift({ d: new Date().toISOString().slice(0, 10), mode: this.mode, rounds: this.rounds, res: st.map(p => ({ n: p.name, s: p.clout, m: p.kohle, bot: p.bot })) }); hof.games = hof.games.slice(0, 20);
+    hof.games.unshift({ d: new Date().toISOString().slice(0, 10), mode: this.mode, rounds: this.rounds, res: st.map(p => ({ n: p.name, s: p.clout, m: p.kohle, bot: p.bot, t: this.teamMode ? TEAMS[p.team] : null })) }); hof.games = hof.games.slice(0, 20);
     if (!st[0].bot) hof.wins[st[0].name] = (hof.wins[st[0].name] || 0) + 1; store.set('hof2', hof);
   },
   saveRecords(recs) {
@@ -449,31 +536,69 @@ const HOST = {
     const cam = { mode: 'field', x: this.cam.x + rnd(-sh, sh), z: this.cam.z + rnd(-sh, sh), zoom: this.cam.zoom };
     const showPieces = this.scene === 'board' || this.scene === 'final';
     const extra = showPieces ? this.playerLights() : [];
-    // clout spotlight
-    if (this.scene !== 'title' && this.scene !== 'lobby') {
-      const sn = this.board.nodes[this.cloutNode]; let x = sn.x, z = sn.z, y = 34;
-      if (this.cloutFly) { const u = ease.inOut(clamp(this.cloutFly.t / 1.6, 0, 1)); x = lerp(this.cloutFly.fx, this.cloutFly.tx, u); z = lerp(this.cloutFly.fz, this.cloutFly.tz, u); y += Math.sin(u * Math.PI) * 140; }
-      const t = S.t; R3.draw(PROPS.M.star, M4.trs(new Float32Array(16), x, y + Math.sin(t * 2) * 4, z, t * 1.6, 0, 0, 13), { anchor: [x, z], emis: [.9, .85, .7], tint: [1, 1, 1, 1] });
-      R3.glow(PROPS.M.beam, M4.trs(new Float32Array(16), x, 0, z, 0, 0, 0, 40, 320, 40), { anchor: [x, z], tint: [1, .97, .85, .55] });
-      R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), x, 1.2, z, 0, 0, 0, 44), { anchor: [x, z], tint: [1, .97, .9, .5] });
-      extra.push({ x, y: 120, z, r: 230, c: [1, .97, .9], i: 2.2 });
-      this.cloutPos = [x, y, z];
-    }
+    // glowing graffiti: owned spots, street tags, route preview
+    if (this.scene !== 'title' && this.scene !== 'lobby' && this.running) this.drawGraffiti(extra);
     if (showPieces) { this.drawPieces(); this.drawSpaces(); }
     if (this.scene === 'lobby') this.drawLobbyAvatars();
     if (this.dice && this.dice.p) { const p = this.dice.p, D = this.dice; const y = 95 + Math.sin(D.t * 5) * 4 + (D.rolling ? Math.abs(Math.sin(D.t * 9)) * 10 : 0); R3.draw(DICE.mesh, Q.mat(D.q, [p.pos.x, y, p.pos.z + 6], 13), { anchor: [p.pos.x, p.pos.z], tint: [1, 1, 1, 1] }); extra.push({ x: p.pos.x, y: y + 40, z: p.pos.z + 30, r: 120, c: [1, 1, 1], i: .9 }); }
-    if (this.choice) for (const n of this.choice.opts) { R3.glow(PROPS.M.glowDisc, M4.trs(new Float32Array(16), n.x, 2, n.z, 0, 0, 0, 34 + Math.sin(S.t * 6) * 4), { anchor: [n.x, n.z], tint: [...AV.rgb(this.choice.p.col), .9] }); }
     const { lights, A } = CITY.draw(cam, extra);
     const fl = this.flashT || 0;
     R3.frame({ cam, time: CITY.S.t, push: this.players.map(p => [p.pos.x, p.pos.z, 34]), field: CITY.FIELD, fieldK: CITY.FK, lights, sky: A.sky, gnd: A.gnd, sunCol: A.sun, sunDir: A.dir, bg: A.bg, exposure: A.exp + fl * .5, bloom: .9 - A.day * .55, bloomTh: .75 + A.day * .15, shadowCenter: [1200, 0, 750], shadowR: 1450, fade: [.55, .55, .6], fadeA: S.fog * .28, ink: .75, sat: .9 });
     // 2D overlay labels
     if (this.scene !== 'title') this.drawMapLabels(c);
-    if (showPieces) this.drawLabels(c);
+    if (showPieces) { this.drawLabels(c); this.drawRouteLabels(c); }
     if (this.scene === 'board' || this.scene === 'final') this.drawHUD(c, cw, ch);
     if (this.story) this.drawStory(c, cw, ch);
     if (this.roulette) this.drawRoulette(c, cw, ch);
     if (this.podium) this.drawPodium(c, cw, ch);
     if (this.scene === 'board' || this.scene === 'final') { this.drawBubbles(c); this.drawToast(c, cw, ch); }
+  },
+  gmesh() {
+    if (this.GM) return this.GM; const mk = f => { const g = new GB(); f(g); return R3.mesh(g); };
+    const faceQ = (g, f, uv) => { g.color(1, 1, 1, 1); if (f === 's') g.quad([-.5, 0, .5], [.5, 0, .5], [.5, 1, .5], [-.5, 1, .5], [0, 0, 1], uv); if (f === 'n') g.quad([.5, 0, -.5], [-.5, 0, -.5], [-.5, 1, -.5], [.5, 1, -.5], [0, 0, -1], uv); if (f === 'e') g.quad([.5, 0, .5], [.5, 0, -.5], [.5, 1, -.5], [.5, 1, .5], [1, 0, 0], uv); if (f === 'w') g.quad([-.5, 0, -.5], [-.5, 0, .5], [-.5, 1, .5], [-.5, 1, -.5], [-1, 0, 0], uv); };
+    const G = this.GM = { roof: mk(g => { g.color(1, 1, 1, 1); g.decal(0, 0, 0, 1, 1, ATLAS.uv('splat'), 0); }), shell: mk(g => { g.gray(1, 1); g.box(0, 0, 0, 1, 1, 1, { faces: 'nsew' }); }), face: {}, ftag: {}, rtag: [] };
+    for (const f of 'snew') G.face[f] = mk(g => faceQ(g, f, ATLAS.uv('splat')));
+    G.tagFace = (f, i) => G.ftag[f + i] || (G.ftag[f + i] = mk(g => faceQ(g, f, ATLAS.uv('tag' + i))));
+    G.tagRoof = i => G.rtag[i] || (G.rtag[i] = mk(g => { g.color(1, 1, 1, 1); g.decal(0, 0, 0, 1, .44, ATLAS.uv('tag' + i), 0); }));
+    return G;
+  },
+  drawGraffiti(extra) {
+    const G2 = this.gmesh(), B = this.board, S = CITY.S, t = S.t; const M = () => new Float32Array(16); const A = CITY.atmo(); const night = 1 - A.day * .6; const NT = ATLAS.TAGS.length;
+    const lit = [];
+    for (const s of B.spots) {
+      if (s.owner < 0) continue; const c = AV.rgb(this.paintCol(s.owner)); const fr = s.fresh || 0; if (fr) s.fresh = Math.max(0, fr - 1 / 120);
+      const grow = s.sprayT != null ? ease.out(clamp((s.sprayT += 1 / 60) / 1.2, 0, 1)) : 1; const hh = s.flat ? 0 : s.h * s.cov / s.st * grow; const anc = [s.cx, s.cz]; const pulse = 1 + Math.sin(t * 2 + s.id) * .06 + fr * .6;
+      const em = (.5 + .35 * night + fr * .6) * pulse; const emis = c.map(v => v * em); const light = c.map(v => .55 + v * .45); const ti = (s.tag + s.owner * 3) % NT;
+      const sw = s.w * .92 * grow, sd = s.d * .92 * grow, rot = (s.id % 5) * .15 - .3;
+      R3.draw(G2.roof, M4.trs(M(), s.cx, s.h + .5, s.cz, rot, 0, 0, sw, 1, sd), { anchor: anc, tint: [...c, 1], emis, noCast: true });
+      const tw = Math.min(s.w, s.d * 2) * .8 * grow; R3.draw(G2.tagRoof(ti), M4.trs(M(), s.cx, s.h + .8, s.cz, rot * .5, 0, 0, tw, 1, tw), { anchor: anc, tint: [...light, 1], emis: light.map(v => v * em * .7), noCast: true });
+      if (!s.flat && hh > 3) {
+        const f = s.vis || 's'; const sc = [s.w + 1.4, hh, s.d + 1.4];
+        R3.draw(G2.face[f], M4.trs(M(), s.cx, 0, s.cz, 0, 0, 0, ...sc), { anchor: anc, tint: [...c, 1], emis: emis.map(v => v * .85), noCast: true });
+        const along = f === 'e' || f === 'w' ? s.d : s.w; const th = Math.min(hh * .8, along * .44); const k = th / (along * .44);
+        R3.draw(G2.tagFace(f, ti), M4.trs(M(), s.cx, hh * .5 - th / 2, s.cz, 0, 0, 0, f === 'e' || f === 'w' ? s.w + 2 : s.w * k, th, f === 'e' || f === 'w' ? s.d * k : s.d + 2), { anchor: anc, tint: [...light, 1], emis: light.map(v => v * em * .6), noCast: true });
+        if (night > .5) R3.glow(G2.shell, M4.trs(M(), s.cx, 0, s.cz, 0, 0, 0, s.w + 3, hh, s.d + 3), { anchor: anc, tint: [...c, .12 * night * pulse] });
+      }
+      lit.push(s);
+    }
+    const cam = this.cam; const sc = s => s.pts / (1 + Math.hypot(s.cx - cam.x, s.cz - cam.z) / 400); lit.sort((a, b) => sc(b) - sc(a));
+    for (const s of lit.slice(0, 8)) extra.push({ x: s.cx, y: Math.max(30, s.h * .7), z: s.cz + s.d / 2 + 30, r: 120 + s.w * .8, c: AV.rgb(this.paintCol(s.owner)), i: (.7 + Math.min(1, s.pts / 8)) * night });
+    for (const n of B.nodes) { if (n.owner < 0) continue; const c = AV.rgb(this.paintCol(n.owner)); const fr = n.fresh || 0; if (fr) n.fresh = Math.max(0, fr - 1 / 90); const r = 24 + fr * 14; R3.draw(G2.roof, M4.trs(M(), n.x, 2.2, n.z, n.id * 1.7, 0, 0, r, 1, r), { anchor: [n.x, n.z], tint: [...c, 1], emis: c.map(v => v * (.35 + .25 * night + fr)), noCast: true }); }
+    // route preview: glowing dotted line to the selected destination + numbered endpoints
+    const T = this.route; if (T) {
+      const N = B.nodes; const pc = AV.rgb(this.paintCol(T.p.id)); const zk = this.overviewZ() / this.cam.zoom;
+      T.opts.forEach((o, i) => { const n = N[o.id]; const on = i === T.sel; R3.glow(PROPS.M.ring, M4.trs(M(), n.x, 2.5, n.z, 0, 0, 0, (on ? 34 + Math.sin(t * 6) * 4 : 24) * Math.max(1, zk * .8)), { anchor: [n.x, n.z], tint: [...(on ? pc : [1, 1, 1]), on ? 1 : .6] }); });
+      const o = T.opts[T.sel]; if (o) { const pts = o.path.map(id => N[id]); const from = T.walked || 0; let acc = 0; const sp = 16, rr = 8 * Math.max(1, zk);
+        for (let k = from; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1]; const L = Math.hypot(b.x - a.x, b.z - a.z); for (let d = (sp - acc % sp) % sp; d < L; d += sp) { const u = d / L, x = lerp(a.x, b.x, u), z = lerp(a.z, b.z, u); const w = .5 + .5 * Math.sin((acc + d) * .05 - t * 8); R3.glow(PROPS.M.glowDisc, M4.trs(M(), x, 2.6, z, 0, 0, 0, rr * (.8 + w * .4)), { anchor: [x, z], tint: [...pc, .8 + w * .2] }); } acc += L; }
+        const e = pts[pts.length - 1]; extra.push({ x: e.x, y: 80, z: e.z, r: 220, c: pc, i: 1.8 }); }
+    }
+    if (this.paintSel) this.paintSel.opts.forEach(o => { const s = o.s; R3.glow(PROPS.M.ring, M4.trs(M(), s.cx, s.h + 2, s.cz, 0, 0, 0, Math.max(s.w, s.d) * .6 + Math.sin(t * 5) * 3), { anchor: [s.cx, s.cz], tint: [1, 1, 1, o.ok ? .9 : .3] }); });
+  },
+  drawRouteLabels(c) {
+    const T = this.route; if (!T || T.go) return; const N = this.board.nodes;
+    T.opts.forEach((o, i) => { const n = N[o.id]; const [x, y] = R3.project(n.x, 30, n.z, [n.x, n.z]); const on = i === T.sel; const r = on ? 19 : 14; c.fillStyle = on ? pRGBs(this.paintCol(T.p.id)) : 'rgba(10,10,12,.85)'; c.beginPath(); c.arc(x, y - 30, r, 0, TAU); c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); G.text(c, String(i + 1), x, y - 29, on ? 24 : 18, '#fff', 'center', null);
+      if (on) { const lab = o.best ? `${o.best.s.name} · +${o.best.pts}✦` : NODE_INFO[n.type].name; c.font = `700 14px ${FONT_T}`; const w = c.measureText(lab).width + 22; G.rr(c, x - w / 2, y - 76, w, 24, 4); c.fillStyle = 'rgba(0,0,0,.8)'; c.fill(); G.t(c, lab, x, y - 64, 14, '#fff', 'center', 700); } });
+    if (this.paintSel) this.paintSel.opts.forEach((o, i) => { const s = o.s; const [x, y] = R3.project(s.cx, s.h + 10, s.cz, [s.cx, s.cz]); const lab = `${s.name} · +${o.pts}✦`; c.font = `700 13px ${FONT_T}`; const w = c.measureText(lab).width + 18; G.rr(c, x - w / 2, y - 22, w, 22, 4); c.fillStyle = o.ok ? 'rgba(0,0,0,.82)' : 'rgba(0,0,0,.45)'; c.fill(); G.t(c, lab, x, y - 11, 13, o.ok ? '#fff' : '#999', 'center', 700); });
   },
   drawPieces() {
     const groups = {}; this.players.forEach(p => { (groups[p.node] = groups[p.node] || []).push(p); }); const t = CITY.S.t;
@@ -488,11 +613,11 @@ const HOST = {
     }
   },
   drawSpaces() {
-    const B = this.board, S = CITY.S; const seen = new Set();
-    for (const p of this.players) { const n = B.nodes[p.node]; if (n && !seen.has(n.id)) { CITY.space(n, .3, .75); seen.add(n.id); } }
-    const cp = this.curPlayer; if (cp && !this.landNode) { const moving = this.steps > 0; const k = moving ? this.steps : (!this.dice && !this.choice ? 10 : 0); let n = B.nodes[cp.node]; for (let i = 1; i <= k; i++) { n = B.nodes[n.next[0]]; if (!n || n.next.length > 1 && i < k) { if (n) CITY.space(n, .5, .8); break; } const a = moving ? (i === k ? 1 : .55) : .55 * (1 - i / 11); CITY.space(n, a, moving && i === k ? 1.1 + Math.sin(S.t * 8) * .06 : .8); } }
+    const B = this.board, S = CITY.S; const cp = this.curPlayer;
+    // special spots near the active player stay readable; plain streets stay quiet
+    if (cp && this.scene === 'board') { const R2 = 520 * 520; for (const n of B.nodes) { if (n.type === 'street') continue; const dx = n.x - cp.pos.x, dz = n.z - cp.pos.z; const d2 = dx * dx + dz * dz; if (d2 > R2) continue; CITY.space(n, (this.route ? .75 : .45) * (1 - d2 / R2 * .6), .8); } }
+    if (this.route) for (const o of this.route.opts) { const n = B.nodes[o.id]; if (n.type !== 'street') CITY.space(n, 1, 1); }
     if (this.landNode) CITY.space(this.landNode, 1, 1.25 + Math.sin(S.t * 8) * .08);
-    if (this.choice) for (const n of this.choice.opts) CITY.space(n, .9, 1);
   },
   drawMapLabels(c) {
     const A = CITY.atmo(); const day = A.day > .5; const zk = this.cam.zoom / this.overviewZ(); c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -515,25 +640,26 @@ const HOST = {
       if (p.emote) { const k = ease.back(clamp(p.emote.t * 3, 0, 1)); c.save(); c.translate(x + 22, y - 44); c.scale(k, k); c.font = '28px system-ui'; c.textAlign = 'center'; c.fillText(p.emote.k, 0, 0); c.restore(); }
     }
     if (this.dice && this.dice.p && !this.dice.rolling && this.dice.v) { const p = this.dice.p; const [x, y] = R3.project(p.pos.x, 150, p.pos.z, [p.pos.x, p.pos.z]); G.text(c, String(this.dice.v), x, y - 20, 54, '#fff', 'center', 'rgba(0,0,0,.85)'); }
-    if (this.choice) { const P = this.choice.p; this.choice.opts.forEach((n, i) => { const [x, y] = R3.project(n.x, 20, n.z, [n.x, n.z]); G.t(c, n.seg, x, y - 26, 14, '#fff', 'center', 700); }); }
   },
   drawHUD(c, cw, ch) {
     const st = this.standings(); const n = this.players.length; const w = Math.min(232, (cw - 40) / n - 8); const y = ch - 104; const x0 = cw / 2 - (n * (w + 8) - 8) / 2; const t = CITY.S.t;
     this.players.forEach((p, i) => {
-      const x = x0 + i * (w + 8); const cur = this.curPlayer === p; const yy = y - (cur ? 8 : 0); const pc = pRGBs(p.col);
+      const x = x0 + i * (w + 8); const cur = this.curPlayer === p; const yy = y - (cur ? 8 : 0); const pc = pRGBs(this.running ? this.paintCol(p.id) : p.col);
       G.panel(c, x, yy, w, 70, 4, cur ? 'rgba(18,18,20,.94)' : 'rgba(10,10,12,.8)', cur ? pc : 'rgba(255,255,255,.1)');
       c.fillStyle = pc; c.fillRect(x, yy, w, 3);
       G.text(c, String(st.indexOf(p) + 1), x + 18, yy + 36, 30, 'rgba(255,255,255,.9)', 'center', null);
       G.text(c, p.name.toUpperCase() + (p.connected || p.bot ? '' : ' ⚠'), x + 36, yy + 20, 18, '#fff', 'left', null);
       G.clout(c, x + 46, yy + 49, .75, t); G.m(c, String(p.clout), x + 60, yy + 50, 20, '#fff');
-      G.coin(c, x + 104, yy + 49, .9); G.m(c, String(p.kohle), x + 118, yy + 50, 20, '#e8e4da');
+      G.t(c, '🥫', x + 104, yy + 50, 15, '#fff', 'center'); G.m(c, String(p.dosen || 0), x + 116, yy + 50, 20, '#e8e4da');
+      G.coin(c, x + 150, yy + 49, .8); G.m(c, String(p.kohle), x + 162, yy + 50, 18, '#bbb');
       if (p.cards.length) G.m(c, '▮'.repeat(p.cards.length), x + w - 10, yy + 20, 12, 'rgba(255,255,255,.6)', 'right');
-      if (p.anchor) G.t(c, 'KRALLE', x + w - 10, yy + 50, 11, '#ff8a8a', 'right', 700);
     });
     // top bar
     G.panel(c, 16, 14, 330, 54, 4); G.text(c, 'HIT THE TOWN', 30, 41, 26, '#fff', 'left', null); G.m(c, this.round ? `R${Math.min(this.round, this.rounds)}/${this.rounds}` : '', 200, 34, 15, '#bbb'); G.m(c, this.clockStr(), 200, 54, 15, '#fff');
     G.t(c, `${TOD_NAME[this.tod || 0]} · ${W_NAME[this.weather || 'klar']}`, 270, 44, 12, '#999', 'left', 600);
-    if (this.finaleAnnounced) { G.panel(c, 356, 14, 150, 54, 4, 'rgba(120,10,30,.85)'); G.text(c, 'LAST CALL ×2', 431, 41, 22, '#fff', 'center', null); }
+    if (this.finaleAnnounced) { G.panel(c, 356, 14, 150, 54, 4, 'rgba(120,10,30,.85)'); G.text(c, 'LAST CALL', 431, 41, 22, '#fff', 'center', null); }
+    if (this.teamMode && this.teamGlow) { const tw = 420, tx = cw / 2 - tw / 2; G.panel(c, tx, 14, tw, 54, 4); const tot = Math.max(1, this.teamGlow[0] + this.teamGlow[1]); const k = this.teamGlow[0] / tot; c.fillStyle = pRGBs(this.teamCol[0]); c.fillRect(tx + 10, 52, (tw - 20) * k, 8); c.fillStyle = pRGBs(this.teamCol[1]); c.fillRect(tx + 10 + (tw - 20) * k, 52, (tw - 20) * (1 - k), 8);
+      G.text(c, `${TEAMS[0]}  ${this.teamGlow[0]}`, tx + 12, 34, 18, '#fff', 'left', null); G.text(c, `${this.teamGlow[1]}  ${TEAMS[1]}`, tx + tw - 12, 34, 18, '#fff', 'right', null); }
     const onAir = (Math.sin(t * 3) > 0); G.panel(c, cw - 196, 14, 180, 54, 4); c.fillStyle = onAir ? '#ff3a4a' : '#5a1a20'; c.beginPath(); c.arc(cw - 176, 41, 7, 0, TAU); c.fill(); G.text(c, 'ON AIR', cw - 160, 34, 18, '#fff', 'left', null); G.m(c, 'HIT-RADIO 66,6', cw - 160, 54, 12, '#aaa');
   },
   drawBubbles(c) {

@@ -59,8 +59,8 @@ const Audio = (() => {
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-    master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(ac.destination);
-    const comp = ac.createDynamicsCompressor(); comp.connect(master);
+    master = ac.createGain(); master.gain.value = muted ? 0 : .7; const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 7000; soft.Q.value = .5; master.connect(soft); soft.connect(ac.destination);
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = .01; comp.release.value = .25; comp.connect(master);
     sfxGain = ac.createGain(); sfxGain.gain.value = .55; sfxGain.connect(comp);
     musicGain = ac.createGain(); musicGain.gain.value = .42; musicGain.connect(comp);
     ambGain = ac.createGain(); ambGain.gain.value = .0; ambGain.connect(comp);
@@ -72,9 +72,6 @@ const Audio = (() => {
     const lfo = ac.createOscillator(); lfo.frequency.value = .07; const lg = ac.createGain(); lg.gain.value = .3;
     const wg = ac.createGain(); wg.gain.value = .7; lfo.connect(lg); lg.connect(wg.gain);
     src.connect(f); f.connect(wg); wg.connect(ambGain); src.start(); lfo.start();
-    // vinyl crackle bed for the lo-fi radio
-    const cb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), cd = cb.getChannelData(0); for (let i = 0; i < cd.length; i++) cd[i] = Math.random() < .0009 ? (Math.random() * 2 - 1) : (Math.random() * 2 - 1) * .012;
-    const cs = ac.createBufferSource(); cs.buffer = cb; cs.loop = true; const cf = ac.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 1800; const cg = ac.createGain(); cg.gain.value = .22; cs.connect(cf); cf.connect(cg); cg.connect(musicGain); cs.start();
     // music lowpass (radio warmth)
     musicLP = ac.createBiquadFilter(); musicLP.type = 'lowpass'; musicLP.frequency.value = 2600; musicLP.connect(musicGain);
     started = true;
@@ -132,7 +129,7 @@ const Audio = (() => {
     tram() { tone(N(88), .5, 'triangle', .2); tone(N(88), .5, 'triangle', .2, .18); },
     heli() { for (let i = 0; i < 10; i++) noise(.05, .22, 180, 'lowpass', i * .075); },
     honk() { tone(N(65), .3, 'square', .12); tone(N(69), .3, 'square', .1); },
-    radio() { noise(.35, .2, 2500, 'bandpass', 0, .4); tone(N(81), .08, 'sine', .15, .35); tone(N(86), .1, 'sine', .15, .45); },
+    radio() { noise(.25, .08, 1600, 'bandpass', 0, .8); tone(N(81), .08, 'sine', .15, .35); tone(N(86), .1, 'sine', .15, .45); },
     power() { [0, 7, 12, 19].forEach((n, i) => tone(N(67 + n), .14, 'square', .1, i * .05)); },
     flash() { noise(.08, .5, 6000, 'highpass'); tone(N(100), .2, 'sine', .15, 0, .5); },
     siren() { for (let i = 0; i < 3; i++) { tone(N(76), .3, 'triangle', .14, i * .6, 1.12); tone(N(78), .3, 'triangle', .14, i * .6 + .3, .9); } },
@@ -167,7 +164,7 @@ const Audio = (() => {
     init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
     music(m) { mood = m; if (!ac) return; if (!musicTimer) musicTick(); },
     amb(v) { if (ambGain) ambGain.gain.setTargetAtTime(muted ? 0 : v * .28, ac.currentTime, .5); },
-    toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .8; return muted; },
+    toggleMute() { muted = !muted; store.set('muted', muted); if (master) master.gain.value = muted ? 0 : .7; return muted; },
     get muted() { return muted; }, get started() { return started; }
   };
 })();

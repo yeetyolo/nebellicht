@@ -48,35 +48,65 @@ const CITY = (() => {
   function nearRoad(x, z, m) { for (const r of ROADS) if (distToPoly(r.P, x, z, r.closed) < r.w / 2 + m) return true; return Math.hypot(x - CX, z - CZ) < PLAZA_R + m; }
   /* ---------- board graph ---------- */
   function buildBoard() {
-    const nodes = []; const add = (x, z, seg, type = 'plus') => { const n = { id: nodes.length, x, z, type, next: [], seg }; nodes.push(n); return n; };
-    const ringL = polyLen(RING, true), NR = 48, ring = [];
-    for (let i = 0; i < NR; i++) { const s = sampleAt(RING, i / NR * ringL, true); ring.push(add(s.x, s.z, 'Ringstraße')); }
-    ring.forEach((n, i) => n.next.push(ring[(i + 1) % NR].id));
-    const nearestRing = (x, z) => ring.reduce((b, n) => Math.hypot(n.x - x, n.z - z) < Math.hypot(b.x - x, b.z - z) ? n : b, ring[0]);
-    const chain = (pts, seg, from, to, spacing) => { const L = polyLen(pts); const n = Math.max(1, Math.round(L / spacing)); let prev = from; const made = []; for (let i = 1; i < n; i++) { const s = sampleAt(pts, i / n * L); const q = add(s.x, s.z, seg); prev.next.push(q.id); prev = q; made.push(q); } if (to) prev.next.push(to.id); return { made, last: prev }; };
-    const J1 = ring[0];
-    // Hauptstraße to plaza junction P
-    const hs = chain([[CX, Z1], [CX, 930]], 'Hauptstraße', J1, null, 95); const P = add(CX, 930, 'Hitplatz', 'duel'); hs.last.next.push(P.id);
-    const north = chain(P_NORTH, 'Nordallee', P, nearestRing(CX, Z0), 100);
-    const east = chain(P_EAST, 'Neonmeile', P, nearestRing(X1, CZ), 100);
-    // detours
-    const jP = nearestRing(X0, 1010), jPout = nearestRing(X0, 470); const pl = chain(PLATTE, 'Plattenweg', jP, jPout, 96);
-    const jK = nearestRing(1420, Z0), jKout = nearestRing(1960, Z0); const kai = chain(KAI, 'Kai', jK, jKout, 96);
-    // types
-    const pat = ['plus', 'plus', 'minus', 'plus', 'event', 'plus', 'card', 'plus', 'minus', 'event', 'plus', 'plus'];
-    ring.forEach((n, i) => n.type = pat[i % pat.length]);
-    const setNear = (x, z, type, list = ring) => { const n = list.reduce((b, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, list[0]); n.type = type; return n; };
-    J1.type = 'plus'; const start = setNear(1560, Z1, 'start'); setNear(820, Z1, 'shop'); setNear(X1, 600, 'shop'); setNear(X0, 1170, 'whirl'); setNear(1990, 360, 'whirl');
-    setNear(X0, 640, 'storm'); setNear(1600, Z1, 'duel'); setNear(1000, Z0, 'card'); setNear(X1, 1010, 'event');
-    hs.made.forEach((n, i) => n.type = ['storm', 'event'][i % 2]);
-    north.made.forEach((n, i) => n.type = ['plus', 'card', 'minus', 'plus', 'event', 'plus', 'storm', 'plus', 'card'][i % 9]);
-    east.made.forEach((n, i) => n.type = ['plus', 'minus', 'event', 'plus', 'card', 'plus', 'minus', 'plus', 'plus'][i % 9]);
-    pl.made.forEach((n, i) => n.type = ['boost', 'plus', 'card', 'event', 'plus', 'boost', 'plus', 'card'][i % 8]);
-    kai.made.forEach((n, i) => n.type = ['plus', 'boost', 'event', 'card', 'plus', 'boost', 'plus'][i % 7]);
-    jP.seg = jK.seg = J1.seg = 'Kreuzung';
-    for (const n of nodes) n.dist = districtAt(n.x, n.z);
-    return { nodes, start, J: { J1, P, jP, jK }, whirls: nodes.filter(n => n.type === 'whirl') };
+    // undirected street graph: every road is cut at its crossings, then sampled every ~85 units
+    const nodes = []; const MERGE = 24;
+    const get = (x, z, seg) => { for (const n of nodes) if (Math.abs(n.x - x) < MERGE && Math.abs(n.z - z) < MERGE && Math.hypot(n.x - x, n.z - z) < MERGE) { if (seg && n.seg !== seg && !n.cross) { n.cross = true; } return n; } const n = { id: nodes.length, x, z, type: 'street', next: [], seg }; nodes.push(n); return n; };
+    const link = (a, b) => { if (a === b) return; if (!a.next.includes(b.id)) a.next.push(b.id); if (!b.next.includes(a.id)) b.next.push(a.id); };
+    const GR = ROADS.filter(r => r.name !== 'Nordallee' && r.name !== 'Neonmeile').map(r => ({ P: r.closed ? r.P.concat([r.P[0]]) : r.P, name: r.name, tram: r.tram }));
+    GR.push({ P: P_NORTH, name: 'Nordallee' }, { P: P_EAST, name: 'Neonmeile' });
+    const segX = (a, b, c, d) => { const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]]; const den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null; const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t >= -.001 && t <= 1.001 && u >= -.001 && u <= 1.001 ? t : null; };
+    const proj = (P, x, z) => { let best = 1e9, bd = 0, acc = 0; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; const vx = b[0] - a[0], vz = b[1] - a[1], l = Math.hypot(vx, vz) || 1; const u = clamp(((x - a[0]) * vx + (z - a[1]) * vz) / (l * l), 0, 1); const dd = Math.hypot(x - a[0] - vx * u, z - a[1] - vz * u); if (dd < best) { best = dd; bd = acc + u * l; } acc += l; } return [best, bd]; };
+    for (const A of GR) {
+      const L = polyLen(A.P); const cuts = [0, L];
+      for (const B of GR) { if (B === A) continue;
+        let acc = 0; for (let i = 0; i < A.P.length - 1; i++) { const l = Math.hypot(A.P[i + 1][0] - A.P[i][0], A.P[i + 1][1] - A.P[i][1]); for (let j = 0; j < B.P.length - 1; j++) { const t = segX(A.P[i], A.P[i + 1], B.P[j], B.P[j + 1]); if (t != null) cuts.push(acc + t * l); } acc += l; }
+        for (const e of [B.P[0], B.P[B.P.length - 1]]) { const [dd, d] = proj(A.P, e[0], e[1]); if (dd < 10) cuts.push(d); } }
+      cuts.sort((a, b) => a - b); const cs = cuts.filter((c, i) => i === 0 || c - cuts[i - 1] > 8);
+      let prev = null;
+      for (let k = 0; k < cs.length - 1; k++) { const a = cs[k], b = cs[k + 1]; const n = Math.max(1, Math.round((b - a) / 85));
+        for (let i = (k === 0 ? 0 : 1); i <= n; i++) { const s = sampleAt(A.P, a + (b - a) * i / n); const q = get(s.x, s.z, A.name); if (A.tram) q.tramLine = true; if (prev) link(prev, q); prev = q; } }
+    }
+    // drop nodes outside the playable area (water, off-map, tunnels)
+    const inside = n => n.x > 50 && n.x < W - 50 && n.z > WATER_Z0 + 50 && n.z < H - 40 && !(n.tramLine && (n.x < TP0 + 40 || n.x > TP1 - 40));
+    const keep = new Set(nodes.filter(inside).map(n => n.id));
+    // largest connected component
+    let best = null; const seen = new Set();
+    for (const id of keep) { if (seen.has(id)) continue; const comp = []; const st = [id]; seen.add(id); while (st.length) { const c = st.pop(); comp.push(c); for (const m of nodes[c].next) if (keep.has(m) && !seen.has(m)) { seen.add(m); st.push(m); } } if (!best || comp.length > best.length) best = comp; }
+    const ok = new Set(best); const remap = new Map(); const out = [];
+    for (const n of nodes) if (ok.has(n.id)) { remap.set(n.id, out.length); out.push(n); }
+    for (const n of out) { n.next = n.next.filter(m => ok.has(m)).map(m => remap.get(m)); n.id = remap.get(n.id); n.dist = districtAt(n.x, n.z); }
+    const near = (x, z, f = () => true) => out.filter(f).reduce((b, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, out.find(f) || out[0]);
+    // special spots
+    const start = near(1560, 1000); start.type = 'start';
+    const used = new Set([start.id]); const put = (n, t) => { n.type = t; used.add(n.id); return n; };
+    put(near(820, 1330), 'shop'); put(near(X1, 600), 'shop'); put(near(560, 300), 'shop');
+    for (const x of [420, 900, 1500, 2000]) put(near(x, TRAM_Z, n => n.tramLine && !used.has(n.id)), 'tram');
+    put(near(560, 1000), 'duel'); put(near(1700, 1000), 'duel');
+    const free = shuffle(out.filter(n => !used.has(n.id)));
+    const quota = [['dose', .14], ['kohle', .1], ['event', .08], ['cops', .04], ['item', .05]]; let fi = 0;
+    for (const [t, q] of quota) { const k = Math.round(out.length * q); for (let i = 0; i < k && fi < free.length; i++, fi++) { const n = free[fi]; if (n.next.some(m => out[m].type !== 'street' && out[m].type !== 'dose')) { i--; continue; } n.type = t; } }
+    return { nodes: out, start, tramStops: out.filter(n => n.type === 'tram'), whirls: [] };
   }
+  // paintable spots: real facades next to the streets, plus landmarks
+  function buildSpots() {
+    const nodes = board.nodes; const spots = [];
+    const NAME = { shack: ['Bude', 'Kiosk', 'Bretterbude', 'Garage'], win_alt: ['Altbau', 'Eckhaus', 'Mietshaus'], win_platte: ['Plattenbau', 'Wohnblock', 'Platte'], win_glass: ['Glasturm', 'Büroturm', 'Bankfassade'], win_hall: ['Lagerhalle', 'Werkhalle', 'Speicher'] };
+    for (const L of lots) {
+      const sh = L.style === 'shack'; if (!sh && L.w < 30) continue;
+      let bn = null, bd = 1e9; for (const n of nodes) { const dx = Math.max(0, Math.abs(n.x - L.cx) - L.w / 2), dz = Math.max(0, Math.abs(n.z - L.cz) - L.d / 2); const d = Math.hypot(dx, dz); if (d < bd) { bd = d; bn = n; } }
+      if (!bn || bd > (sh ? 46 : 130)) continue; if (sh && Math.random() < .5) continue;
+      const st = clamp(Math.round(L.h / 30), 1, 10); const v = sh ? 1 : clamp(Math.round(L.w / 45 * L.h / 40), 1, 12);
+      spots.push({ id: spots.length, cx: L.cx, cz: L.cz, w: L.w, d: L.d, h: L.h, st, v, vis: L.vis, node: bn.id, name: `${pick(NAME[L.style] || ['Haus'])} ${CITY_STREET(bn)}`, owner: -1, cov: 0, pts: 0, tag: irnd(0, 30) });
+    }
+    // landmarks
+    const nearN = (x, z) => nodes.reduce((b, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b, nodes[0]);
+    spots.push({ id: spots.length, cx: CX, cz: CZ, w: 60, d: 60, h: 170, st: 10, v: 12, node: nearN(CX, 930).id, name: 'LUMEN-Turm', land: true, owner: -1, cov: 0, pts: 0, tag: 0 });
+    spots.push({ id: spots.length, cx: BOLZ.x, cz: BOLZ.z, w: BOLZ.w, d: BOLZ.d, h: 3, st: 1, v: 6, node: nearN(BOLZ.x, BOLZ.z - 80).id, name: 'Bolzplatz', land: true, flat: true, owner: -1, cov: 0, pts: 0, tag: 9 });
+    spots.push({ id: spots.length, cx: DECK.x, cz: DECK.z, w: 190, d: 130, h: 20, st: 1, v: 5, node: nearN(DECK.x, DECK.z).id, name: 'Parkdeck', land: true, owner: -1, cov: 0, pts: 0, tag: 4 });
+    for (const s of spots) { const n = nodes[s.node]; (n.spots = n.spots || []).push(s.id); }
+    return spots;
+  }
+  function CITY_STREET(n) { return n.seg ? `(${n.seg})` : ''; }
   /* ---------- static meshes ---------- */
   let M = {}, lamps = [], board = null, lots = [], traffic = [], neon = [], cranes = [], specials = {}, labels = [];
   const S = { t: 0, tod: 1, todT: 1, weather: 'klar', rain: 0, fog: 0, flash: 0, blackout: 0, towerOn: 0, towerCol: [1, .9, .6], spot: null };
@@ -291,7 +321,7 @@ const CITY = (() => {
     for (const [t, x, z] of [['KIEZ', 1200, 1440], ['HAFEN', 800, 40], ['PLATTE', 120, 820], ['NEONMEILE', 2240, 900], ['DER HANG', 120, 160], ['DER HANG', 2300, 260], ['HITPLATZ', 1200, 545]]) labels.push({ t, x, z, tx: 1, tz: 0, k: 'd' });
     initLife();
   }
-  const TYPE_COL = { plus: [.75, .88, 1], minus: [1, .35, .35], card: [1, 1, 1], event: [1, .7, .3], duel: [1, .35, .85], shop: [.5, 1, .65], whirl: [.35, .95, 1], storm: [1, .95, .35], boost: [.6, 1, .8], start: [1, 1, 1] };
+  const TYPE_COL = { street: [.8, .8, .8], dose: [.4, 1, .6], kohle: [1, .9, .4], cops: [.4, .6, 1], item: [1, .5, .9], tram: [1, .85, .2], plus: [.75, .88, 1], minus: [1, .35, .35], card: [1, 1, 1], event: [1, .7, .3], duel: [1, .35, .85], shop: [.5, 1, .65], whirl: [.35, .95, 1], storm: [1, .95, .35], boost: [.6, 1, .8], start: [1, 1, 1] };
   // dynamic space highlight: a = strength 0..1, s = scale
   function space(n, a, s = 1) {
     const tc = TYPE_COL[n.type] || [1, 1, 1]; const anc = [n.x, n.z];
@@ -460,8 +490,8 @@ const CITY = (() => {
   }
   return {
     W, H, CX, CZ, FIELD, FK, S, shear, districtAt, DISTRICTS, TYPE_COL, groundY,
-    init() { board = buildBoard(); this.board = board; buildCity(); return board; },
-    update, draw, atmo, space, get lamps() { return lamps; }, get labels() { return labels; }, specials: () => specials,
+    init() { board = buildBoard(); this.board = board; buildCity(); board.spots = buildSpots(); return board; },
+    update, draw, atmo, space, get lamps() { return lamps; }, get labels() { return labels; }, specials: () => specials, get lots() { return lots; },
     setWeather(w) { S.weather = w; }, get bubbles() { return bubbles; }, get stories() { return stories; }, onStory(fn) { S.onStory = fn; },
     nodePos(n) { return { x: n.x, z: n.z }; }
   };

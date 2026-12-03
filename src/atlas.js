@@ -11,9 +11,9 @@ const ATLAS = {
   ADS: [
     ['LUMEN', 'Wir bringen Licht.', 'Gegen Gebühr.'], ['HIT FM', 'Mehr Werbung', 'als Musik.'], ['NEU: WASSER', 'Jetzt auch nass.', ''], ['MIETE', 'Auch Vermieter', 'haben Gefühle.'],
     ['VERMISST', 'Sinn des Lebens.', 'Finderlohn: 5 Kohle'], ['BÜRGERMEISTER HAHN', 'Hit bleibt Hit.', 'Kräht seit 1998.'], ['KRÄHE & SÖHNE', 'Bestattungen.', 'Wir lassen Sie nicht hängen.'], ['HIT THE TOWN', 'Heute Nacht.', 'Überall.'],
-    ['TAUBENSCHLAG', 'Coworking ab 9,99', 'Krümel inklusive'], ['RATTENRENNEN', 'Jeden Samstag', 'im Kanal 3'], ['HUSTLE COLA', 'Schmeckt nach', 'Montag.'], ['FITNESS', 'Erst mal', 'ein Döner.']
+    ['TAUBENSCHLAG', 'Coworking ab 9,99', 'Krümel inklusive'], ['RATTENRENNEN', 'Jeden Samstag', 'im Kanal 3'], ['HUSTLE COLA', 'Schmeckt nach', 'Montag.'], ['FITNESS', 'Erst mal', 'ein Döner.'], ['FC KIEZ 04', 'Wir steigen ab.', 'Aber mit Stil.'], ['SV HAFEN 07', 'Seit 1907 Zweiter.', 'Nächstes Jahr. Bestimmt.']
   ],
-  TAGS: ['HIT', 'RATZ', 'KEIN PLAN', 'OMG', 'TAUBEN SIND DROHNEN', 'MIAU', 'HUSTLE', 'BRB', 'NO SLEEP', 'BOLZ 4 LIFE', 'KRÜMEL', 'WOW', 'LICHT AUS', 'ZU SPÄT', 'NIX'],
+  TAGS: ['HIT', 'RATZ', 'KEIN PLAN', 'OMG', 'TAUBEN SIND DROHNEN', 'MIAU', 'HUSTLE', 'BRB', 'NO SLEEP', 'BOLZ 4 LIFE', 'KRÜMEL', 'WOW', 'LICHT AUS', 'ZU SPÄT', 'NIX', 'KIEZ 04', 'HAFEN ULTRAS'],
   async build() {
     try { await Promise.race([Promise.all([`400 40px ${FONT_H}`, `700 40px ${FONT_T}`, `400 40px ${FONT_G}`, `700 40px ${FONT_M}`].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
     this.cv = mkCanvas(this.S, this.S); const c = this.c = this.cv.getContext('2d'); c.clearRect(0, 0, this.S, this.S);
@@ -77,7 +77,7 @@ const ATLAS = {
     });
   },
   // space icons: white glyphs on transparent (alpha drives glow)
-  ICONS: ['plus', 'minus', 'card', 'event', 'duel', 'shop', 'whirl', 'storm', 'boost', 'start', 'clout'],
+  ICONS: ['plus', 'minus', 'card', 'event', 'duel', 'shop', 'whirl', 'storm', 'boost', 'start', 'clout', 'street', 'dose', 'kohle', 'cops', 'item', 'tram'],
   icons() {
     const c = this.c;
     for (const n of this.ICONS) {
@@ -94,6 +94,12 @@ const ATLAS = {
       if (n === 'boost') { c.beginPath(); c.moveTo(-10, -44); c.lineTo(10, -44); c.lineTo(10, -22); c.quadraticCurveTo(22, -14, 20, 0); c.lineTo(20, 40); c.lineTo(-20, 40); c.lineTo(-20, 0); c.quadraticCurveTo(-22, -14, -10, -22); c.closePath(); c.fill(); c.fillStyle = '#000'; c.globalCompositeOperation = 'destination-out'; c.fillRect(-14, 2, 28, 16); }
       if (n === 'start') { c.font = `400 44px ${FONT_H}`; c.fillText('LOS', 0, 4); }
       if (n === 'clout') { AV2D.star(c, 0, 0, 46, 20, 5); c.fill(); }
+      if (n === 'street') { c.beginPath(); c.arc(0, 0, 10, 0, TAU); c.fill(); }
+      if (n === 'dose') { c.fillRect(-18, -20, 36, 62); c.fillRect(-9, -34, 18, 14); c.fillRect(-4, -42, 8, 8); c.beginPath(); c.arc(28, -38, 4, 0, TAU); c.arc(38, -30, 3, 0, TAU); c.arc(36, -46, 3, 0, TAU); c.fill(); c.globalCompositeOperation = 'destination-out'; c.fillRect(-18, 0, 36, 9); }
+      if (n === 'kohle') { c.font = `400 76px ${FONT_H}`; c.fillText('€', 0, 6); }
+      if (n === 'cops') { c.beginPath(); c.moveTo(-40, 6); c.lineTo(-30, -26); c.quadraticCurveTo(0, -44, 30, -26); c.lineTo(40, 6); c.closePath(); c.fill(); c.fillRect(-46, 8, 92, 12); c.globalCompositeOperation = 'destination-out'; AV2D.star(c, 0, -14, 12, 5, 5); c.fill(); }
+      if (n === 'item') { c.font = `400 80px ${FONT_H}`; c.fillText('?', 0, 6); }
+      if (n === 'tram') { c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.stroke(); c.font = `400 54px ${FONT_H}`; c.fillText('T', 0, 4); }
       c.restore();
     }
   },
@@ -108,6 +114,7 @@ const ATLAS = {
     const c = this.c;
     // LUMEN logo (neon)
     let r = this.alloc('lumen', 512, 128); c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(r.x, r.y, r.w, r.h); c.font = `400 100px ${FONT_H}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('LUMEN', r.x + 256, r.y + 66);
+    r = this.alloc('splat', 128, 128); c.save(); c.translate(r.x + 64, r.y + 64); c.fillStyle = '#fff'; c.beginPath(); for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU, rr = 34 + (k % 2 ? rnd(4, 12) : rnd(14, 26)); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.fill(); for (let k = 0; k < 9; k++) { const a = rnd(TAU), d = rnd(44, 58); c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, rnd(2, 5), 0, TAU); c.fill(); } c.restore();
     r = this.alloc('hitsign', 512, 160); c.fillStyle = '#fff'; c.font = `400 140px ${FONT_H}`; c.fillText('HIT', r.x + 256, r.y + 86);
     r = this.alloc('neon_bar', 256, 64); c.font = `400 48px ${FONT_G}`; c.fillStyle = '#fff'; c.fillText('open 24/7', r.x + 128, r.y + 34);
     r = this.alloc('neon_hearts', 256, 64); c.font = `400 50px ${FONT_G}`; c.fillText('LIEBE & DÖNER', r.x + 128, r.y + 34);

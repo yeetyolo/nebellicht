@@ -17,7 +17,7 @@ MG.reg({
         const c = cars.find(c => c.p === p); if (c.out) return; const alive = cars.filter(o => o !== c && !o.out); if (!alive.length) return;
         if (!c.tg || c.tg.out || Math.random() < dt * .3) c.tg = alive.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
         let tx = c.tg.x, tz = c.tg.z; if (Math.abs(c.x) > DW - 90 || Math.abs(c.z) > DD - 70) { tx = 0; tz = 0; }
-        const want = Math.atan2(tx - c.x, tz - c.z); const d = angDiff(c.a, want); p.ax = { x: clamp(d * 2, -1, 1), y: 0, f: Math.abs(d) < 1.6 ? 1 : 0, b: Math.abs(d) >= 1.6 ? 1 : 0 };
+        const want = Math.atan2(tx - c.x, tz - c.z); const d = angDiff(c.a, want); p.ax = { x: clamp(-d * 2, -1, 1), y: 0, f: Math.abs(d) < 1.6 ? 1 : 0, b: Math.abs(d) >= 1.6 ? 1 : 0 };
       },
       update(dt) {
         I.t += dt; elapsed += dt;
@@ -26,7 +26,7 @@ MG.reg({
           const ax = c.p.ax || { x: 0, f: 0, b: 0 }; const fx = Math.sin(c.a), fz = Math.cos(c.a);
           let fwd = c.vx * fx + c.vz * fz, side = c.vx * fz - c.vz * fx;
           const acc = ax.f ? 640 : ax.b ? -380 : 0; fwd += acc * dt; fwd *= Math.pow(.55, dt); side *= Math.pow(.02, dt);
-          c.a += clamp(ax.x, -1, 1) * 2.8 * dt * clamp(fwd / 220, -1, 1);
+          c.a -= clamp(ax.x, -1, 1) * 2.8 * dt * clamp(fwd / 220, -1, 1);
           const nfx = Math.sin(c.a), nfz = Math.cos(c.a); c.vx = nfx * fwd + nfz * side; c.vz = nfz * fwd - nfx * side;
           c.x += c.vx * dt; c.z += c.vz * dt;
           // rails & pillars
@@ -110,7 +110,7 @@ MG.reg({
       input(p, d) { if (d.a === 'btn' && (d.b === 'item' || d.b === 'X')) useItem(karts.find(k => k.p === p)); },
       botTick(p, dt) {
         const k = karts.find(k => k.p === p); if (k.fin) return; const q = T.at(k.s + 150 + k.p.seed % 1 * 30); const want = Math.atan2(q.x - k.x, q.z - k.z); const d = angDiff(k.a, want);
-        p.ax = { x: clamp(d * 2.2 + rnd(-.1, .1), -1, 1), y: 0, f: 1, b: Math.abs(d) > 1.2 ? 1 : 0 }; if (k.item && Math.random() < dt * .6) useItem(k);
+        p.ax = { x: clamp(-d * 2.2 + rnd(-.1, .1), -1, 1), y: 0, f: 1, b: Math.abs(d) > 1.2 ? 1 : 0 }; if (k.item && Math.random() < dt * .6) useItem(k);
       },
       update(dt) {
         I.t += dt; elapsed += dt;
@@ -120,7 +120,7 @@ MG.reg({
           else {
             const fx = Math.sin(k.a), fz = Math.cos(k.a); let fwd = k.vx * fx + k.vz * fz, side = k.vx * fz - k.vz * fx;
             const top = (k.boost > 0 ? 560 : 400) * (off ? .45 : 1); const acc = k.fin ? 0 : ax.f ? 700 : ax.b ? -500 : 0; fwd += acc * dt; if (k.boost > 0) fwd += 900 * dt; fwd = clamp(fwd, -150, top); fwd *= Math.pow(k.fin ? .3 : .75, dt); side *= Math.pow(.01, dt);
-            k.a += clamp(ax.x, -1, 1) * 3 * dt * clamp(fwd / 180, -1, 1); const nfx = Math.sin(k.a), nfz = Math.cos(k.a); k.vx = nfx * fwd + nfz * side; k.vz = nfz * fwd - nfx * side;
+            k.a -= clamp(ax.x, -1, 1) * 3 * dt * clamp(fwd / 180, -1, 1); const nfx = Math.sin(k.a), nfz = Math.cos(k.a); k.vx = nfx * fwd + nfz * side; k.vz = nfz * fwd - nfx * side;
           }
           k.boost = Math.max(0, k.boost - dt); k.x += k.vx * dt; k.z += k.vz * dt;
           // progress

@@ -103,6 +103,7 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 .list{display:flex;flex-direction:column;gap:8px}
 .opt{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;background:rgba(255,255,255,.06);color:#fff;box-shadow:none;border:1px solid var(--line);border-left:6px solid var(--pc,var(--paper));text-align:left;text-transform:none;letter-spacing:0;font-family:var(--ft);padding:12px 14px}
 .opt b{font-family:var(--fh);font-weight:400;font-size:24px;text-transform:uppercase;letter-spacing:.02em}.opt small{color:var(--dim);font-size:13px;grid-column:2}.opt em{font-style:normal;font-family:var(--fm);font-size:14px;grid-row:1;grid-column:3}
+.opt.picked{background:rgba(255,255,255,.18);border-color:var(--pc);box-shadow:0 0 0 2px var(--pc) inset}.opt[disabled]{opacity:.45}
 .opt .ic{grid-row:span 2;font-size:28px;width:36px;text-align:center}
 .opt:active{background:var(--paper);color:var(--ink)}
 .grid10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.grid10 button{font-family:var(--fm);font-size:28px;padding:16px 0}
@@ -116,16 +117,37 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 .ph-body .tinput{font-size:22px;letter-spacing:1px;text-transform:none;text-align:left}
 .ph-join .err{color:var(--red)}
 /* game pads */
-.pad{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:48vh;touch-action:none}
-.zone{position:relative;border:1px solid var(--line);background:rgba(255,255,255,.03);touch-action:none;display:flex;align-items:center;justify-content:center}
-.zone .knob{position:absolute;width:74px;height:74px;margin:-37px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 3px var(--pc),0 8px 18px rgba(0,0,0,.6);left:50%;top:50%;pointer-events:none}
-.zone .base{position:absolute;width:150px;height:150px;margin:-75px;border-radius:50%;border:2px dashed rgba(255,255,255,.25);left:50%;top:50%;pointer-events:none}
-.zone .zl{position:absolute;top:8px;left:0;right:0;text-align:center;font-family:var(--fm);font-size:11px;color:var(--dim);pointer-events:none}
-.btns{display:flex;flex-direction:column;gap:12px}
-.pbtn{flex:1;font-size:34px;border-radius:4px;touch-action:none;min-height:80px}
-.pbtn.on{background:var(--pc);color:var(--ink);transform:scale(.97)}
-.pbtn.alt{background:transparent;color:var(--paper);border:2px solid var(--paper);box-shadow:none}
-.pbtn.item{font-size:22px;flex:.6}
+.pad{flex:1;display:grid;grid-template-columns:1.1fr 1fr;gap:14px;min-height:50vh;touch-action:none;padding:16px;border-radius:34px;position:relative;
+ background:linear-gradient(180deg,#2c2c31 0%,#1b1b1f 55%,#141417 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -6px 14px rgba(0,0,0,.6),0 14px 30px rgba(0,0,0,.7),0 0 0 2px #0b0b0d}
+.pad:before{content:'';position:absolute;left:50%;top:10px;width:46px;height:6px;margin-left:-23px;border-radius:3px;background:var(--pc);box-shadow:0 0 12px var(--pc);opacity:.85}
+.zone{position:relative;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:26px;background:radial-gradient(circle at 50% 45%,#1e1e22,#121215 70%);box-shadow:inset 0 3px 10px rgba(0,0,0,.8),inset 0 -1px 0 rgba(255,255,255,.06)}
+.zone .base{position:absolute;width:156px;height:156px;margin:-78px;border-radius:50%;left:50%;top:50%;pointer-events:none;background:radial-gradient(circle at 50% 40%,#0c0c0e 0%,#18181b 62%,#2a2a2f 64%,#1a1a1d 72%);box-shadow:inset 0 6px 16px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.zone .knob{position:absolute;width:82px;height:82px;margin:-41px;border-radius:50%;left:50%;top:50%;pointer-events:none;
+ background:radial-gradient(circle at 50% 50%,#3a3a40 0 30%,transparent 31%),repeating-conic-gradient(#2e2e33 0 6deg,#3b3b41 6deg 12deg);box-shadow:0 0 0 4px #4a4a51,0 0 0 6px var(--pc),0 10px 16px rgba(0,0,0,.75),inset 0 3px 6px rgba(255,255,255,.15),inset 0 -4px 8px rgba(0,0,0,.6)}
+.zone .zl{position:absolute;top:10px;left:0;right:0;text-align:center;font-family:var(--fm);font-size:10px;letter-spacing:.2em;color:#77757a;pointer-events:none}
+.zone .wheel{position:absolute;width:170px;height:170px;margin:-85px;left:50%;top:50%;border-radius:50%;pointer-events:none;border:16px solid #2f2f35;box-shadow:0 0 0 3px #0c0c0e,inset 0 0 0 3px #0c0c0e,0 10px 18px rgba(0,0,0,.7);transition:transform .05s linear}
+.zone .wheel:before{content:'';position:absolute;left:50%;top:50%;width:150px;height:22px;margin:-11px -75px;background:#2f2f35;border-radius:6px;box-shadow:0 0 0 3px #0c0c0e}
+.zone .wheel:after{content:'';position:absolute;left:50%;top:-16px;width:10px;height:16px;margin-left:-5px;background:var(--pc);border-radius:2px}
+.zone .wheel i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#55555c,#26262b);box-shadow:0 0 0 3px #0c0c0e}
+.steersw{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:0;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.1);z-index:2}
+.steersw button{font-family:var(--fm);font-size:11px;letter-spacing:.08em;padding:7px 10px;background:#232327;color:#aaa;border:0;border-radius:0;box-shadow:none;min-height:0}
+.steersw button.on{background:var(--pc);color:var(--ink)}
+.btns{display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center}
+.pbtn{--bc:#3fbf6a;--bd:#1f6a38;width:min(34vw,128px);aspect-ratio:1;border-radius:50%;font-family:var(--fh);font-size:30px;line-height:1;color:#fff;touch-action:none;border:0;padding:0;
+ background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--bc) 70%,#fff) 0%,var(--bc) 45%,var(--bd) 100%);text-shadow:0 2px 0 rgba(0,0,0,.35);
+ box-shadow:0 0 0 5px #0d0d0f,0 0 0 7px #3a3a40,0 9px 0 5px #0d0d0f,0 14px 22px rgba(0,0,0,.6),inset 0 4px 6px rgba(255,255,255,.35),inset 0 -6px 10px rgba(0,0,0,.35);transition:transform .05s,box-shadow .05s}
+.pbtn small{display:block;font-family:var(--fm);font-size:10px;letter-spacing:.1em;opacity:.85;margin-top:4px}
+.pbtn.on{transform:translateY(6px);box-shadow:0 0 0 5px #0d0d0f,0 0 0 7px #3a3a40,0 3px 0 5px #0d0d0f,0 6px 10px rgba(0,0,0,.6),inset 0 4px 10px rgba(0,0,0,.35)}
+.pbtn.alt{--bc:#e0464f;--bd:#7a1a20}
+.pbtn.item{--bc:#f2c14a;--bd:#8a6410;width:min(22vw,82px);font-size:15px;color:#2a2000;text-shadow:none}
+.pbtn.item:disabled{--bc:#55555a;--bd:#2a2a2e;color:#999;opacity:1}
+.pbtn.pedal{border-radius:14px;width:min(30vw,112px);aspect-ratio:auto;height:150px;font-size:24px;background:repeating-linear-gradient(0deg,#4a4a50 0 6px,#38383d 6px 12px);box-shadow:0 0 0 4px #0d0d0f,0 10px 0 4px #0d0d0f,0 14px 20px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.2)}
+.pbtn.pedal.gas{height:170px;box-shadow:0 0 0 4px #0d0d0f,0 0 0 6px var(--pc),0 10px 0 6px #0d0d0f,0 14px 20px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.2)}
+.pbtn.pedal.on{transform:translateY(6px) perspective(300px) rotateX(14deg)}
+.pbtn.pedal.brk{height:110px}
+.pedals{display:flex;gap:12px;align-items:flex-end}
+@media (orientation:portrait){.pad{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,1fr) auto}.btns{flex-direction:row;justify-content:space-around;padding:4px 0 6px}.pbtn.pedal{height:128px}.pbtn.pedal.gas{height:150px}.pbtn.pedal.brk{height:100px}}
+@media (orientation:landscape){.pad{min-height:70vh;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 .tapbtn{width:min(82vw,360px);aspect-ratio:1;border-radius:50%;margin:0 auto;font-size:56px;box-shadow:0 10px 0 #77736a;touch-action:none}
 .tapbtn.on{transform:translateY(8px);box-shadow:0 2px 0 #77736a}
 .tapbtn.red{background:#3a1216;color:#ff8a92;box-shadow:0 10px 0 #1a0608}.tapbtn.go{background:var(--ok);box-shadow:0 10px 0 #3a8a4a}
@@ -160,11 +182,12 @@ body.offline #phone::before{content:"Keine Verbindung. Verbinde neu …";positio
 <div id="rules" hidden><div class="box">
 <h2>Hit the Town – Spielregeln</h2>
 <p>Ein Partyspiel für 2–8 Stadttiere ohne Plan. Das Tablet ist die Stadt Hit, jedes Handy ist ein Controller. Nichts installieren: QR-Code scannen, Figur bauen, los.</p>
-<h3>Ziel</h3><p>Am meisten <b>Clout ★</b> nach der letzten Runde. Bei Gleichstand zählt die <b>Kohle €</b>. Wer gewinnt, bekommt den Schlüssel zum LUMEN-Turm.</p>
-<h3>Ablauf</h3><p>Reihum: optional eine Karte aus der Wallet spielen, dann den Würfel auf dem Handy werfen (schütteln oder schnippen, 1–10) und laufen. An Kreuzungen zeigt das Navi die Wege. Wer am Rampenlicht vorbeikommt, kann für 20 Kohle 1 Clout kaufen. Danach zieht das Rampenlicht weiter. Nach jeder Runde gibt es ein Minispiel für alle: 10 / 6 / 3 Kohle für die ersten Plätze.</p>
-<h3>Felder</h3><p>+3 Kohle · Strafzettel −3 · Hinterhof-Deal (Karte) · Hit-Radio (Ereignis) · Beef (Duell um 8 Kohle) · Hitmarkt (Karten kaufen) · U-Bahn (Teleport) · Blitzer −5 · Pfandautomat +6 · Späti (Start, +5). Nachts zählen die Kohle-Felder doppelt.</p>
-<h3>Karten (max. 3)</h3><p>☕ Doppelter Espresso (2 Würfel) · 🛴 E-Scooter (+3) · 📍 Navi-App (Zahl wählen) · 🫳 Taschendieb · 🔒 Parkkralle · 🚕 Falsches Taxi (Platz tauschen) · 📰 Fake News (Rampenlicht verlegen) · 🧾 Steuertrick (×3) · ⚖️ Anwalt (wirft fiese Karten zurück)</p>
-<h3>Last Call</h3><p>Die letzten 3 Runden zählen doppelt, und wer hinten liegt, bekommt ein Mitleidspaket. Am Ende gibt es Bonus-Clout für Minispiel-Profi, Geldsack und Pechvogel.</p>
+<h3>Ziel</h3><p>Hit ist grau. Ihr macht es bunt. Wer am Ende am meisten <b>Glow ✦</b> hat (leuchtende Bilder und Tags in seiner Farbe), bekommt den LUMEN-Turm. Im Vereinsmodus spielen <b>FC Kiez 04</b> und <b>SV Hafen 07</b> gegeneinander, der Glow der Crew zählt zusammen.</p>
+<h3>Ablauf</h3><p>Reihum würfeln (1–10). Danach schlägt das Handy mehrere Wege vor, das Tablet zeigt den gewählten Weg als leuchtende Linie. Bestätigen, hinlaufen. <b>Nicht genutzte Schritte werden zu Kletterhöhe</b>: Wer kurz läuft, kommt höher an die Fassade. Jeder Schritt übrig sind 2 Stockwerke.</p>
+<h3>Sprühen</h3><p>Wo du landest, hinterlässt du automatisch einen Tag (+1 Glow). Dann darfst du eine Fassade in der Nähe sprühen. Kosten: 1–3 Dosen, je nach Größe. Glow = Wert der Fassade mal wie hoch du kommst. Fremde Bilder kannst du übermalen, wenn du mehr Glow schaffst, also höher kommst (+1 Dose). Beim Führenden reicht gleich viel, und die Extra-Dose entfällt: Verbündet euch gegen die Spitze. Landmarken: LUMEN-Turm, Bolzplatz, Parkdeck.</p>
+<h3>Orte</h3><p>🥫 Dosenversteck · € Kohle · 🧥 Hinterhof-Deal (Item) · 🛒 Hitmarkt (Dosen und Items kaufen) · 📻 Hit-Radio (Ereignis) · 🚓 Polizei (meist harmlos) · ⚔️ Beef (Duell um Dosen) · 🚋 Tram (quer durch die Stadt, 2 €). Nach jeder Runde ein Minispiel: 3 / 2 / 1 Dosen plus Kohle.</p>
+<h3>Items (max. 4)</h3><p>🪜 Leiter (+3 Stockwerke) · 🛴 E-Scooter (+3 Schritte) · 📍 Navi-App · 🎨 Doppel-Caps (zwei Bilder). <b>Geheim, im Zug der anderen vom Handy aus:</b> 🔄 Farbtausch (sein nächstes Bild wird deins) · 🐦 Taubenfutter (ruiniert sein nächstes Bild) · 🪣 Farbeimer (Tram färbt 5 Ecken) · ⚽ Farbball (Bolzplatz).</p>
+<h3>Last Call</h3><p>Die letzten 2 Runden öffnet der LUMEN-Turm (der wertvollste Spot), jede Landung gibt eine Extra-Dose, wer hinten liegt bekommt ein Mitleidspaket. Am Ende Bonus-Glow für Minispiel-Profi, Größtes Werk und Übermaler.</p>
 <p><button data-close>Verstanden</button></p>
 </div></div>
 <script>/*LIBS*/</script>

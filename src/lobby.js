@@ -34,6 +34,7 @@ const LOBBY = {
       <div class="lb-card">
         <h2>Wie lange?</h2>
         <div class="modes">${[[10, 'Ein Bier', '≈ 10 Min'], [30, 'Feierabend', '≈ 30 Min'], [60, 'Bis zum Morgen', '≈ 60 Min']].map(([m, n, d]) => `<button data-act="mode" data-m="${m}" class="${H.mode === m ? 'on' : ''}"><b>${n}</b><span>${d}</span></button>`).join('')}</div>
+        <div class="modes"><button data-act="teams" data-t="0" class="${H.teams ? '' : 'on'}"><b>Jeder für sich</b><span>Splatter-Chaos</span></button><button data-act="teams" data-t="1" class="${H.teams ? 'on' : ''}" ${H.players.length < 4 ? 'disabled' : ''}><b>Zwei Vereine</b><span>${H.players.length < 4 ? 'ab 4 Leuten' : 'FC Kiez 04 vs SV Hafen 07'}</span></button></div>
         <button data-act="start" class="start" ${H.players.length < 2 ? 'disabled' : ''}>${H.players.length < 2 ? 'Mindestens 2 Spieler' : 'Ab in die Stadt'}</button>
         <details><summary>Minispiel-Arcade</summary><div class="arc">${MG.list.filter(m => !m.hidden).map(m => `<button data-act="arcade" data-id="${m.id}" ${H.players.length < m.minP ? 'disabled' : ''}>${m.icon} ${esc(m.name)}</button>`).join('')}</div></details>
         <details><summary>Hall of Fame</summary>${this.hofHtml(hof)}</details>
@@ -55,6 +56,7 @@ const LOBBY = {
       case 'bot': if (H.players.length < 8) { H.addPlayer({ bot: true }); Audio.sfx.pop(); } break;
       case 'kick': { const p = H.players[+b.dataset.id]; if (p) H.removePlayer(p); break; }
       case 'mode': H.mode = +b.dataset.m; break;
+      case 'teams': H.teams = b.dataset.t === '1'; break;
       case 'start': H.startGame(); return;
       case 'arcade': H.startGame(b.dataset.id); return;
       case 'testphone': window.open(location.pathname + location.search + '#join-' + H.net.code, 'nlphone' + Date.now(), 'popup,width=420,height=860'); break;
