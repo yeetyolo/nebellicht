@@ -95,6 +95,7 @@ const Audio = (() => {
     coin() { tone(N(84), .08, 'square', .12); tone(N(91), .22, 'square', .12, .07); },
     bad() { tone(N(60), .18, 'sawtooth', .15, 0, .7); tone(N(55), .3, 'sawtooth', .15, .15, .6); },
     dice() { for (let i = 0; i < 4; i++) noise(.05, .25, 2500 + i * 400, 'bandpass', i * .05, 6); },
+    ref(hz, dur = 1.6) { const t = ac.currentTime; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .05); g.gain.setValueAtTime(.3, t + dur - .2); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + dur + .05); },
     rattle() { let w = 0; for (let i = 0; i < 14; i++) { w += .035 + i * i * .0022; noise(.035, .3 * (1 - i / 18), rnd(1800, 3600), 'bandpass', w, 5); if (i % 3 === 0) tone(rnd(180, 260), .05, 'triangle', .12 * (1 - i / 16), w); } },
     diceStop() { tone(N(76), .1, 'triangle', .35); tone(N(83), .3, 'triangle', .35, .08); },
     whoosh() { noise(.7, .35, 500, 'bandpass', 0, .7); },
@@ -228,7 +229,7 @@ const Audio = (() => {
     musicTimer = setTimeout(musicTick, s16 * 1000);
   }
   const api = {
-    init, sfx: new Proxy(sfx, { get: (o, k) => () => { try { if (ac && !muted) o[k](); } catch (e) { } } }),
+    init, sfx: new Proxy(sfx, { get: (o, k) => (...a) => { try { if (ac && !muted) o[k](...a); } catch (e) { } } }),
     music(m) { const ch = m !== mood; mood = m; if (!ac) return; if (ch && !(POOL[m] || POOL.chill).includes(style) && musicTimer && ac && !muted) changeStyle(); if (!musicTimer) musicTick(); },
     amb(v) { this._amb = v; if (ambGain) ambGain.gain.setTargetAtTime(muted || !ch.a ? 0 : v * .28, ac.currentTime, .5); },
     ch, setCh(k, on) { ch[k] = on; store.set('snd', ch); if (!ac) return; if (k === 's') sfxGain.gain.value = on ? .55 : 0; if (k === 'm') musicGain.gain.value = on ? .42 : 0; if (k === 'a') this.amb(this._amb ?? .5); },

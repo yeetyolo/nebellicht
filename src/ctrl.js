@@ -72,6 +72,8 @@ const CTRL = {
       case 'mgintro': h = `<div class="kick">${u.duel ? 'BEEF' : 'MINISPIEL'}${u.part ? '' : ' · nur zuschauen'}</div><h1>${esc(u.name)}</h1><canvas class="gest" id="gest" width="340" height="340"></canvas><p class="center">${esc(GES.label(u.gest[0] || u.ctrl))}</p><p class="kick">${esc(u.howto)}</p>${u.part ? `<button class="bigbtn ${u.ready ? 'dark' : ''}" data-act="mgready" ${u.ready ? 'disabled' : ''}>${u.ready ? 'Bereit. Warte …' : 'Bereit'}</button>` : ''}`; break;
       case 'result': h = `<div class="kick">Ergebnis</div><div class="place">${u.place || '–'}.</div><p class="center big">${u.place === 1 ? 'Gewonnen. Erzähl es allen.' : u.place === u.n ? 'Letzter. Immerhin konstant.' : 'Solide. Wie ein Döner um 3 Uhr.'}</p>${u.gain ? `<h2 class="center">+${u.gain} Kohle${u.dosen ? ` · +${u.dosen} 🥫` : ''}</h2>` : ''}`; break;
       case 'pad': h = this.padHtml(u); break;
+      case 'touch': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="tray tpad" id="tpad"><canvas id="tpc"></canvas><div class="hint">${esc(u.hint || 'Finger drauflassen und bewegen')}</div></div>`; break;
+      case 'mic': h = `<p class="kick">${esc(u.kick || 'Mikrofon')}</p><h2 id="lbl">${esc(u.label)}</h2><div class="tray micz" id="micz"><canvas id="micc"></canvas></div>${u.tap ? '<button class="tapbtn" id="tapb" style="width:min(50vw,180px)">' + esc(u.tap) + '</button>' : ''}<button class="bigbtn dark" id="micon" ${this.mic ? 'hidden' : ''}>🎙️ Mikro einschalten</button><p class="kick center" id="micst">${esc(u.sub || '')}</p>`; break;
       case 'tap': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><button class="tapbtn ${u.cls ?? (u.red ? 'red' : (u.label === 'JETZT!' || /^GRÜN/.test(u.label || '')) ? 'go' : '')}" id="tapb" ${u.locked ? 'disabled' : ''}>${esc(u.btn || (u.red ? 'STOPP' : 'TAP'))}</button>${u.sub ? `<p class="kick center">${esc(u.sub)}</p>` : ''}${u.shake ? '<p class="kick center">oder Handy schütteln</p>' : ''}`; break;
       case 'aim': h = `<p class="lbl" id="lbl">${esc(u.label)}</p><div class="aimz" id="aimz"><canvas id="aimc"></canvas></div><p class="kick center">Wind ${u.wind ? (u.wind[0] > 0 ? '→' : '←') + ' ' + Math.round(Math.hypot(...u.wind)) : ''}${u.foot ? ' · ' + esc(u.foot) : u.hp != null ? ' · Dein Dach: ' + u.hp + ' HP' : ''}</p>`; break;
       case 'abcd': h = `<p class="kick">${esc(u.label)}</p><h2>${esc(u.q)}</h2><div class="list">${u.answers.map((a, i) => `<button class="ans ${u.picked === i ? 'picked' : ''} ${u.reveal === i ? 'right' : ''} ${u.reveal >= 0 && u.reveal !== i ? 'dim' : ''}" data-ans="${i}" ${u.locked ? 'disabled' : ''}><b>${'ABCD'[i]}</b>${esc(a)}</button>`).join('')}</div>`; break;
@@ -95,6 +97,8 @@ const CTRL = {
     on('[data-act="mgready"]', () => this.send('mgready')); on('[data-emote]', el => this.send('emote', { k: el.dataset.emote }));
     on('[data-ans]', el => this.send('ans', { i: +el.dataset.ans })); on('[data-vote]', el => this.send('vote', { id: +el.dataset.vote })); on('[data-deal]', el => this.send('deal', { v: el.dataset.deal }));
     on('[data-secret]', el => { if (!el.classList.contains('off')) this.net.send({ t: 'in', a: 'secret', id: el.dataset.secret }); });
+    if (u.type === 'touch') this.bindTouch(u);
+    if (u.type === 'mic') this.bindMic(u);
     if (u.type === 'list') { let sel = u.sel ?? (u.confirm ? 0 : -1); on('[data-li]', el => { const i = +el.dataset.li; if (u.confirm) { sel = i; R.querySelectorAll('[data-li]').forEach(b => b.classList.toggle('picked', +b.dataset.li === i)); this.net.send({ t: 'in', a: 'preview', i, k: u.k }); } else this.send('pick', { i }); }); on('[data-act="lgo"]', () => this.send('pick', { i: sel })); on('[data-act="lskip"]', () => this.send('pick', { i: -1 })); }
     on('[data-act="text"]', () => { const v = (document.getElementById('tin') || {}).value || ''; if (v.trim()) this.send('text', { v }); });
     if (u.type === 'number' && !u.locked) { let v = ''; on('[data-np]', el => { const n = el.dataset.np; if (n === '⌫') v = v.slice(0, -1); else if (n === 'OK') { if (v) this.send('num', { v: +v }); return; } else if (v.length < 9) v += n; document.getElementById('disp').textContent = v ? (+v).toLocaleString('de-DE') : '0'; }); }
@@ -179,6 +183,52 @@ const CTRL = {
     this.root.querySelectorAll('[data-press]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: b.dataset.press }); b.classList.add('on'); this.vib(10); setTimeout(() => b.classList.remove('on'), 110); }));
     const it = document.getElementById('itemb'); if (it) it.addEventListener('pointerdown', e => { e.preventDefault(); this.net.send({ t: 'in', a: 'btn', b: 'item' }); this.vib([20, 20, 20]); });
     this.update(u);
+  },
+  /* ---------- touchpad: finger = position ---------- */
+  bindTouch(u) {
+    const z = document.getElementById('tpad'), cv = document.getElementById('tpc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    let pos = null, last = 0; const trail = [];
+    const send = (force) => { const t = performance.now(); if (!force && t - last < 50) return; last = t; this.net.send({ t: 'in', a: 'pos', k: this.ui.k, x: pos ? +pos.x.toFixed(3) : -1, y: pos ? +pos.y.toFixed(3) : -1, down: !!pos }); };
+    const set = e => { const b = z.getBoundingClientRect(); pos = { x: clamp((e.clientX - b.left) / b.width, 0, 1), y: clamp((e.clientY - b.top) / b.height, 0, 1) }; trail.push({ ...pos, t: performance.now() }); if (trail.length > 30) trail.shift(); send(); };
+    z.addEventListener('pointerdown', e => { if (u.locked) return; z.setPointerCapture(e.pointerId); set(e); this.vib(10); });
+    z.addEventListener('pointermove', e => { if (pos) set(e); });
+    const up = () => { pos = null; send(true); }; z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+    const draw = () => { if (!document.body.contains(cv)) return; c.clearRect(0, 0, r.width, r.height); const now = performance.now(); c.strokeStyle = 'rgba(28,27,26,.12)'; c.lineWidth = 1; for (let x = 0; x < r.width; x += 30) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, r.height); c.stroke(); } for (let y = 0; y < r.height; y += 30) { c.beginPath(); c.moveTo(0, y); c.lineTo(r.width, y); c.stroke(); }
+      const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.strokeStyle = col; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); trail.filter(p => now - p.t < 400).forEach((p, i) => i ? c.lineTo(p.x * r.width, p.y * r.height) : c.moveTo(p.x * r.width, p.y * r.height)); c.stroke();
+      if (pos) { c.fillStyle = col; c.beginPath(); c.arc(pos.x * r.width, pos.y * r.height, 26, 0, TAU); c.fill(); } if (pos) send(); requestAnimationFrame(draw); };
+    draw();
+  },
+  /* ---------- microphone: loudness + pitch ---------- */
+  async micStart() {
+    if (this.mic) return true;
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const AC = window.AudioContext || window.webkitAudioContext; const ac = this.mac || (this.mac = new AC()); if (ac.state === 'suspended') await ac.resume();
+      const src = ac.createMediaStreamSource(st); const an = ac.createAnalyser(); an.fftSize = 2048; src.connect(an); this.mic = { st, ac, an, buf: new Float32Array(2048) }; return true;
+    } catch (e) { const el = document.getElementById('micst'); if (el) el.textContent = 'Kein Mikro erlaubt. Du kannst stattdessen tippen.'; return false; }
+  },
+  micRead() {
+    const M = this.mic; if (!M) return { lvl: 0, hz: 0 }; M.an.getFloatTimeDomainData(M.buf); const b = M.buf, N = b.length; let rms = 0; for (let i = 0; i < N; i++) rms += b[i] * b[i]; rms = Math.sqrt(rms / N);
+    let hz = 0; if (rms > .01) { const sr = M.ac.sampleRate; const minL = Math.floor(sr / 1000), maxL = Math.floor(sr / 70); let best = 0, bl = -1; for (let L = minL; L <= maxL; L++) { let s = 0; for (let i = 0; i < N - L; i += 2) s += b[i] * b[i + L]; if (s > best) { best = s; bl = L; } } let s0 = 0; for (let i = 0; i < N; i += 2) s0 += b[i] * b[i]; if (bl > 0 && best / s0 > .55) hz = sr / bl; }
+    return { lvl: Math.min(1, rms * 6), hz };
+  },
+  playTone(hz, dur = 1.6) { try { const AC = window.AudioContext || window.webkitAudioContext; const ac = this.mac || (this.mac = new AC()); if (ac.state === 'suspended') ac.resume(); const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35, t + .05); g.gain.setValueAtTime(.35, t + dur - .2); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .05); } catch (e) { } },
+  bindMic(u) {
+    const z = document.getElementById('micz'), cv = document.getElementById('micc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
+    const btn = document.getElementById('micon'); if (btn) btn.onclick = async () => { if (await this.micStart()) { btn.hidden = true; const el = document.getElementById('micst'); if (el) el.textContent = u.sub || ''; } };
+    const tb = document.getElementById('tapb'); if (tb) tb.addEventListener('pointerdown', e => { e.preventDefault(); this.tapLvl = 1; this.net.send({ t: 'in', a: 'tap', k: this.ui.k }); this.vib(10); });
+    if (u.tone && u.toneId !== this._toneId) { this._toneId = u.toneId; this.playTone(u.tone, u.toneDur || 1.6); }
+    if (u.auto && !this.mic) this.micStart().then(ok => { if (ok && btn) btn.hidden = true; });
+    let last = 0; const hist = [];
+    const loop = () => {
+      if (!document.body.contains(cv)) return; const m = this.micRead(); this.tapLvl = Math.max(0, (this.tapLvl || 0) - .05); const lvl = Math.max(m.lvl, this.tapLvl * .7); hist.push({ lvl, hz: m.hz }); if (hist.length > 120) hist.shift();
+      const t = performance.now(); if (t - last > 66 && !u.locked) { last = t; this.net.send({ t: 'in', a: 'mic', k: this.ui.k, lvl: +lvl.toFixed(3), hz: Math.round(m.hz) }); }
+      c.clearRect(0, 0, r.width, r.height); const col = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a';
+      if (u.tone) { const ty = r.height / 2; c.strokeStyle = 'rgba(28,27,26,.35)'; c.setLineDash([6, 6]); c.beginPath(); c.moveTo(0, ty); c.lineTo(r.width, ty); c.stroke(); c.setLineDash([]); G.m(c, 'Zielton', 8, ty - 8, 12, '#6b6862'); c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); let on = false; hist.forEach((h, i) => { const x = i / 120 * r.width; if (!h.hz) { on = false; return; } const cents = 1200 * Math.log2(h.hz / u.tone); const cc = ((cents % 1200) + 1800) % 1200 - 600; const y = ty - clamp(cc, -600, 600) / 600 * (r.height / 2 - 10); on ? c.lineTo(x, y) : c.moveTo(x, y); on = true; }); c.stroke(); }
+      else { c.fillStyle = col; hist.forEach((h, i) => { const x = i / 120 * r.width, hh = h.lvl * r.height; c.fillRect(x, r.height - hh, r.width / 120 + .5, hh); }); }
+      requestAnimationFrame(loop);
+    };
+    loop();
   },
   /* ---------- aim (slingshot) ---------- */
   bindAim(u) {
