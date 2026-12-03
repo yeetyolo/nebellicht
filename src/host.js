@@ -400,7 +400,7 @@ const HOST = {
     if (e === 3) { await this.radio(`Polizeihund Bello ist ${p.name}s größter Fan. Er bringt eine Dose, die er gefunden hat. Gute Hund.`, 3); cans(1); }
   },
   async event(p, cash, cans) {
-    const e = pick(['racc', 'viral', 'pfand', 'taxi', 'influ', 'blackout', 'pigeon', 'weather', 'clean', 'derby', 'rain']); Audio.sfx.radio();
+    const e = pick(['racc', 'viral', 'pfand', 'taxi', 'influ', 'blackout', 'pigeon', 'weather', 'clean', 'derby', 'rain', 'geld', 'geld']); Audio.sfx.radio();
     const o = pick(this.players.filter(q => q !== p)) || p;
     if (e === 'racc') { const v = Math.min(p.dosen, 1); await this.radio(`Waschbär-Überfall! Ein Waschbär mit Sonnenbrille klaut ${p.name} eine Dose und verliert sie bei ${o.name}.`); p.dosen -= v; o.dosen += v; }
     if (e === 'viral') { await this.radio(`${p.name} ist viral! Ein Video, wie ${p.name} an einer Fassade hängt: 2 Millionen Views. +6 Kohle.`); cash(6); }
@@ -414,6 +414,13 @@ const HOST = {
       if (vic) { const vp = this.players[vic.owner]; vic.owner = -1; vic.pts = 0; vic.cov = 0; vic.under = null; this.focus(vic.cx, vic.cz, 2.6); Audio.sfx.bad(); await this.radio(`Die Stadtreinigung „Krähe & Söhne“ schrubbt ${vp.name}s ${vic.name} grau. Wer vorne liegt, fällt auf.`, 3.2); this.recount(); }
       else { await this.radio('Die Stadtreinigung hat heute frei. Sie streikt für mehr Grau.'); } }
     if (e === 'derby') { await this.radio(`Derby-Tag! ${TEAMS[0]} gegen ${TEAMS[1]}. Die Fans sprühen vor Freude: ${p.name} bekommt 2 Dosen aus der Kurve.`, 3); cans(2); }
+    if (e === 'geld' && this.players.length > 1) {
+      await this.radio('Hit-Radio Gewinnspiel: „Von wem hättet ihr am liebsten Geld?“ Alle wählen geheim auf dem Handy. Jede Stimme zieht dem Gewählten 2 Kohle ab.', 3.4);
+      const picks = await Promise.all(this.players.map(q => { const others = this.players.filter(o => o !== q); return this.ask(q, { type: 'target', title: 'Von wem hättest du am liebsten Geld?', options: others.map(o => ({ id: o.id, name: o.name, av: o.av, col: o.col, kohle: o.kohle, clout: o.clout })) }, () => ({ a: 'target', id: (Math.random() < .6 ? others.slice().sort((x, y) => y.kohle - x.kohle)[0] : pick(others)).id }), 25).then(r => ({ q, id: r && r.id })); }));
+      const cnt = new Map(); for (const { q, id } of picks) { const v = this.players.find(o => o.id === id); if (!v || v === q) continue; const take = Math.min(2, v.kohle); v.kohle -= take; q.kohle += take; cnt.set(v, (cnt.get(v) || 0) + 1); vib(v, [200, 60, 200]); }
+      const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1]); Audio.sfx.coin();
+      if (ranked.length) { const [top, n] = ranked[0]; await this.banner('DIE STADT HAT GEWÄHLT', ranked.map(([v, c]) => `${v.name} ${c}×`).join(' · ') + ` · ${top.name} ist offenbar ${n > 1 ? 'sehr ' : ''}beliebt. Bei Dieben.`, 3.6, '#ffd77a'); this.news(`${top.name} wurde ${n}× ausgewählt. Hit-Radio dementiert jede Verantwortung.`); }
+    }
     if (e === 'rain') { CITY.setWeather('regen'); this.weather = 'regen'; await this.radio(`Regen! Frische Farbe läuft. ${p.name}s Hose auch. Ein Trostpflaster: +2 Kohle.`); cash(2); }
     this.news(pick(NEWS));
   },
