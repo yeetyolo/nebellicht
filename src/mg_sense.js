@@ -55,23 +55,23 @@ MG.reg({
 MG.reg({
   id: 'sing', name: 'Ton halten', icon: '🎤', tag: 'Hören · Summen · Treffen', minP: 2, ctrl: 'mic', gest: ['sing'],
   story: 'Die Hit-Radio-Castingshow „Stimmt so“. Die Jury ist ein Stimmgerät aus dem Pfandautomaten. Es ist streng, aber es hört dir wenigstens zu.',
-  howto: 'Erst „Mikro einschalten“ drücken. Dann spielen Tablet und Handy einen Ton. Danach summst oder singst du genau diesen Ton ins Handy, so lange der Balken läuft. Die Oktave ist egal. Drei Töne.',
+  howto: 'Erst „Mikro einschalten“ drücken. Jedes Handy spielt seinen EIGENEN Ton, die anderen summen etwas anderes. Halt dein Handy ans Ohr, merk dir deinen Ton und summ ihn, solange der Balken läuft. Lass dich nicht von den anderen rausbringen! Die Oktave ist egal. Drei Runden.',
   create(players) {
     const ROUNDS = 3, LISTEN = 2.2, SING = 4.2; const TONES = [[196, 'G'], [220, 'A'], [247, 'H'], [262, 'C'], [294, 'D'], [330, 'E']];
     const P = players.map(p => ({ p, round: 0, tot: 0, cur: 0, n: 0, hz: 0, acc: 0, last: [] })); let r = 0, phase = 'pre', pt = 0, tone = null, toneId = 0;
-    const fold = hz => { const c = 1200 * Math.log2(hz / tone[0]); return ((c % 1200) + 1800) % 1200 - 600; };
-    const nextRound = () => { r++; tone = pick(TONES.filter(t => !tone || t[0] !== tone[0])); toneId++; phase = 'listen'; pt = 0; P.forEach(o => { o.cur = 0; o.n = 0; o.hz = 0; o.acc = 0; }); Audio.sfx.ref(tone[0], LISTEN - .3); players.forEach(p => HOST.pushUI(p)); };
+    const fold = (hz, o) => { const c = 1200 * Math.log2(hz / o.tone[0]); return ((c % 1200) + 1800) % 1200 - 600; };
+    const nextRound = () => { r++; const pool = shuffle(TONES.slice()); tone = pool[0]; toneId++; phase = 'listen'; pt = 0; P.forEach((o, i) => { o.tone = pool[i % pool.length]; o.cur = 0; o.n = 0; o.hz = 0; o.acc = 0; }); players.forEach(p => HOST.pushUI(p)); };
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'mic', k: 'sing' + r + phase, kick: `Ton ${Math.max(1, r)} von ${ROUNDS}`, label: phase === 'listen' ? `Hör zu: ein ${tone[1]} …` : phase === 'sing' ? `Jetzt summen! ${tone[1]} halten` : phase === 'post' ? `Treffer: ${Math.round(o.cur)} %` : 'Gleich geht es los', tone: tone ? tone[0] : 0, toneId: phase === 'listen' ? toneId : -1, toneDur: LISTEN - .3, locked: phase !== 'sing', sub: 'Die Oktave ist egal. Hauptsache, der Ton stimmt.' }; },
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'mic', k: 'sing' + r + phase, kick: `Ton ${Math.max(1, r)} von ${ROUNDS}`, label: phase === 'listen' ? `Dein Ton: ${o.tone[1]} – hör genau hin` : phase === 'sing' ? `Jetzt summen! Dein ${o.tone[1]}` : phase === 'post' ? `Treffer: ${Math.round(o.cur)} %` : 'Gleich geht es los', tone: o.tone ? o.tone[0] : 0, toneId: phase === 'listen' ? toneId : -1, toneDur: LISTEN - .3, locked: phase !== 'sing', sub: 'Die Oktave ist egal. Hauptsache, der Ton stimmt.' }; },
       input(p, d) { if (d.a !== 'mic' || phase !== 'sing') return; const o = P.find(o => o.p === p); o.hz = +d.hz || 0; },
-      botTick(p, dt) { const o = P.find(o => o.p === p); if (phase !== 'sing') return; o.bj = o.bj ?? rnd(-.06, .06); o.hz = Math.random() < .12 ? 0 : tone[0] * (1 + o.bj + rnd(-.015, .015)) * (Math.random() < .3 ? 2 : 1); },
+      botTick(p, dt) { const o = P.find(o => o.p === p); if (phase !== 'sing') return; o.bj = o.bj ?? rnd(-.06, .06); o.hz = Math.random() < .12 ? 0 : o.tone[0] * (1 + o.bj + rnd(-.015, .015)) * (Math.random() < .3 ? 2 : 1); },
       start() { nextRound(); },
       update(dt) {
         I.t += dt; pt += dt;
         if (phase === 'listen' && pt > LISTEN) { phase = 'sing'; pt = 0; Audio.sfx.go(); players.forEach(p => { HOST.pushUI(p); vib(p, [60]); }); }
         else if (phase === 'sing') {
-          for (const o of P) { o.n += dt; if (o.hz > 50) { const e = Math.abs(fold(o.hz)); o.acc = clamp(1 - e / 250, 0, 1); o.cur += o.acc * dt; } else o.acc = 0; o.last.push(o.hz > 50 ? fold(o.hz) : null); if (o.last.length > 90) o.last.shift(); }
+          for (const o of P) { o.n += dt; if (o.hz > 50) { const e = Math.abs(fold(o.hz, o)); o.acc = clamp(1 - e / 250, 0, 1); o.cur += o.acc * dt; } else o.acc = 0; o.last.push(o.hz > 50 ? fold(o.hz, o) : null); if (o.last.length > 90) o.last.shift(); }
           if (pt > SING) { phase = 'post'; pt = 0; P.forEach(o => { o.cur = o.cur / SING * 100; o.tot += o.cur; vib(o.p, o.cur > 60 ? [60, 40, 60] : [160]); }); players.forEach(p => HOST.pushUI(p)); Audio.sfx[P.some(o => o.cur > 60) ? 'star' : 'bad'](); }
         } else if (phase === 'post' && pt > 2.6) { if (r >= ROUNDS) I.done = true; else nextRound(); }
       },
@@ -79,7 +79,7 @@ MG.reg({
       scene() { return studio(I, players, p => { const o = P.find(o => o.p === p); return phase === 'sing' ? (o.acc > .5 ? 'cheer' : 'phone') : phase === 'post' ? (o.cur > 60 ? 'cheer' : 'sad') : 'idle'; }, { screen: phase === 'sing' ? [.35, .3, .2] : [.2, .2, .24] }); },
       hud(c) {
         MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${Math.round(o.tot)} P` + (phase === 'sing' ? ` · ${Math.round(o.acc * 100)} %` : ''); });
-        const big = phase === 'listen' ? `HÖRT ZU: ${tone[1]}` : phase === 'sing' ? `SUMMEN! ${tone[1]} HALTEN` : phase === 'post' ? 'AUSWERTUNG' : '';
+        const big = phase === 'listen' ? 'JEDER HÖRT SEINEN EIGENEN TON' : phase === 'sing' ? 'SUMMEN! JEDER SEINEN TON' : phase === 'post' ? 'AUSWERTUNG' : '';
         G.text(c, big, LW / 2, 170, 54, '#1c1b1a', 'center', 'rgba(255,253,248,.9)');
         if (phase === 'sing') { const w = 900, x0 = LW / 2 - w / 2; G.panel(c, x0 - 6, 210, w + 12, 18, 3); c.fillStyle = '#1c1b1a'; c.fillRect(x0, 214, w * clamp(pt / SING, 0, 1), 10); }
         // pitch lanes
@@ -233,9 +233,9 @@ MG.reg({
 
 /* ---------- Stadttaube (top-down; tilt = turn left/right relative to your bird + climb/dive) ---------- */
 MG.reg({
-  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Handy kippen · Hoch für Ringe, tief für Krümel', minP: 2, ctrl: 'tilt', gest: ['fly'],
+  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Kippen = Richtung · HOCH halten = steigen', minP: 2, ctrl: 'tilt', gest: ['fly'],
   story: 'Ihr seid Stadttauben über dem Hitplatz. Oben schweben die Ringe der Hit-Taubenliga, unten liegen Pommes und Krümel. Und irgendwo kreist eine Möwe.',
-  howto: 'Halt das Handy flach wie ein Tablett. Links/rechts kippen = deine Taube dreht sich (egal, wo du am Tisch sitzt). Nach hinten kippen = steigen, nach vorne = sinken. Ringe gibt es nur hoch oben (Taube groß, Schatten weit weg), Krümel nur ganz unten. Gold zählt 3. Die Möwe klaut dir Punkte.',
+  howto: 'Halt das Handy flach wie ein Tablett und kipp es in die Richtung, in die deine Taube fliegen soll (von deinem Platz am Tisch aus gesehen). HOCH gedrückt halten = steigen, loslassen = sinken. Ringe gibt es nur hoch oben (Taube groß), Krümel nur unten am Boden. Gold zählt 3. Die Möwe klaut dir Punkte. Ohne Sensor: Finger auf das Feld und ziehen.',
   create(players) {
     const DUR = 50, W = 1800, D = 1000; const n = players.length;
     const P = players.map((p, i) => { const a = i / n * TAU; return { p, i, x: Math.cos(a) * 300, z: Math.sin(a) * 200, h: Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2, alt: .5, va: 0, pts: 0, gold: 0, stun: 0, flap: rnd(TAU), turn: 0 }; });
@@ -246,20 +246,21 @@ MG.reg({
     let el = 0;
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'tilt', k: 'pg' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '💫 Die Möwe!' : `${o.pts} Punkte · ${o.alt > .7 ? 'HOCH' : o.alt < .3 ? 'TIEF' : 'mittel'}`, hint: '⟲ ⟳ drehen · hinten = hoch · vorne = tief' }; },
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'tilt', k: 'pg' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '💫 Die Möwe!' : `${o.pts} Punkte`, hint: 'Kippen = Richtung', btnA: '▲ HOCH' }; },
       input() { },
       botTick(p, dt) {
         const o = P.find(o => o.p === p); if (!o.goal || !items.includes(o.goal)) o.goal = items.slice().sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[irnd(0, 2)];
-        const g = o.goal; const want = Math.atan2(g.x - o.x, g.z - o.z); const da = ((want - o.h + Math.PI * 3) % TAU) - Math.PI; const ta = g.k === 'ring' ? .9 : .1;
-        p.ax = { x: clamp(-da * 2, -1, 1), y: clamp((ta - o.alt) * 3, -1, 1), f: 0, b: 0 };
+        const g = o.goal; const dx = g.x - o.x, dz = g.z - o.z, d = Math.hypot(dx, dz) || 1; const ta = g.k === 'ring' ? .9 : .1;
+        p.ax = { x: dx / d, y: dz / d, f: o.alt < ta ? 1 : 0, b: 0 };
       },
       update(dt) {
         I.t += dt; el += dt;
         for (const o of P) {
           o.flap += dt * (o.va > .05 ? 26 : 10); const ax = o.p.ax || { x: 0, y: 0 };
-          if (o.stun > 0) { o.stun -= dt; o.turn = 4; if (o.stun <= 0) HOST.pushUI(o.p); } else o.turn = lerp(o.turn, -clamp(ax.x, -1, 1) * 2.8, Math.min(1, dt * 8));
-          o.h += o.turn * dt; o.va = lerp(o.va, o.stun > 0 ? -.6 : clamp(ax.y, -1, 1) * .9, Math.min(1, dt * 5)); o.alt = clamp(o.alt + o.va * dt, 0, 1);
-          const sp = 330 + (1 - o.alt) * 60; o.x = wrap(o.x + Math.sin(o.h) * sp * dt, W); o.z = wrap(o.z + Math.cos(o.h) * sp * dt, D);
+          const mag = Math.min(1, Math.hypot(ax.x || 0, ax.y || 0));
+          if (o.stun > 0) { o.stun -= dt; o.h += 6 * dt; if (o.stun <= 0) HOST.pushUI(o.p); } else if (mag > .15) { const want = Math.atan2(ax.x, ax.y); const da = ((want - o.h + Math.PI * 3) % TAU) - Math.PI; o.h += clamp(da, -4.5 * dt, 4.5 * dt); }
+          o.va = lerp(o.va, o.stun > 0 ? -.6 : ax.f ? 1 : -.75, Math.min(1, dt * 6)); o.alt = clamp(o.alt + o.va * dt, 0, 1);
+          const sp = 240 + mag * 200; o.x = wrap(o.x + Math.sin(o.h) * sp * dt, W); o.z = wrap(o.z + Math.cos(o.h) * sp * dt, D);
           for (let k = items.length - 1; k >= 0; k--) { const it = items[k]; const ok = it.k === 'ring' ? o.alt > .7 : o.alt < .3; if (ok && Math.hypot(it.x - o.x, it.z - o.z) < (it.k === 'ring' ? 62 : 46)) { const v = it.gold ? 3 : 1; o.pts += v; if (it.gold) o.gold++; items.splice(k, 1); spawn(it.k); Audio.sfx[it.gold ? 'star' : it.k === 'ring' ? 'ding' : 'coin'](); if (!o.p.bot) vib(o.p, it.gold ? [40, 30, 80] : [25]); HOST.pushUI(o.p); } }
         }
         for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = P[a], B = P[b]; if (Math.abs(A.alt - B.alt) > .25) continue; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 50 && d > .01) { const k = (50 - d) / 2; A.x -= dx / d * k; A.z -= dz / d * k; B.x += dx / d * k; B.z += dz / d * k; } }

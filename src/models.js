@@ -213,7 +213,7 @@ const PROPS = {
   },
   car(type, x, z, ry, o = {}) {
     const M = this.M; const m = M4.trs(new Float32Array(16), x, o.y || 0, z, ry, o.rx || 0, o.rz || 0, o.s || 1);
-    const tint = o.tint ?? .9; const anc = o.anchor; R3.draw(M.car[type % 3], m, { tint: [tint, tint, tint, 1], anchor: anc, bend: o.bend });
+    const tint = o.tint ?? .9; const anc = o.anchor; R3.draw(M.car[type % 3], m, { tint: Array.isArray(tint) ? [tint[0], tint[1], tint[2], 1] : [tint, tint, tint, 1], anchor: anc, bend: o.bend });
     if (o.taxi) R3.draw(M.taxiSign, m, { anchor: anc, emis: [.5, .4, .1] });
     if (o.police) R3.draw(M.siren, m, { anchor: anc, emis: Math.sin(performance.now() / 90) > 0 ? [.1, .3, 1] : [1, .1, .2] });
     if (o.lights !== false) { R3.draw(M.carGlow, m, { anchor: anc }); R3.draw(M.carTail, m, { anchor: anc }); }

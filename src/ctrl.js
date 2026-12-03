@@ -5,6 +5,7 @@ const CTRL = {
     document.body.classList.add('phone'); this.root = document.getElementById('phone'); this.root.hidden = false;
     const saved = store.get('myav', null); this.av = saved ? AV.sanitize(saved) : AV.sanitize(AV.random());
     document.addEventListener('pointerdown', () => { this.askMotion(); Audio.init(); }, { once: false, passive: true });
+    let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const u = this.ui; if (u && ['pad', 'point', 'tilt', 'touch', 'aim'].includes(u.type)) this.render(null); }, 250); });
     this.glReady = this.initGL();
     if (!code) { this.showJoin(); return; }
     this.connect(code);
@@ -47,7 +48,8 @@ const CTRL = {
     if (u.type === 'tap' && u.shake && M.mag > 14 && t - (this.lastShake || 0) > 160 && !u.locked) { this.lastShake = t; this.send('shake'); this.flashBtn(); }
   },
   /* ---------- continuous axis ---------- */
-  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; if (u.mode === 'drive' && this.steer() === 'tilt') { this.ax.x = this.tiltVal(); const w = document.getElementById('wheel'); if (w) w.style.transform = `rotate(${this.ax.x * 90}deg)`; } this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
+  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; if (u.mode === 'drive' && this.steer() === 'tilt') { this.ax.x = this.tiltVal(); const w = document.getElementById('wheel'); if (w) w.style.transform = `rotate(${this.ax.x * 90}deg)`; }
+    else if (this.steer() === 'tilt') { const M = this.mot; if (M.tt && performance.now() - M.tt < 600) { if (!this.padZero) this.padZero = { b: M.tb, g: M.tg }; let x = clamp((M.tg - this.padZero.g) / 25, -1, 1), y = clamp((M.tb - this.padZero.b) / 22, -1, 1); if (store.get('steerflip', false)) y = -y; if (Math.hypot(x, y) < .12) { x = 0; y = 0; } this.ax.x = x; this.ax.y = y; const w = document.getElementById('wheel'); if (w) w.style.transform = `translate(${x * 40}px,${y * 40}px)`; } } this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
   /* ---------- status bar ---------- */
   bar() {
     const m = this.me; const tm = new Date(); const clock = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0'); const col = m ? pRGBs(m.col) : '#fff';
@@ -182,17 +184,30 @@ const CTRL = {
     loop();
   },
   /* ---------- AR: look at the tablet through the camera, see things only your phone shows ---------- */
-  arHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray camz arz" id="arz"><video id="arv" playsinline muted autoplay></video><canvas id="arc"></canvas><div class="hint" id="arhint">Kamera auf das Tablet richten</div></div><p class="kick center" id="arsub">${esc(u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen')}</p>`; },
+  arHtml(u) { const touch = store.get('armode', 'cam') === 'touch'; return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ${touch ? '' : 'camz'} arz" id="arz">${touch ? '' : '<video id="arv" playsinline muted autoplay></video>'}<canvas id="arc"></canvas><div class="hint" id="arhint">${touch ? 'Finger auf die Karte: zielen · loslassen: einsammeln' : 'Kamera auf das Tablet richten'}</div>${touch ? '' : '<button class="bigbtn" id="arstart" hidden style="position:absolute;left:10%;right:10%;top:40%;z-index:3">📷 Kamera starten</button>'}</div><div class="steersw"><button data-arm="cam" class="${touch ? '' : 'on'}">📷 KAMERA</button><button data-arm="touch" class="${touch ? 'on' : ''}">✋ OHNE KAMERA</button></div><p class="kick center" id="arsub">${esc(touch ? 'Ohne Kamera siehst du die Geister auf einer Karte vom Tablet.' : (u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen'))}</p>`; },
   bindAR(u) {
     const z = document.getElementById('arz'), cv = document.getElementById('arc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
-    const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: true }; this.arItems = u.items || [];
-    CAMT.start(document.getElementById('arv')).then(ok => { if (!ok) { const h = document.getElementById('arhint'); if (h) h.textContent = 'Kamera nicht erlaubt. Bitte im Browser erlauben und neu laden.'; } });
-    z.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    const touch = store.get('armode', 'cam') === 'touch'; const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: !touch }; this.arItems = u.items || [];
+    this.root.querySelectorAll('[data-arm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); store.set('armode', b.dataset.arm); CAMT.stop(); this.render(null); }));
+    const box = () => { const w = r.width, h = r.height; const sw = Math.min(w - 16, (h - 16) * 16 / 9), sh = sw * 9 / 16; return { ox: (w - sw) / 2, oy: (h - sh) / 2, sw, sh }; };
+    if (!touch) {
+      const sb = document.getElementById('arstart'); const go = () => CAMT.start(document.getElementById('arv')).then(ok => { const h = document.getElementById('arhint'); if (ok) { sb.hidden = true; if (h) h.textContent = 'Kamera auf das Tablet richten'; } else { sb.hidden = false; if (h) h.textContent = 'Kamera blockiert? Erlauben oder ✋ OHNE KAMERA'; } });
+      go(); setTimeout(() => { const v = document.getElementById('arv'); if (v && (!v.videoWidth || v.paused)) sb.hidden = false; }, 2500); sb.addEventListener('click', e => { e.stopPropagation(); go(); });
+      z.addEventListener('pointerdown', e => { if (e.target.id === 'arstart') return; e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    } else {
+      const set = e => { const b = z.getBoundingClientRect(), B = box(); P.sx = clamp((e.clientX - b.left - B.ox) / B.sw, 0, 1); P.sy = clamp((e.clientY - b.top - B.oy) / B.sh, 0, 1); P.on = true; P.lastSend = 0; };
+      z.addEventListener('pointerdown', e => { e.preventDefault(); z.setPointerCapture(e.pointerId); set(e); });
+      z.addEventListener('pointermove', e => { if (P.on) set(e); });
+      z.addEventListener('pointerup', e => { if (!P.on) return; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: true, m: 'touch', src: 'touch' }); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k }); P.flash = performance.now(); this.vib(15); setTimeout(() => { P.on = false; }, 60); });
+    }
     const loop = () => {
-      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); const T = CAMT.track();
-      if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false;
-      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: 'cam', src: 'cam' }); }
-      c.clearRect(0, 0, r.width, r.height); CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true); if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
+      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now();
+      if (!touch) { const T = CAMT.track(); if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false; }
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: touch ? 'touch' : 'cam', src: touch ? 'touch' : 'cam' }); }
+      c.clearRect(0, 0, r.width, r.height);
+      if (!touch) CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true);
+      else { const B = box(); c.fillStyle = '#e9e5dc'; c.fillRect(B.ox, B.oy, B.sw, B.sh); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.strokeRect(B.ox, B.oy, B.sw, B.sh); c.font = `${B.sw * .05}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const it of this.arItems || []) c.fillText(it.e || '✨', B.ox + it.x * B.sw, B.oy + it.y * B.sh); if (P.on) { c.strokeStyle = this.me ? pRGBs(this.me.col, 45) : '#1c1b1a'; c.lineWidth = 3; c.beginPath(); c.arc(B.ox + P.sx * B.sw, B.oy + P.sy * B.sh, 18, 0, TAU); c.stroke(); } }
+      if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
       requestAnimationFrame(loop);
     };
     loop();
@@ -218,23 +233,23 @@ const CTRL = {
     const span = (a, b) => Math.hypot(a, b); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)], err: +(err / n).toFixed(3) });
   },
   /* ---------- tilt: phone as a flight stick (pitch + roll), neutral pose = how you hold it at the start ---------- */
-  tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ HOCH/RUNTER TAUSCHEN</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
+  tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ VOR/ZURÜCK TAUSCHEN</button><button data-tl="seat">${['▼', '▶', '▲', '◀'][store.get('seat', 0)]} PLATZ</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
   bindTilt(u) {
     const z = document.getElementById('tlz'), cv = document.getElementById('tlc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
     const M = this.mot; this.askMotion(true); const T = this.tl = { zero: null, touch: null, x: 0, y: 0, last: 0 };
-    this.root.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.tl === 'zero') { T.zero = null; this.vib([20, 30, 20]); } else { store.set('tiltflip', !store.get('tiltflip', false)); b.classList.toggle('on'); this.vib(10); } }));
+    this.root.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.tl === 'seat') { const ns = (store.get('seat', 0) + 1) % 4; store.set('seat', ns); this.net.send({ t: 'in', a: 'seat', seat: ns }); b.textContent = ['▼', '▶', '▲', '◀'][ns] + ' PLATZ'; this.vib(10); return; } if (b.dataset.tl === 'zero') { T.zero = null; this.vib([20, 30, 20]); } else { store.set('tiltflip', !store.get('tiltflip', false)); b.classList.toggle('on'); this.vib(10); } }));
     const A = document.getElementById('tlA'); if (A) { A.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; T.f = 1; A.classList.add('on'); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k }); this.vib(10); }); const up = () => { T.f = 0; A.classList.remove('on'); }; A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); }
-    const set = e => { const b = z.getBoundingClientRect(); T.touch = { x: clamp(((e.clientX - b.left) / b.width - .5) * 2.4, -1, 1), y: clamp(-((e.clientY - b.top) / b.height - .5) * 2.4, -1, 1) }; };
+    const set = e => { const b = z.getBoundingClientRect(); T.touch = { x: clamp(((e.clientX - b.left) / b.width - .5) * 2.4, -1, 1), y: clamp(((e.clientY - b.top) / b.height - .5) * 2.4, -1, 1) }; };
     z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (T.touch) set(e); }); const u2 = () => { T.touch = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
     const loop = () => {
       if (!document.body.contains(cv) || this.tl !== T) return; const now = performance.now(); let x = 0, y = 0;
       if (T.touch) { x = T.touch.x; y = T.touch.y; }
-      else if (M.tt && now - M.tt < 500) { if (!T.zero) T.zero = { b: M.tb, g: M.tg }; const db = M.tb - T.zero.b, dg = M.tg - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? 1 : -1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
+      else if (M.tt && now - M.tt < 500) { if (!T.zero) T.zero = { b: M.tb, g: M.tg }; const db = M.tb - T.zero.b, dg = M.tg - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? -1 : 1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
       T.x = lerp(T.x, x, .5); T.y = lerp(T.y, y, .5);
       if (now - T.last > 40) { T.last = now; this.net.send({ t: 'ax', x: +T.x.toFixed(3), y: +T.y.toFixed(3), f: T.f ? 1 : 0, b: 0 }); }
       const w = r.width, h = r.height, R = Math.min(w, h) * .42; c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(28,27,26,.4)'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, h / 2, R, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(w / 2 - R, h / 2); c.lineTo(w / 2 + R, h / 2); c.moveTo(w / 2, h / 2 - R); c.lineTo(w / 2, h / 2 + R); c.stroke();
-      G.t(c, '▲ hoch', w / 2, h / 2 - R - 8, 12, '#6b6862', 'center'); G.t(c, '▼ runter', w / 2, h / 2 + R + 16, 12, '#6b6862', 'center');
-      c.fillStyle = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.beginPath(); c.arc(w / 2 + T.x * R, h / 2 - T.y * R, 18, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.stroke();
+      G.t(c, '▲ von dir weg', w / 2, h / 2 - R - 8, 12, '#6b6862', 'center'); G.t(c, '▼ zu dir', w / 2, h / 2 + R + 16, 12, '#6b6862', 'center');
+      c.fillStyle = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.beginPath(); c.arc(w / 2 + T.x * R, h / 2 + T.y * R, 18, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.stroke();
       requestAnimationFrame(loop);
     };
     loop();
@@ -271,20 +286,20 @@ const CTRL = {
     const D = this.dice; if (!D || !D.b) return; const b = D.b; let left = dt; while (left > 0) { const h = Math.min(1 / 120, left); const hit = DICE.step(b, h); if (hit > 3 && D.thrown) { this.vib(Math.min(30, hit * 2)); if (performance.now() - (this._clk || 0) > 60) { this._clk = performance.now(); Audio.sfx.dice(); } } left -= h; }
     if (D.thrown && b.settled && !D.sent) { const f = DICE.topFace(b.q); if (f.d < .8) { DICE.kick(b, [0, 4, 0], [rnd(-6, 6), 0, rnd(-6, 6)]); return; } D.sent = true; D.v = f.v; const shown = this.ui && this.ui.anchor ? Math.ceil(f.v / 10 * 3) : f.v; const dv = document.getElementById('dval'); if (dv) dv.textContent = shown; const hh = document.getElementById('dhint'); if (hh) hh.textContent = 'Läuft …'; this.vib([40, 40, 80]); setTimeout(() => this.send('roll', { v: f.v }), 500); }
     // render
-    const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.28, size: 5.2, dist: 60 });
+    const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.28, size: 5.2, dist: 60, keep: true });
     R3.draw(this.tray, null, {}); R3.draw(DICE.mesh, Q.mat(b.q, b.p, b.s), { tint: [1, 1, 1, 1] });
     R3.frame({ cam, lights: [{ x: 0, y: 6, z: 2, r: 14, c: AV.rgb(this.me ? this.me.col : 0), i: .7 }], sky: [.7, .7, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.4, -1, -.5], bg: [.9, .88, .84], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 8, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 1 });
   },
   /* ---------- pads ---------- */
   padHtml(u) {
-    const drive = u.mode === 'drive'; const tilt = drive && this.steer() === 'tilt';
+    const drive = u.mode === 'drive'; const tilt = this.steer() === 'tilt';
     let right = '';
     if (drive) right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<div class="pedals"><button class="pbtn pedal brk" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button><button class="pbtn pedal gas" data-hold="f">${esc(u.btnA || 'GAS')}</button></div>`;
     else if (u.mode === 'shoot') right = `<button class="pbtn pedal gas" data-hold="f" style="width:min(36vw,150px);height:min(36vw,150px)">${esc(u.btnA || 'FEUER')}<small>GEDRÜCKT HALTEN</small></button>`;
     else if (u.mode === 'brawl') right = `<div class="face"><button class="pbtn fA" data-press="A">A<small>${esc(u.btnA || 'SCHLAG')}</small></button><button class="pbtn alt fB" data-press="B">B<small>${esc(u.btnB || 'SPRUNG')}</small></button></div>`;
     else right = `<div class="face"><button class="pbtn fA big" data-press="X">${esc(u.btnA || '!')}</button></div>`;
     const left = tilt ? `<div class="zl">HANDY NEIGEN</div><div class="wheel" id="wheel"><i></i></div>` : `<div class="zl">${drive ? 'LENKEN' : 'LAUFEN'}</div><div class="base"></div><div class="knob" id="knob"></div>`;
-    const sw = drive ? `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}</div>` : '';
+    const sw = `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}${drive ? '' : `<button data-steer="seat" title="Sitzplatz">${['▼', '▶', '▲', '◀'][store.get('seat', 0)]} PLATZ</button>`}</div>`;
     return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick">${left}${sw}</div><div class="btns">${right}</div></div><p class="kick center">${tilt ? 'Handy wie ein Lenkrad drehen. Falsche Richtung? ⇄ antippen.' : 'Am besten quer halten wie ein Gamepad'}</p>`;
   },
   steer() { return store.get('steer', 'stick'); },
@@ -300,7 +315,7 @@ const CTRL = {
   bindPad(u) {
     this.root.querySelector('.pad').addEventListener('pointerdown', () => this.padLandscape(), { once: true });
     const z = document.getElementById('stick'), kn = document.getElementById('knob'); let id = null, cx = 0, cy = 0;
-    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else { store.set('steer', v); if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
+    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else if (v === 'seat') { const ns = (store.get('seat', 0) + 1) % 4; store.set('seat', ns); this.net.send({ t: 'in', a: 'seat', seat: ns }); } else { store.set('steer', v); this.padZero = null; if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
     this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('pointerdown', e => e.stopPropagation()));
     if (kn) {
       const set = (x, y) => { const R = 60; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } kn.style.left = `calc(50% + ${dx}px)`; kn.style.top = `calc(50% + ${dy}px)`; this.ax.x = dx / R; this.ax.y = u.mode === 'drive' ? 0 : dy / R; };
@@ -375,7 +390,7 @@ const CTRL = {
     const dt = Math.min(.05, (ts - this.last) / 1000); this.last = ts;
     try {
       if (this.dice && this.dice.b && this.gl) this.stepDice(dt);
-      else if (this.preview && this.gl) { const cam = R3.orthoCam({ target: [0, 30, 0], yaw: 0, pitch: .18, size: 54, dist: 400 }); const t = ts / 1000; R3.draw(PROPS.M.glowDisc, M4.trs(new Float32Array(16), 0, .2, 0, 0, 0, 0, 30), { tint: [.3, .3, .32, 1] }); AV.draw(this.av, 0, 0, 0, 1, { t, ry: Math.sin(t * .6) * .9, mood: (this.ui && this.ui.ready) ? 'dance' : 'idle', col: this.me ? this.me.col : 0 }); R3.frame({ cam, lights: [{ x: 0, y: 60, z: 40, r: 140, c: this.me ? AV.rgb(this.me.col) : [1, 1, 1], i: .9 }], sky: [.72, .71, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.5, -.7, -.6], bg: [.93, .91, .87], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 80, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 4 }); }
+      else if (this.preview && this.gl) { const cam = R3.orthoCam({ keep: true, target: [0, 30, 0], yaw: 0, pitch: .18, size: 54, dist: 400 }); const t = ts / 1000; R3.draw(PROPS.M.glowDisc, M4.trs(new Float32Array(16), 0, .2, 0, 0, 0, 0, 30), { tint: [.3, .3, .32, 1] }); AV.draw(this.av, 0, 0, 0, 1, { t, ry: Math.sin(t * .6) * .9, mood: (this.ui && this.ui.ready) ? 'dance' : 'idle', col: this.me ? this.me.col : 0 }); R3.frame({ cam, lights: [{ x: 0, y: 60, z: 40, r: 140, c: this.me ? AV.rgb(this.me.col) : [1, 1, 1], i: .9 }], sky: [.72, .71, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.5, -.7, -.6], bg: [.93, .91, .87], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 80, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 4 }); }
       if (this.gestOn) { this.gestT += dt; const g = document.getElementById('gest'); if (g) { const c = g.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 340, 340); GES.draw(c, (this.ui.gest && this.ui.gest[0]) || this.ui.ctrl, this.gestT, 170, 175, .95, 'phone'); } }
     } catch (e) { console.error(e); }
     requestAnimationFrame(t => this.frame(t));

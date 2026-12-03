@@ -160,7 +160,8 @@ pre.report{white-space:pre-wrap;font-family:var(--fm);font-size:12px;line-height
 .pedals{display:flex;gap:12px;align-items:flex-end}
 .face{position:relative;width:min(44vw,260px);aspect-ratio:1}.face .pbtn{position:absolute;width:41%;min-width:0}.face .fA{right:0;top:29.5%}.face .fB{left:29.5%;bottom:0}.face .fA.big{width:76%;top:12%;right:12%}
 @media (orientation:portrait){.pad{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto;padding:10px;gap:8px}.btns{flex-direction:column;justify-content:center;padding:0}.pbtn.pedal{width:min(20vw,80px)}.pbtn.pedal{height:128px}.pbtn.pedal.gas{height:150px}.pbtn.pedal.brk{height:100px}}
-@media (orientation:landscape){.pad{min-height:70vh;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@media (orientation:landscape){.pad{min-height:0;height:calc(100dvh - 120px);max-height:calc(100dvh - 120px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.face{width:min(44vw,260px,calc(100dvh - 150px))}.zone .base{transform:scale(.85)}}
+@media (orientation:landscape) and (max-height:430px){body.phone .lbl{margin:2px 0;font-size:18px}.pad+.kick{display:none}}
 .tapbtn{width:min(82vw,360px);aspect-ratio:1;border-radius:50%;margin:0 auto;font-size:56px;box-shadow:0 10px 0 #77736a;touch-action:none}
 .tapbtn.on{transform:translateY(8px);box-shadow:0 2px 0 #77736a}
 .tapbtn.red{background:#3a1216;color:#ff8a92;box-shadow:0 10px 0 #1a0608}.tapbtn.go{background:var(--ok);box-shadow:0 10px 0 #3a8a4a}.tapbtn.yel{background:#ffd56a;color:#3a2a00;box-shadow:0 10px 0 #a07a10}
@@ -2566,7 +2567,7 @@ var qrcode = function() {
 }));
 </script>
 <script>// ---- core.js ----
-const BUILD = 'mx7vqiuf';
+const BUILD = 'mx7ybqqe';
 'use strict';
 /* ============ NEBELLICHT – core utilities ============ */
 const TAU = Math.PI * 2;
@@ -3270,10 +3271,11 @@ void main(){
     if (pr.u.uLightVP) gl.uniformMatrix4fv(pr.u.uLightVP, false, sc._lvp || ID);
   }
   // camera helpers
+  // scenes are laid out for 16:9; narrower screens (iPad 4:3) zoom out instead of cutting off the sides (o.keep = exact size)
   function orthoCam(o) { // {target:[x,y,z], yaw, pitch, size(half-height), dist}
     const t = o.target, d = o.dist || 3000, yaw = o.yaw ?? .785, pitch = o.pitch ?? .615;
     const e = [t[0] + Math.sin(yaw) * Math.cos(pitch) * d, t[1] + Math.sin(pitch) * d, t[2] + Math.cos(yaw) * Math.cos(pitch) * d];
-    const aspect = R3.cw / R3.ch; const hh = o.size, hw = hh * aspect; const v = M4.lookAt(e, t, [0, 1, 0]); const p = M4.ortho(-hw, hw, -hh, hh, 10, d * 2);
+    const aspect = R3.cw / R3.ch; const hh = o.keep ? o.size : Math.max(o.size, o.size * (16 / 9) / aspect), hw = hh * aspect; const v = M4.lookAt(e, t, [0, 1, 0]); const p = M4.ortho(-hw, hw, -hh, hh, 10, d * 2);
     return { mode: 'ortho', vp: M4.mul(p, v), eye: e, near: 10, far: d * 2, size: hh, t, yaw, pitch };
   }
   // perspective camera (chase cams). Uses the same matrix path as 'ortho'.
@@ -3708,7 +3710,7 @@ const PROPS = {
   },
   car(type, x, z, ry, o = {}) {
     const M = this.M; const m = M4.trs(new Float32Array(16), x, o.y || 0, z, ry, o.rx || 0, o.rz || 0, o.s || 1);
-    const tint = o.tint ?? .9; const anc = o.anchor; R3.draw(M.car[type % 3], m, { tint: [tint, tint, tint, 1], anchor: anc, bend: o.bend });
+    const tint = o.tint ?? .9; const anc = o.anchor; R3.draw(M.car[type % 3], m, { tint: Array.isArray(tint) ? [tint[0], tint[1], tint[2], 1] : [tint, tint, tint, 1], anchor: anc, bend: o.bend });
     if (o.taxi) R3.draw(M.taxiSign, m, { anchor: anc, emis: [.5, .4, .1] });
     if (o.police) R3.draw(M.siren, m, { anchor: anc, emis: Math.sin(performance.now() / 90) > 0 ? [.1, .3, 1] : [1, .1, .2] });
     if (o.lights !== false) { R3.draw(M.carGlow, m, { anchor: anc }); R3.draw(M.carTail, m, { anchor: anc }); }
@@ -5415,23 +5417,23 @@ MG.reg({
 MG.reg({
   id: 'sing', name: 'Ton halten', icon: '🎤', tag: 'Hören · Summen · Treffen', minP: 2, ctrl: 'mic', gest: ['sing'],
   story: 'Die Hit-Radio-Castingshow „Stimmt so“. Die Jury ist ein Stimmgerät aus dem Pfandautomaten. Es ist streng, aber es hört dir wenigstens zu.',
-  howto: 'Erst „Mikro einschalten“ drücken. Dann spielen Tablet und Handy einen Ton. Danach summst oder singst du genau diesen Ton ins Handy, so lange der Balken läuft. Die Oktave ist egal. Drei Töne.',
+  howto: 'Erst „Mikro einschalten“ drücken. Jedes Handy spielt seinen EIGENEN Ton, die anderen summen etwas anderes. Halt dein Handy ans Ohr, merk dir deinen Ton und summ ihn, solange der Balken läuft. Lass dich nicht von den anderen rausbringen! Die Oktave ist egal. Drei Runden.',
   create(players) {
     const ROUNDS = 3, LISTEN = 2.2, SING = 4.2; const TONES = [[196, 'G'], [220, 'A'], [247, 'H'], [262, 'C'], [294, 'D'], [330, 'E']];
     const P = players.map(p => ({ p, round: 0, tot: 0, cur: 0, n: 0, hz: 0, acc: 0, last: [] })); let r = 0, phase = 'pre', pt = 0, tone = null, toneId = 0;
-    const fold = hz => { const c = 1200 * Math.log2(hz / tone[0]); return ((c % 1200) + 1800) % 1200 - 600; };
-    const nextRound = () => { r++; tone = pick(TONES.filter(t => !tone || t[0] !== tone[0])); toneId++; phase = 'listen'; pt = 0; P.forEach(o => { o.cur = 0; o.n = 0; o.hz = 0; o.acc = 0; }); Audio.sfx.ref(tone[0], LISTEN - .3); players.forEach(p => HOST.pushUI(p)); };
+    const fold = (hz, o) => { const c = 1200 * Math.log2(hz / o.tone[0]); return ((c % 1200) + 1800) % 1200 - 600; };
+    const nextRound = () => { r++; const pool = shuffle(TONES.slice()); tone = pool[0]; toneId++; phase = 'listen'; pt = 0; P.forEach((o, i) => { o.tone = pool[i % pool.length]; o.cur = 0; o.n = 0; o.hz = 0; o.acc = 0; }); players.forEach(p => HOST.pushUI(p)); };
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'mic', k: 'sing' + r + phase, kick: `Ton ${Math.max(1, r)} von ${ROUNDS}`, label: phase === 'listen' ? `Hör zu: ein ${tone[1]} …` : phase === 'sing' ? `Jetzt summen! ${tone[1]} halten` : phase === 'post' ? `Treffer: ${Math.round(o.cur)} %` : 'Gleich geht es los', tone: tone ? tone[0] : 0, toneId: phase === 'listen' ? toneId : -1, toneDur: LISTEN - .3, locked: phase !== 'sing', sub: 'Die Oktave ist egal. Hauptsache, der Ton stimmt.' }; },
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'mic', k: 'sing' + r + phase, kick: `Ton ${Math.max(1, r)} von ${ROUNDS}`, label: phase === 'listen' ? `Dein Ton: ${o.tone[1]} – hör genau hin` : phase === 'sing' ? `Jetzt summen! Dein ${o.tone[1]}` : phase === 'post' ? `Treffer: ${Math.round(o.cur)} %` : 'Gleich geht es los', tone: o.tone ? o.tone[0] : 0, toneId: phase === 'listen' ? toneId : -1, toneDur: LISTEN - .3, locked: phase !== 'sing', sub: 'Die Oktave ist egal. Hauptsache, der Ton stimmt.' }; },
       input(p, d) { if (d.a !== 'mic' || phase !== 'sing') return; const o = P.find(o => o.p === p); o.hz = +d.hz || 0; },
-      botTick(p, dt) { const o = P.find(o => o.p === p); if (phase !== 'sing') return; o.bj = o.bj ?? rnd(-.06, .06); o.hz = Math.random() < .12 ? 0 : tone[0] * (1 + o.bj + rnd(-.015, .015)) * (Math.random() < .3 ? 2 : 1); },
+      botTick(p, dt) { const o = P.find(o => o.p === p); if (phase !== 'sing') return; o.bj = o.bj ?? rnd(-.06, .06); o.hz = Math.random() < .12 ? 0 : o.tone[0] * (1 + o.bj + rnd(-.015, .015)) * (Math.random() < .3 ? 2 : 1); },
       start() { nextRound(); },
       update(dt) {
         I.t += dt; pt += dt;
         if (phase === 'listen' && pt > LISTEN) { phase = 'sing'; pt = 0; Audio.sfx.go(); players.forEach(p => { HOST.pushUI(p); vib(p, [60]); }); }
         else if (phase === 'sing') {
-          for (const o of P) { o.n += dt; if (o.hz > 50) { const e = Math.abs(fold(o.hz)); o.acc = clamp(1 - e / 250, 0, 1); o.cur += o.acc * dt; } else o.acc = 0; o.last.push(o.hz > 50 ? fold(o.hz) : null); if (o.last.length > 90) o.last.shift(); }
+          for (const o of P) { o.n += dt; if (o.hz > 50) { const e = Math.abs(fold(o.hz, o)); o.acc = clamp(1 - e / 250, 0, 1); o.cur += o.acc * dt; } else o.acc = 0; o.last.push(o.hz > 50 ? fold(o.hz, o) : null); if (o.last.length > 90) o.last.shift(); }
           if (pt > SING) { phase = 'post'; pt = 0; P.forEach(o => { o.cur = o.cur / SING * 100; o.tot += o.cur; vib(o.p, o.cur > 60 ? [60, 40, 60] : [160]); }); players.forEach(p => HOST.pushUI(p)); Audio.sfx[P.some(o => o.cur > 60) ? 'star' : 'bad'](); }
         } else if (phase === 'post' && pt > 2.6) { if (r >= ROUNDS) I.done = true; else nextRound(); }
       },
@@ -5439,7 +5441,7 @@ MG.reg({
       scene() { return studio(I, players, p => { const o = P.find(o => o.p === p); return phase === 'sing' ? (o.acc > .5 ? 'cheer' : 'phone') : phase === 'post' ? (o.cur > 60 ? 'cheer' : 'sad') : 'idle'; }, { screen: phase === 'sing' ? [.35, .3, .2] : [.2, .2, .24] }); },
       hud(c) {
         MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${Math.round(o.tot)} P` + (phase === 'sing' ? ` · ${Math.round(o.acc * 100)} %` : ''); });
-        const big = phase === 'listen' ? `HÖRT ZU: ${tone[1]}` : phase === 'sing' ? `SUMMEN! ${tone[1]} HALTEN` : phase === 'post' ? 'AUSWERTUNG' : '';
+        const big = phase === 'listen' ? 'JEDER HÖRT SEINEN EIGENEN TON' : phase === 'sing' ? 'SUMMEN! JEDER SEINEN TON' : phase === 'post' ? 'AUSWERTUNG' : '';
         G.text(c, big, LW / 2, 170, 54, '#1c1b1a', 'center', 'rgba(255,253,248,.9)');
         if (phase === 'sing') { const w = 900, x0 = LW / 2 - w / 2; G.panel(c, x0 - 6, 210, w + 12, 18, 3); c.fillStyle = '#1c1b1a'; c.fillRect(x0, 214, w * clamp(pt / SING, 0, 1), 10); }
         // pitch lanes
@@ -5593,9 +5595,9 @@ MG.reg({
 
 /* ---------- Stadttaube (top-down; tilt = turn left/right relative to your bird + climb/dive) ---------- */
 MG.reg({
-  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Handy kippen · Hoch für Ringe, tief für Krümel', minP: 2, ctrl: 'tilt', gest: ['fly'],
+  id: 'pigeon', name: 'Stadttaube', icon: '🐦', tag: 'Kippen = Richtung · HOCH halten = steigen', minP: 2, ctrl: 'tilt', gest: ['fly'],
   story: 'Ihr seid Stadttauben über dem Hitplatz. Oben schweben die Ringe der Hit-Taubenliga, unten liegen Pommes und Krümel. Und irgendwo kreist eine Möwe.',
-  howto: 'Halt das Handy flach wie ein Tablett. Links/rechts kippen = deine Taube dreht sich (egal, wo du am Tisch sitzt). Nach hinten kippen = steigen, nach vorne = sinken. Ringe gibt es nur hoch oben (Taube groß, Schatten weit weg), Krümel nur ganz unten. Gold zählt 3. Die Möwe klaut dir Punkte.',
+  howto: 'Halt das Handy flach wie ein Tablett und kipp es in die Richtung, in die deine Taube fliegen soll (von deinem Platz am Tisch aus gesehen). HOCH gedrückt halten = steigen, loslassen = sinken. Ringe gibt es nur hoch oben (Taube groß), Krümel nur unten am Boden. Gold zählt 3. Die Möwe klaut dir Punkte. Ohne Sensor: Finger auf das Feld und ziehen.',
   create(players) {
     const DUR = 50, W = 1800, D = 1000; const n = players.length;
     const P = players.map((p, i) => { const a = i / n * TAU; return { p, i, x: Math.cos(a) * 300, z: Math.sin(a) * 200, h: Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2, alt: .5, va: 0, pts: 0, gold: 0, stun: 0, flap: rnd(TAU), turn: 0 }; });
@@ -5606,20 +5608,21 @@ MG.reg({
     let el = 0;
     const I = {
       t: 0, done: false,
-      ui(p) { const o = P.find(o => o.p === p); return { type: 'tilt', k: 'pg' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '💫 Die Möwe!' : `${o.pts} Punkte · ${o.alt > .7 ? 'HOCH' : o.alt < .3 ? 'TIEF' : 'mittel'}`, hint: '⟲ ⟳ drehen · hinten = hoch · vorne = tief' }; },
+      ui(p) { const o = P.find(o => o.p === p); return { type: 'tilt', k: 'pg' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '💫 Die Möwe!' : `${o.pts} Punkte`, hint: 'Kippen = Richtung', btnA: '▲ HOCH' }; },
       input() { },
       botTick(p, dt) {
         const o = P.find(o => o.p === p); if (!o.goal || !items.includes(o.goal)) o.goal = items.slice().sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[irnd(0, 2)];
-        const g = o.goal; const want = Math.atan2(g.x - o.x, g.z - o.z); const da = ((want - o.h + Math.PI * 3) % TAU) - Math.PI; const ta = g.k === 'ring' ? .9 : .1;
-        p.ax = { x: clamp(-da * 2, -1, 1), y: clamp((ta - o.alt) * 3, -1, 1), f: 0, b: 0 };
+        const g = o.goal; const dx = g.x - o.x, dz = g.z - o.z, d = Math.hypot(dx, dz) || 1; const ta = g.k === 'ring' ? .9 : .1;
+        p.ax = { x: dx / d, y: dz / d, f: o.alt < ta ? 1 : 0, b: 0 };
       },
       update(dt) {
         I.t += dt; el += dt;
         for (const o of P) {
           o.flap += dt * (o.va > .05 ? 26 : 10); const ax = o.p.ax || { x: 0, y: 0 };
-          if (o.stun > 0) { o.stun -= dt; o.turn = 4; if (o.stun <= 0) HOST.pushUI(o.p); } else o.turn = lerp(o.turn, -clamp(ax.x, -1, 1) * 2.8, Math.min(1, dt * 8));
-          o.h += o.turn * dt; o.va = lerp(o.va, o.stun > 0 ? -.6 : clamp(ax.y, -1, 1) * .9, Math.min(1, dt * 5)); o.alt = clamp(o.alt + o.va * dt, 0, 1);
-          const sp = 330 + (1 - o.alt) * 60; o.x = wrap(o.x + Math.sin(o.h) * sp * dt, W); o.z = wrap(o.z + Math.cos(o.h) * sp * dt, D);
+          const mag = Math.min(1, Math.hypot(ax.x || 0, ax.y || 0));
+          if (o.stun > 0) { o.stun -= dt; o.h += 6 * dt; if (o.stun <= 0) HOST.pushUI(o.p); } else if (mag > .15) { const want = Math.atan2(ax.x, ax.y); const da = ((want - o.h + Math.PI * 3) % TAU) - Math.PI; o.h += clamp(da, -4.5 * dt, 4.5 * dt); }
+          o.va = lerp(o.va, o.stun > 0 ? -.6 : ax.f ? 1 : -.75, Math.min(1, dt * 6)); o.alt = clamp(o.alt + o.va * dt, 0, 1);
+          const sp = 240 + mag * 200; o.x = wrap(o.x + Math.sin(o.h) * sp * dt, W); o.z = wrap(o.z + Math.cos(o.h) * sp * dt, D);
           for (let k = items.length - 1; k >= 0; k--) { const it = items[k]; const ok = it.k === 'ring' ? o.alt > .7 : o.alt < .3; if (ok && Math.hypot(it.x - o.x, it.z - o.z) < (it.k === 'ring' ? 62 : 46)) { const v = it.gold ? 3 : 1; o.pts += v; if (it.gold) o.gold++; items.splice(k, 1); spawn(it.k); Audio.sfx[it.gold ? 'star' : it.k === 'ring' ? 'ding' : 'coin'](); if (!o.p.bot) vib(o.p, it.gold ? [40, 30, 80] : [25]); HOST.pushUI(o.p); } }
         }
         for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = P[a], B = P[b]; if (Math.abs(A.alt - B.alt) > .25) continue; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < 50 && d > .01) { const k = (50 - d) / 2; A.x -= dx / d * k; A.z -= dz / d * k; B.x += dx / d * k; B.z += dz / d * k; } }
@@ -5960,6 +5963,280 @@ MG.reg({
   }
 });
 
+// ---- mg_more.js ----
+/* ============ More minigames: Ballon-Darts, Kugel-Sumo, Böller-Hof (Bomberman), Blaulicht-Flucht, Motocross ============ */
+
+/* ---------- Ballon-Darts (pointer / camera / touch: throw darts at balloons drifting over the table) ---------- */
+MG.reg({
+  id: 'darts', name: 'Ballon-Darts', icon: '🎈', tag: 'Zielen · Werfen · Platzen lassen', minP: 2, ctrl: 'point', gest: ['point'],
+  story: 'Rummel auf dem Hitplatz. Über den Tisch treiben Luftballons. Jeder hat einen Köcher voller Dartpfeile und schlechte Absichten.',
+  howto: 'Zielen mit 📷 KAMERA, ZEIGEN oder TOUCH, A = Pfeil werfen. Weiße Ballons +1, Ballons in DEINER Farbe +2, goldene +3. Schwarze Wasserbomben: −2 und du bist kurz nass. Der Pfeil braucht einen Moment, also ein bisschen vorhalten.',
+  create(players) {
+    const DUR = 45, W = 1800, D = 1000; const n = players.length; let el = 0, id = 0; const balloons = [], darts = [], pops = [];
+    const spawn = () => { const r = Math.random(); const k = r < .1 ? 'gold' : r < .22 ? 'bomb' : r < .55 ? 'own' : 'white'; const own = k === 'own' ? pick(players) : null; const a = rnd(TAU); balloons.push({ id: id++, k, own, x: rnd(-W / 2 + 100, W / 2 - 100), z: rnd(-D / 2 + 100, D / 2 - 100), vx: Math.cos(a) * rnd(40, 110), vz: Math.sin(a) * rnd(30, 80), t: 0, ph: rnd(TAU), life: rnd(7, 12), r: k === 'gold' ? 30 : 42 }); };
+    for (let k = 0; k < 6 + n * 2; k++) spawn();
+    const P = players.map(p => ({ p, pts: 0, cd: 0, wet: 0, hits: 0, throws: 0 }));
+    const scr = (x, z, y = 120) => { const [a, b] = R3.project(x, y, z); const tp = MG.toPt(a, b); return [tp.x * LW, tp.y * LH]; };
+    function throwDart(o) { if (o.cd > 0 || o.wet > 0) return; const g = MG.ptGround(o.p, 120); if (!g) return; o.cd = .35; o.throws++; darts.push({ o, x: g[0], z: g[2], t: 0 }); Audio.sfx.whoosh(); }
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return MG.ptUI({ k: 'darts' + (o.wet > 0 ? 'w' : ''), label: o.wet > 0 ? '💦 Nass! Kurz warten' : `🎯 ${o.pts} Punkte`, btn: '🎯', locked: o.wet > 0 }); },
+      input(p, d) { if (d.a === 'btn') throwDart(P.find(o => o.p === p)); },
+      botTick(p, dt) { const o = P.find(o => o.p === p); const g = o.goal && balloons.includes(o.goal) ? o.goal : (o.goal = pick(balloons.filter(b => b.k !== 'bomb'))); if (!g) return; const [sx, sy] = scr(g.x + g.vx * .3, g.z + g.vz * .3); const q = p.pt || (p.pt = { x: .5, y: .5, on: true }); q.on = true; q.x = lerp(q.x, sx / LW, Math.min(1, dt * 3)); q.y = lerp(q.y, sy / LH, Math.min(1, dt * 3)); o.bt = (o.bt || .6) - dt; if (o.bt <= 0) { o.bt = rnd(.5, 1.3); throwDart(o); } },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const o of P) { o.cd -= dt; if (o.wet > 0) { o.wet -= dt; if (o.wet <= 0) HOST.pushUI(o.p); } }
+        for (const b of balloons) { b.t += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (Math.abs(b.x) > W / 2 - 60) b.vx *= -1; if (Math.abs(b.z) > D / 2 - 60) b.vz *= -1; }
+        for (let k = balloons.length - 1; k >= 0; k--) if (balloons[k].t > balloons[k].life) { balloons.splice(k, 1); spawn(); }
+        for (let k = darts.length - 1; k >= 0; k--) {
+          const d = darts[k]; d.t += dt; if (d.t < .28) continue; darts.splice(k, 1);
+          const hit = balloons.filter(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 18).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))[0];
+          if (!hit) continue; balloons.splice(balloons.indexOf(hit), 1); spawn(); const o = d.o;
+          const v = hit.k === 'gold' ? 3 : hit.k === 'bomb' ? -2 : hit.k === 'own' ? (hit.own === o.p ? 2 : 1) : 1; o.pts += v; o.hits++;
+          if (hit.k === 'bomb') { o.wet = 1.4; HOST.pushUI(o.p); Audio.sfx.splash(); vib(o.p, [250]); } else { Audio.sfx[v > 1 ? 'star' : 'pop'](); vib(o.p, [30]); }
+          const [x, y] = scr(hit.x, hit.z); pops.push({ x, y, v, t: 0, c: hit.k === 'own' ? pRGBs(hit.own.col) : hit.k === 'gold' ? '#d9a400' : hit.k === 'bomb' ? '#1c1b1a' : '#bbb' });
+        }
+        for (const q of pops) q.t += dt; for (let k = pops.length - 1; k >= 0; k--) if (pops[k].t > 1) pops.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => P.find(o => o.p === p).pts); const scores = {}; P.forEach(o => scores[o.p.id] = `${o.pts} Punkte · ${o.hits}/${o.throws} Treffer`); const best = P.slice().sort((a, b) => b.pts - a.pts)[0]; return { order, scores, records: [{ key: 'darts', label: 'Ballon-Darts (Punkte)', v: best.pts, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); const L = [];
+        MG.box(0, -10, 0, 2600, 10, 1500, { t: .85 }); for (let x = -900; x <= 900; x += 180) MG.box(x, 0, 0, 90, .5, 1400, { t: .8, noCast: true });
+        for (const b of balloons) {
+          const y = 120 + Math.sin(b.t * 1.4 + b.ph) * 25; const pop = Math.min(1, (b.life - b.t) * 2); const s = b.r / 42 * pop;
+          const tint = b.k === 'gold' ? [1, .8, .25, 1] : b.k === 'bomb' ? [.16, .16, .18, 1] : b.k === 'own' ? [...MG.col(b.own), 1] : [.97, .96, .94, 1];
+          R3.draw(PROPS.M.sphere, MG.m(b.x, y, b.z, 0, 40 * s, 46 * s, 40 * s), { tint, emis: b.k === 'gold' ? [.4, .3, .05] : null }); MG.box(b.x, y - 52 * s, b.z, 8 * s, 8 * s, 8 * s, { tint, noCast: true }); MG.box(b.x, 0, b.z, 1.5, y - 52 * s, 1.5, { t: .4, noCast: true });
+        }
+        for (const d of darts) { const u = d.t / .28; MG.box(d.x, 120 + (1 - u) * 400, d.z, 4, 34, 4, { tint: [...MG.col(d.o.p), 1], noCast: true }); }
+        return MG.env(cam, L, { sunDir: [-.3, -1, -.3] });
+      },
+      hud(c) {
+        MG.chips(c, players, p => { const o = P.find(o => o.p === p); return `${o.pts} P` + (o.wet > 0 ? ' 💦' : ''); }); MG.timer(c, DUR - el, DUR);
+        for (const o of P) { const q = MG.ptScreen(o.p); if (q && o.p.pt && o.p.pt.on) MG.cursor(c, o.p, q[0], q[1], { r: 24, fire: o.cd > .2, hint: false }); }
+        for (const q of pops) { c.globalAlpha = 1 - q.t; G.text(c, (q.v > 0 ? '+' : '') + q.v, q.x, q.y - q.t * 60, 40, q.c, 'center', 'rgba(255,255,255,.9)'); c.globalAlpha = 1; }
+      }
+    };
+    return I;
+  }
+});
+
+/* ---------- Kugel-Sumo (everyone stands on a big rolling ball; push the others off the platform) ---------- */
+MG.reg({
+  id: 'sumo', name: 'Kugel-Sumo', icon: '🔵', tag: 'Rollen · Rempeln · Runterschubsen', minP: 2, ctrl: 'stick', gest: ['stick'],
+  story: 'Jemand hat die Deko-Kugeln vom Hitmarkt aufs Dach gerollt. Jetzt steht ihr drauf. Die Plattform wird kleiner. Gleichgewicht ist was für Feiglinge.',
+  howto: 'Stick (oder NEIGEN): in die Richtung rollen, die du willst, aber die Kugel hat Schwung! A = Rempel-Stoß. Wer runterfällt, verliert einen Punkt, wer zuletzt gerempelt hat, bekommt einen. Die Plattform schrumpft.',
+  create(players) {
+    const DUR = 60, R0 = 470, BR = 40; const n = players.length; let el = 0, Rp = R0;
+    const B = players.map((p, i) => { const a = i / n * TAU; return { p, x: Math.cos(a) * 240, z: Math.sin(a) * 160, vx: 0, vz: 0, rx: 0, rz: 0, pts: 0, falls: 0, kos: 0, fall: 0, inv: 0, cd: 0, dash: 0, last: null, lastT: 0 }; });
+    const I = {
+      t: 0, done: false,
+      ui(p) { const b = B.find(b => b.p === p); return MG.padUI('stick', { k: 'sumo' + (b.fall ? 'f' : ''), label: b.fall ? 'Runtergefallen …' : `${b.pts} Punkte`, btnA: 'STOSS' }); },
+      input(p, d) { if (d.a !== 'btn') return; const b = B.find(b => b.p === p); if (b.cd > 0 || b.fall) return; b.cd = 1.6; b.dash = .25; const ax = p.ax || { x: 0, y: 0 }; let dx = ax.x, dz = ax.y; const l = Math.hypot(dx, dz); if (l < .2) { dx = b.vx; dz = b.vz; } const L = Math.hypot(dx, dz) || 1; b.vx += dx / L * 520; b.vz += dz / L * 520; Audio.sfx.boost(); vib(p, [40]); },
+      botTick(p, dt) { const b = B.find(b => b.p === p); const tg = B.filter(o => o !== b && !o.fall).sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0]; let tx = 0, tz = 0; const dc = Math.hypot(b.x, b.z); if (dc < Rp - 140 && tg) { tx = tg.x - b.x + tg.x * .15; tz = tg.z - b.z + tg.z * .15; } else { tx = -b.x; tz = -b.z; } const l = Math.hypot(tx, tz) || 1; p.ax = { x: tx / l, y: tz / l, f: 0, b: 0 }; if (tg && Math.hypot(tg.x - b.x, tg.z - b.z) < 140 && Math.random() < dt * 2) I.input(p, { a: 'btn' }); },
+      update(dt) {
+        I.t += dt; el += dt; Rp = lerp(R0, 260, clamp((el - 15) / (DUR - 20), 0, 1));
+        for (const b of B) {
+          b.cd -= dt; b.dash -= dt; b.inv -= dt;
+          if (b.fall) { b.fall += dt; if (b.fall > 1.6) { b.fall = 0; b.x = rnd(-60, 60); b.z = rnd(-60, 60); b.vx = b.vz = 0; b.inv = 1.5; HOST.pushUI(b.p); } continue; }
+          const ax = b.p.ax || { x: 0, y: 0 }; b.vx += clamp(ax.x, -1, 1) * 520 * dt; b.vz += clamp(ax.y, -1, 1) * 520 * dt; const f = Math.pow(.55, dt); b.vx *= f; b.vz *= f;
+          b.x += b.vx * dt; b.z += b.vz * dt; b.rx += b.vz * dt / BR; b.rz -= b.vx * dt / BR;
+          if (Math.hypot(b.x, b.z) > Rp + 8) { b.fall = .001; b.falls++; b.pts--; if (b.last && I.t - b.lastT < 3) { b.last.pts++; b.last.kos++; FX.float(LW / 2, 220, `${b.last.p.name} schubst ${b.p.name} runter!`, '#1c1b1a', 34); } else FX.float(LW / 2, 220, `${b.p.name} rollt runter!`, '#1c1b1a', 34); Audio.sfx.fall(); vib(b.p, [300]); HOST.shake(.3); HOST.pushUI(b.p); }
+        }
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = B[i], c = B[j]; if (a.fall || c.fall || a.inv > 0 || c.inv > 0) continue; const ka = a.dash > 0 ? 2.4 : 1.4, kc = c.dash > 0 ? 2.4 : 1.4; const imp = MG.collide(a, c, BR, BR, Math.max(ka, kc)); if (imp > 60) { a.last = c; c.last = a; a.lastT = c.lastT = I.t; Audio.sfx.bump(); if (imp > 250) { vib(a.p, [50]); vib(c.p, [50]); } } }
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => { const b = B.find(b => b.p === p); return b.pts * 10 + b.kos; }); const scores = {}; B.forEach(b => scores[b.p.id] = `${b.pts} Punkte · ${b.kos} geschubst · ${b.falls}× gefallen`); return { order, scores, records: [] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 540, dist: 3000 }); const L = [];
+        MG.box(0, -700, 0, 3000, 10, 2000, { t: .5 }); R3.draw(PROPS.M.cyl, MG.m(0, -400, 0, 0, Rp, 400, Rp), { tint: [.84, .82, .78, 1] }); R3.draw(PROPS.M.cyl, MG.m(0, 0, 0, 0, Rp, 2, Rp), { tint: [.93, .92, .89, 1] });
+        for (let k = 0; k < 32; k++) { const a = k / 32 * TAU; MG.box(Math.cos(a) * (Rp - 10), 2, Math.sin(a) * (Rp - 10), 30, 2, 10, { tint: k % 2 ? [.9, .3, .3, 1] : [.97, .96, .94, 1], ry: -a + Math.PI / 2, noCast: true }); }
+        for (const b of B) {
+          const sc = b.fall ? Math.max(0, 1 - b.fall) : 1; const y = b.fall ? -b.fall * 300 : 0; if (sc <= 0) continue; const blink = b.inv > 0 && Math.floor(I.t * 10) % 2;
+          R3.draw(PROPS.M.sphere, MG.m(b.x, BR * sc + y, b.z, 0, BR * sc, BR * sc, BR * sc, b.rx, b.rz), { tint: blink ? [1, 1, 1, 1] : MG.pastel(b.p, .8) });
+          for (let k = 0; k < 3; k++) R3.draw(PROPS.M.cube, MG.m(b.x, BR * sc + y, b.z, k * 1.05, BR * 2.02 * sc, 5 * sc, 7 * sc, b.rx, b.rz), { tint: [.98, .97, .95, 1], noCast: true });
+          AV.draw(b.p.av, b.x, BR * 2 * sc + y, b.z, 1.4 * sc, { t: I.t, ry: Math.atan2(b.vx, b.vz), mood: b.dash > 0 ? 'punch' : Math.hypot(b.vx, b.vz) > 120 ? 'run' : 'idle', ph: I.t * 10, col: b.p.col, seed: b.p.seed });
+          L.push({ x: b.x, y: 120, z: b.z, r: 150, c: MG.col(b.p), i: .6 });
+        }
+        return MG.env(cam, L, { sunDir: [-.3, -1, -.3], shadowR: 900 });
+      },
+      hud(c) { MG.chips(c, players, p => `${B.find(b => b.p === p).pts} P`); MG.timer(c, DUR - el, DUR); const s = LW / R3.cw; for (const b of B) { if (b.fall) continue; const [x, y] = R3.project(b.x, 150, b.z); MG.label(c, b.p, x * s, y * s); } }
+    };
+    return I;
+  }
+});
+
+/* ---------- Böller-Hof (Bomberman) ---------- */
+MG.reg({
+  id: 'bomb', name: 'Böller-Hof', icon: '💣', tag: 'Böller legen · Kisten sprengen · überleben', minP: 2, ctrl: 'stick', gest: ['stick'],
+  story: 'Silvester ist erst in ein paar Wochen, aber im Hinterhof der Neonmeile liegen schon Böller herum. Und sehr viele Pappkisten. Was soll schon passieren.',
+  howto: 'Stick: laufen. A: Böller legen. Nach 2 Sekunden knallt es in alle vier Richtungen. Kisten gehen kaputt und lassen manchmal Extras fallen: +1 Böller, mehr Reichweite, Turnschuhe. Wer vom Knall erwischt wird, verliert ein Leben (2 Leben). Wer am Ende noch steht, gewinnt.',
+  create(players) {
+    const DUR = 120, GX = 17, GZ = 11, CS = 100, W = GX * CS, D = GZ * CS; const n = players.length; let el = 0;
+    const cell = new Uint8Array(GX * GZ), pow = new Array(GX * GZ).fill(null); const id = (x, z) => z * GX + x, wx = x => -W / 2 + (x + .5) * CS, wz = z => -D / 2 + (z + .5) * CS, gx = x => Math.floor((x + W / 2) / CS), gz = z => Math.floor((z + D / 2) / CS);
+    const START = [[0, 0], [GX - 1, GZ - 1], [GX - 1, 0], [0, GZ - 1], [8, 0], [8, GZ - 1], [0, 5], [GX - 1, 5]];
+    for (let z = 0; z < GZ; z++) for (let x = 0; x < GX; x++) { if (x % 2 && z % 2) cell[id(x, z)] = 2; else if (Math.random() < .62) cell[id(x, z)] = 1; }
+    for (const [sx, sz] of START) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = sx + a, z = sz + b; if (x >= 0 && z >= 0 && x < GX && z < GZ && cell[id(x, z)] === 1) cell[id(x, z)] = 0; }
+    const P = players.map((p, i) => ({ p, x: wx(START[i][0]), z: wz(START[i][1]), lives: 2, inv: 0, max: 1, range: 2, speed: 260, out: false, fx: 0, fz: 1, kills: 0 }));
+    const bombs = [], fire = [];
+    const solid = (x, z, ignoreBomb) => { const X = gx(x), Z = gz(z); if (X < 0 || Z < 0 || X >= GX || Z >= GZ) return true; if (cell[id(X, Z)]) return true; return !!bombs.find(b => b.X === X && b.Z === Z && !(ignoreBomb && ignoreBomb.includes(b))); };
+    const free = (o, x, z) => { const r = 30; const ign = bombs.filter(b => Math.abs(wx(b.X) - o.x) < CS * .8 && Math.abs(wz(b.Z) - o.z) < CS * .8); return !solid(x - r, z - r, ign) && !solid(x + r, z - r, ign) && !solid(x - r, z + r, ign) && !solid(x + r, z + r, ign); };
+    function place(o) { if (o.out || o.lives <= 0) return; const X = gx(o.x), Z = gz(o.z); if (bombs.filter(b => b.o === o).length >= o.max || bombs.find(b => b.X === X && b.Z === Z)) return; bombs.push({ o, X, Z, t: 2.2, range: o.range }); Audio.sfx.click(); }
+    function blast(b) {
+      bombs.splice(bombs.indexOf(b), 1); Audio.sfx.boom(); HOST.shake(.18); const cells = [[b.X, b.Z]];
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 1; k <= b.range; k++) { const X = b.X + dx * k, Z = b.Z + dz * k; if (X < 0 || Z < 0 || X >= GX || Z >= GZ) break; const c = cell[id(X, Z)]; if (c === 2) break; cells.push([X, Z]); if (c === 1) { cell[id(X, Z)] = 0; if (Math.random() < .3) pow[id(X, Z)] = pick(['bomb', 'range', 'speed']); break; } }
+      for (const [X, Z] of cells) { fire.push({ X, Z, t: .5 }); const ob = bombs.find(q => q.X === X && q.Z === Z); if (ob) ob.t = Math.min(ob.t, .05); }
+      for (const o of P) { if (o.out || o.inv > 0) continue; if (cells.some(([X, Z]) => X === gx(o.x) && Z === gz(o.z))) { o.lives--; o.inv = 2; vib(o.p, [300]); if (b.o !== o) b.o.kills++; if (o.lives <= 0) { o.out = true; FX.float(LW / 2, 240, `${o.p.name} ist raus!`, '#1c1b1a', 44); } HOST.pushUI(o.p); } }
+    }
+    const danger = (X, Z) => bombs.some(b => (b.X === X && Math.abs(b.Z - Z) <= b.range) || (b.Z === Z && Math.abs(b.X - X) <= b.range));
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = P.find(o => o.p === p); return MG.padUI('stick', { k: 'bomb' + (o.out ? 'x' : ''), out: o.out, label: o.out ? 'Raus. Zuschauen und lästern.' : `${'♥'.repeat(o.lives)} · 💣${o.max} · 🔥${o.range}`, btnA: '💣' }); },
+      input(p, d) { if (d.a === 'btn') place(P.find(o => o.p === p)); },
+      botTick(p, dt) {
+        const o = P.find(o => o.p === p); if (o.out) return; const X = gx(o.x), Z = gz(o.z); const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => { const x = X + a, z = Z + b; return x >= 0 && z >= 0 && x < GX && z < GZ && !cell[id(x, z)] && !bombs.find(q => q.X === x && q.Z === z); });
+        let go = null; if (danger(X, Z)) { go = nb.find(([a, b]) => !danger(X + a, Z + b)) || nb[0]; }
+        else { const crate = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => cell[id(clamp(X + a, 0, GX - 1), clamp(Z + b, 0, GZ - 1))] === 1); const foe = P.find(q => q !== o && !q.out && Math.abs(gx(q.x) - X) + Math.abs(gz(q.z) - Z) <= 1); if ((crate || foe) && nb.length && Math.random() < dt * 2) place(o); o.wt = (o.wt || 0) - dt; if (o.wt <= 0 || !o.wd) { o.wt = rnd(.5, 1.2); o.wd = pick(nb.filter(([a, b]) => !danger(X + a, Z + b))) || null; } go = o.wd; }
+        if (!go) { p.ax = { x: 0, y: 0, f: 0, b: 0 }; return; } const tx = wx(X + go[0]) - o.x, tz = wz(Z + go[1]) - o.z; const l = Math.hypot(tx, tz) || 1; p.ax = { x: tx / l, y: tz / l, f: 0, b: 0 };
+      },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const o of P) {
+          if (o.out) continue; o.inv -= dt; const ax = o.p.ax || { x: 0, y: 0 }; let mx = ax.x || 0, mz = ax.y || 0; const l = Math.hypot(mx, mz); if (l < .25) continue; if (Math.abs(mx) > Math.abs(mz)) { mz = 0; mx = Math.sign(mx); } else { mx = 0; mz = Math.sign(mz); } o.fx = mx; o.fz = mz;
+          const sp = o.speed * dt; if (mx) { const cz = wz(gz(o.z)); if (Math.abs(cz - o.z) > 2) o.z += Math.sign(cz - o.z) * Math.min(sp, Math.abs(cz - o.z)); if (free(o, o.x + mx * sp, o.z)) o.x += mx * sp; } else { const cx = wx(gx(o.x)); if (Math.abs(cx - o.x) > 2) o.x += Math.sign(cx - o.x) * Math.min(sp, Math.abs(cx - o.x)); if (free(o, o.x, o.z + mz * sp)) o.z += mz * sp; }
+          const i = id(gx(o.x), gz(o.z)); if (pow[i]) { const k = pow[i]; pow[i] = null; if (k === 'bomb') o.max++; if (k === 'range') o.range++; if (k === 'speed') o.speed += 50; Audio.sfx.power(); vib(o.p, [30, 20, 30]); HOST.pushUI(o.p); }
+        }
+        for (const b of bombs.slice()) { b.t -= dt; if (b.t <= 0 && bombs.includes(b)) blast(b); }
+        for (const f of fire) f.t -= dt; for (let k = fire.length - 1; k >= 0; k--) if (fire[k].t <= 0) fire.splice(k, 1);
+        if (el >= DUR || P.filter(o => !o.out).length <= 1) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => { const o = P.find(o => o.p === p); return (o.out ? 0 : 1000) + o.lives * 100 + o.kills; }); const scores = {}; P.forEach(o => scores[o.p.id] = o.out ? `raus · ${o.kills} erwischt` : `${o.lives} Leben · ${o.kills} erwischt`); return { order, scores, records: [] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 600, dist: 3000 }); const L = [];
+        MG.box(0, -10, 0, W + 400, 10, D + 300, { t: .5 }); MG.box(0, -1, 0, W, 1, D, { t: .82 });
+        for (let z = 0; z < GZ; z++) for (let x = 0; x < GX; x++) { const c = cell[id(x, z)]; if (c === 2) MG.box(wx(x), 0, wz(z), CS, 70, CS, { t: .62, cham: true }); else if (c === 1) { MG.box(wx(x), 0, wz(z), CS - 8, 56, CS - 8, { tint: [.86, .76, .58, 1], cham: true }); MG.box(wx(x), 56, wz(z), CS * .7, 1, 10, { tint: [.78, .68, .5, 1], noCast: true }); } else if (pow[id(x, z)]) { const k = pow[id(x, z)]; MG.cyl(wx(x), 0, wz(z), 26, 12 + Math.sin(I.t * 4) * 3, { tint: k === 'bomb' ? [.3, .3, .32, 1] : k === 'range' ? [1, .5, .2, 1] : [.3, .7, 1, 1], emis: [.2, .15, .05] }); } }
+        for (const b of bombs) { const s = 1 + Math.sin(I.t * (b.t < .8 ? 30 : 10)) * .08; MG.ball(wx(b.X), 32, wz(b.Z), 30 * s, { tint: [.15, .15, .17, 1] }); MG.box(wx(b.X), 58, wz(b.Z), 4, 14, 4, { tint: [1, .7, .2, 1], emis: [1, .6, .1] }); L.push({ x: wx(b.X), y: 80, z: wz(b.Z), r: 120, c: [1, .6, .2], i: .5 }); }
+        for (const f of fire) { MG.box(wx(f.X), 0, wz(f.Z), CS * .9, 30 * f.t + 6, CS * .9, { tint: [1, .7, .25, 1], emis: [1, .55, .1], noCast: true }); L.push({ x: wx(f.X), y: 60, z: wz(f.Z), r: 140, c: [1, .6, .2], i: 1 }); }
+        for (const o of P) { if (o.out) continue; if (o.inv > 0 && Math.floor(I.t * 10) % 2) continue; AV.draw(o.p.av, o.x, 0, o.z, 1.6, { t: I.t, ry: Math.atan2(o.fx, o.fz), mood: 'run', ph: I.t * 10, col: o.p.col, seed: o.p.seed }); MG.disc(o.x, 2, o.z, 40, MG.colA(o.p, .8)); }
+        return MG.env(cam, L, { sunDir: [-.3, -1, -.35], shadowR: 1100 });
+      },
+      hud(c) { MG.chips(c, players, p => { const o = P.find(o => o.p === p); return o.out ? 'raus' : '♥'.repeat(o.lives); }, { out: p => P.find(o => o.p === p).out }); MG.timer(c, DUR - el, DUR); const s = LW / R3.cw; for (const o of P) { if (o.out) continue; const [x, y] = R3.project(o.x, 110, o.z); MG.label(c, o.p, x * s, y * s); } }
+    };
+    return I;
+  }
+});
+
+/* ---------- Blaulicht-Flucht (top-down: grab money bags, the police chases whoever carries the most) ---------- */
+MG.reg({
+  id: 'cops', name: 'Blaulicht-Flucht', icon: '🚓', tag: 'Kohle schnappen · Polizei abhängen', minP: 2, ctrl: 'stick', gest: ['stick'],
+  story: 'Der Geldtransporter hat in der Neonmeile ein Loch. Überall Geldsäcke. Die Polizei findet das weniger lustig als ihr.',
+  howto: 'Stick: in die Richtung fahren (von deinem Platz aus gesehen). Geldsäcke einsammeln. Die Polizei jagt immer die Reichsten. Erwischt dich ein Streifenwagen, ist die Hälfte weg. A = Donut aus dem Fenster werfen: Polizisten bleiben kurz stehen. Wer am Ende die meiste Kohle hat, gewinnt.',
+  create(players) {
+    const DUR = 60, W = 1800, D = 1000, BLK = [[-600, -260], [0, -260], [600, -260], [-600, 260], [0, 260], [600, 260]], BW = 340, BD = 300; const n = players.length; let el = 0;
+    const inBlock = (x, z, m = 0) => BLK.some(([bx, bz]) => Math.abs(x - bx) < BW / 2 + m && Math.abs(z - bz) < BD / 2 + m);
+    const freePos = () => { let x, z; do { x = rnd(-W / 2 + 60, W / 2 - 60); z = rnd(-D / 2 + 60, D / 2 - 60); } while (inBlock(x, z, 40)); return [x, z]; };
+    const C = players.map((p, i) => { const [x, z] = [[-850, -470], [850, 470], [850, -470], [-850, 470], [-300, -470], [300, 470], [-850, 0], [850, 0]][i]; return { p, x, z, vx: 0, vz: 0, h: 0, cash: 0, stun: 0, donuts: 0, cd: 0, caught: 0 }; });
+    const bags = []; for (let k = 0; k < 6 + n; k++) bags.push({ pos: freePos(), v: Math.random() < .15 ? 5 : 2 });
+    const cops = Array.from({ length: Math.max(2, Math.ceil(n / 2)) }, (_, i) => ({ x: i % 2 ? -100 : 100, z: 0, vx: 0, vz: 0, h: 0, stop: 0, cd: 0 }));
+    const dn = [];
+    const move = (o, tx, tz, acc, max, dt) => { o.vx += tx * acc * dt; o.vz += tz * acc * dt; const f = Math.pow(.25, dt); o.vx *= f; o.vz *= f; const sp = Math.hypot(o.vx, o.vz); if (sp > max) { o.vx *= max / sp; o.vz *= max / sp; } let nx = o.x + o.vx * dt, nz = o.z + o.vz * dt; if (inBlock(nx, o.z, 22)) { o.vx *= -.3; nx = o.x; } if (inBlock(nx, nz, 22)) { o.vz *= -.3; nz = o.z; } o.x = clamp(nx, -W / 2 + 25, W / 2 - 25); o.z = clamp(nz, -D / 2 + 25, D / 2 - 25); if (sp > 20) o.h = Math.atan2(o.vx, o.vz); };
+    const I = {
+      t: 0, done: false,
+      ui(p) { const o = C.find(o => o.p === p); return MG.padUI('stick', { k: 'cops' + (o.stun > 0 ? 's' : ''), label: o.stun > 0 ? '🚓 Erwischt! Hälfte weg …' : `💰 ${o.cash}`, btnA: '🍩' }); },
+      input(p, d) { if (d.a !== 'btn') return; const o = C.find(o => o.p === p); if (o.cd > 0 || o.stun > 0) return; o.cd = 4; dn.push({ x: o.x - Math.sin(o.h) * 40, z: o.z - Math.cos(o.h) * 40, t: 6 }); Audio.sfx.pop(); },
+      botTick(p, dt) { const o = C.find(o => o.p === p); const b = bags.slice().sort((a, c) => Math.hypot(a.pos[0] - o.x, a.pos[1] - o.z) - Math.hypot(c.pos[0] - o.x, c.pos[1] - o.z))[0]; let tx = b.pos[0] - o.x, tz = b.pos[1] - o.z; const cop = cops.find(c => Math.hypot(c.x - o.x, c.z - o.z) < 200); if (cop) { tx = o.x - cop.x; tz = o.z - cop.z; if (Math.random() < dt) I.input(p, { a: 'btn' }); } if (inBlock(o.x + tx * .1, o.z + tz * .1, 30)) tx += (o.z > 0 ? 1 : -1) * 200; const l = Math.hypot(tx, tz) || 1; p.ax = { x: tx / l, y: tz / l, f: 0, b: 0 }; },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const o of C) { o.cd -= dt; if (o.stun > 0) { o.stun -= dt; o.vx *= .9; o.vz *= .9; if (o.stun <= 0) HOST.pushUI(o.p); continue; } const ax = o.p.ax || { x: 0, y: 0 }; const l = Math.hypot(ax.x, ax.y); move(o, l > .15 ? ax.x : 0, l > .15 ? ax.y : 0, 1400, 430, dt);
+          for (const b of bags) if (Math.hypot(b.pos[0] - o.x, b.pos[1] - o.z) < 45) { o.cash += b.v; b.pos = freePos(); b.v = Math.random() < .15 ? 5 : 2; Audio.sfx.coin(); vib(o.p, [20]); HOST.pushUI(o.p); } }
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) MG.collide(C[i], C[j], 26, 26, 1.2);
+        const rich = C.filter(o => o.stun <= 0).sort((a, b) => b.cash - a.cash);
+        cops.forEach((c, k) => { c.cd -= dt; if (c.stop > 0) { c.stop -= dt; c.vx *= .9; c.vz *= .9; return; } const tg = rich[k % Math.max(1, rich.length)] || rich[0]; if (!tg) return; let tx = tg.x - c.x, tz = tg.z - c.z; if (inBlock(c.x + tx * .15, c.z + tz * .15, 30)) tx += (c.z > 0 ? 1 : -1) * 250; const l = Math.hypot(tx, tz) || 1; move(c, tx / l, tz / l, 1100, 300 + el * 2.5, dt);
+          for (const d of dn) if (Math.hypot(d.x - c.x, d.z - c.z) < 50) { c.stop = 2.5; d.t = 0; Audio.sfx.honk(); }
+          for (const o of C) if (o.stun <= 0 && c.cd <= 0 && Math.hypot(o.x - c.x, o.z - c.z) < 48) { const lost = Math.ceil(o.cash / 2); o.cash -= lost; o.stun = 1.4; o.caught++; c.cd = 1.5; Audio.sfx.siren(); vib(o.p, [300, 80, 300]); HOST.shake(.25); HOST.pushUI(o.p); FX.float(LW / 2, 220, `Polizei schnappt ${o.p.name}! −${lost}`, '#1c1b1a', 34); for (let k2 = 0; k2 < Math.min(4, lost); k2++) bags.push({ pos: [clamp(o.x + rnd(-120, 120), -W / 2 + 40, W / 2 - 40), clamp(o.z + rnd(-120, 120), -D / 2 + 40, D / 2 - 40)], v: 1 }); } });
+        while (bags.length > 14 + n) bags.shift();
+        for (const d of dn) d.t -= dt; for (let k = dn.length - 1; k >= 0; k--) if (dn[k].t <= 0) dn.splice(k, 1);
+        if (el >= DUR) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => C.find(o => o.p === p).cash); const scores = {}; C.forEach(o => scores[o.p.id] = `${o.cash} € · ${o.caught}× erwischt`); const best = C.slice().sort((a, b) => b.cash - a.cash)[0]; return { order, scores, records: [{ key: 'cops', label: 'Blaulicht-Flucht (€)', v: best.cash, p: best.p }] }; },
+      scene() {
+        const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.565, size: 560, dist: 3000 }); const L = [];
+        MG.box(0, -10, 0, W + 600, 10, D + 400, { t: .5 }); MG.box(0, -1, 0, W, 1, D, { t: .66 });
+        for (const x of [-300, 300]) for (let z = -D / 2; z < D / 2; z += 60) MG.box(x, 0, z, 6, .6, 30, { t: .95, noCast: true }); for (let x = -W / 2; x < W / 2; x += 60) MG.box(x, 0, 0, 30, .6, 6, { t: .95, noCast: true });
+        BLK.forEach(([bx, bz], k) => { MG.box(bx, 0, bz, BW + 30, 6, BD + 30, { t: .86 }); for (let q = 0; q < 4; q++) MG.box(bx + (q % 2 ? 80 : -80), 6, bz + (q < 2 ? -70 : 70), 140, 60 + ((k * 7 + q * 3) % 5) * 25, 120, { t: .8 + (q % 2) * .06, cham: true }); });
+        for (const b of bags) { MG.ball(b.pos[0], 16, b.pos[1], 16, { tint: b.v > 2 ? [1, .8, .25, 1] : [.82, .74, .55, 1], emis: b.v > 2 ? [.3, .2, 0] : null }); MG.box(b.pos[0], 30, b.pos[1], 8, 8, 8, { t: .5, noCast: true }); }
+        for (const d of dn) R3.draw(PROPS.M.cyl, MG.m(d.x, 0, d.z, 0, 16, 6, 16), { tint: [.95, .6, .7, 1] });
+        for (const o of C) { PROPS.car(0, o.x, o.z, o.h, { tint: MG.col(o.p), s: 1.1 }); if (o.stun > 0) R3.glow(PROPS.M.ring, MG.m(o.x, 30, o.z, I.t * 5, 40), { tint: [1, 1, 1, .8] }); MG.disc(o.x, 2, o.z, 46, MG.colA(o.p, .6)); }
+        for (const c of cops) { PROPS.car(0, c.x, c.z, c.h, { police: true, s: 1.15 }); const bl = Math.sin(I.t * 12) > 0; L.push({ x: c.x, y: 50, z: c.z, r: 220, c: bl ? [.2, .4, 1] : [1, .15, .2], i: 1.6 }); }
+        return MG.env(cam, L, { sunDir: [-.3, -1, -.3], exposure: .95 });
+      },
+      hud(c) { MG.chips(c, players, p => { const o = C.find(o => o.p === p); return `${o.cash} €` + (o.stun > 0 ? ' 🚓' : ''); }); MG.timer(c, DUR - el, DUR); const s = LW / R3.cw; for (const o of C) { const [x, y] = R3.project(o.x, 70, o.z); MG.label(c, o.p, x * s, y * s); } }
+    };
+    return I;
+  }
+});
+
+/* ---------- Motocross (side view on purpose: gas, lean, jump the hills) ---------- */
+MG.reg({
+  id: 'moto', name: 'Motocross', icon: '🏍️', tag: 'Gas · Lehnen · über die Hügel', minP: 2, ctrl: 'drive', gest: ['drive'],
+  story: 'Die Baustelle hinter dem Bahndamm hat am Wochenende Pause. Die Erdhügel nicht. Wer zuerst am anderen Ende ist, darf die Baggerschaufel behalten.',
+  howto: 'Rechts GAS halten. Stick links/rechts (oder Handy neigen) = nach hinten/vorne lehnen. In der Luft lehnst du dich so, dass du parallel zum Boden landest, sonst legst du dich hin. Wer zuerst im Ziel ist, gewinnt.',
+  create(players) {
+    const LEN = 9000, GR = 1400; const n = players.length; let el = 0, fin = 0;
+    const h = x => 60 * Math.sin(x / 260) + 38 * Math.sin(x / 97 + 2) + 120 * Math.pow(Math.max(0, Math.sin(x / 700 - 1)), 6) - (x < 400 ? 0 : 0);
+    const dh = x => (h(x + 2) - h(x - 2)) / 4;
+    const B = players.map((p, i) => ({ p, i, x: 0, y: h(0), s: 0, vx: 0, vy: 0, ang: 0, air: false, crash: 0, fin: 0, time: 0, wh: 0, flips: 0 }));
+    const I = {
+      t: 0, done: false,
+      ui(p) { const b = B.find(b => b.p === p); return MG.padUI('drive', { k: 'moto' + (b.fin ? 'f' : ''), label: b.fin ? `Im Ziel! Platz ${b.fin}` : b.crash > 0 ? '💥 Hingelegt!' : `${Math.round(b.x / LEN * 100)} %`, btnA: 'GAS', btnB: 'BREMSE', out: !!b.fin }); },
+      input() { },
+      botTick(p, dt) { const b = B.find(b => b.p === p); const want = b.air ? Math.atan(dh(b.x + b.vx * .2)) : 0; p.ax = { x: b.air ? clamp((b.ang - want) * -2, -1, 1) : 0, y: 0, f: Math.random() < .96 ? 1 : 0, b: 0 }; },
+      update(dt) {
+        I.t += dt; el += dt;
+        for (const b of B) {
+          if (b.fin) { b.s *= .97; b.x += b.s * dt; b.y = h(b.x); continue; } const ax = b.p.ax || { x: 0, f: 0, b: 0 }; b.wh += b.s * dt / 18;
+          if (b.crash > 0) { b.crash -= dt; if (b.crash <= 0) { b.air = false; b.y = h(b.x); b.ang = Math.atan(dh(b.x)); b.s = 0; } continue; }
+          if (!b.air) {
+            const sl = Math.atan(dh(b.x)); b.ang = lerp(b.ang, sl, Math.min(1, dt * 14));
+            b.s += ((ax.f ? 780 : 0) - (ax.b ? 900 : 0) - GR * Math.sin(sl) * .9) * dt; b.s *= Math.pow(.7, dt); b.s = clamp(b.s, -120, 1100);
+            const vx = b.s * Math.cos(sl), vy = b.s * Math.sin(sl); const nx = b.x + vx * dt; const ny = b.y + vy * dt;
+            // takeoff: terrain drops away faster than the bike can follow
+            if (h(nx) < ny - 4 && b.s > 380) { b.air = true; b.vx = vx; b.vy = vy; b.x = nx; b.y = ny; } else { b.x = nx; b.y = h(nx); }
+            b.ang += clamp(ax.x, -1, 1) * .15 * dt * 10 * 0;
+          } else {
+            b.vy -= GR * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.ang += -clamp(ax.x, -1, 1) * 3.6 * dt;
+            if (b.y <= h(b.x)) { const sl = Math.atan(dh(b.x)); let d = ((b.ang - sl + Math.PI * 3) % TAU) - Math.PI; if (Math.abs(d) < .6) { b.air = false; b.y = h(b.x); b.s = Math.max(0, b.vx * Math.cos(sl) + b.vy * Math.sin(sl)); Audio.sfx.bump(); if (!b.p.bot) vib(b.p, [40]); } else { b.crash = 1.3; b.y = h(b.x); b.s = 0; Audio.sfx.crash(); vib(b.p, [300]); HOST.pushUI(b.p); setTimeout(() => HOST.pushUI(b.p), 1400); } }
+          }
+          if (b.x >= LEN) { b.fin = ++fin; b.time = el; Audio.sfx.fanfare(); vib(b.p, [80, 40, 200]); HOST.pushUI(b.p); }
+        }
+        if (fin >= n || el > 90) I.done = true;
+      },
+      result() { const order = MG.rankBy(players, p => { const b = B.find(b => b.p === p); return b.fin ? 1e6 - b.fin : Math.round(b.x); }); const scores = {}; B.forEach(b => scores[b.p.id] = b.fin ? `${b.time.toFixed(1)} s` : `${Math.round(b.x / LEN * 100)} %`); const w = B.find(b => b.fin === 1); return { order, scores, records: w ? [{ key: 'moto', label: 'Motocross (s)', v: +w.time.toFixed(1), p: w.p, low: true }] : [] }; },
+      scene() {
+        const lead = Math.max(...B.map(b => b.x)), tail = Math.min(...B.map(b => b.x)); const cx = clamp((lead + Math.max(tail, lead - 1400)) / 2 + 200, 600, LEN - 400);
+        const cam = R3.orthoCam({ target: [cx, 120, 0], yaw: 0, pitch: .12, size: 430, dist: 3000 }); const L = [];
+        const lanes = n * 46 + 60; const x0 = Math.floor((cx - 1100) / 24) * 24;
+        for (let x = x0; x < cx + 1100; x += 24) { const y = h(x + 12); MG.box(x + 12, -400, 0, 25, y + 400, lanes, { tint: [.72 + Math.sin(x * .05) * .02, .64, .52, 1], noCast: true }); }
+        for (let x = Math.floor((cx - 1300) / 400) * 400; x < cx + 1300; x += 400) { const hh = 160 + ((x / 400) % 3) * 90; MG.box(x, -100, -lanes / 2 - 260, 260, hh + 300, 120, { t: .82 }); }
+        MG.box(LEN, h(LEN), 0, 12, 260, lanes + 40, { tint: [.95, .95, .93, 1] }); for (let k = 0; k < 8; k++) MG.box(LEN, h(LEN) + 230, -lanes / 2 + k * lanes / 7, 14, 30, lanes / 14, { tint: k % 2 ? [.1, .1, .1, 1] : [1, 1, 1, 1], noCast: true });
+        for (const b of B) {
+          const z = (b.i - (n - 1) / 2) * 46; const a = b.crash > 0 ? b.ang + b.crash * 6 : b.ang; const ca = Math.cos(a), sa = Math.sin(a); const px = b.x, py = b.y;
+          const wheel = (dx) => R3.draw(PROPS.M.cyl, MG.m(px + dx * ca, py + 14 + dx * sa, z, 0, 14, 8, 14, Math.PI / 2, b.wh), { tint: [.15, .15, .16, 1] });
+          wheel(-24); wheel(24); R3.draw(PROPS.M.cube, MG.m(px, py + 30 + 0, z, 0, 54, 12, 10, 0, a), { tint: [...MG.col(b.p), 1] });
+          AV.draw(b.p.av, px - sa * 30, py + 28 + ca * 6, z + 4, .9, { t: I.t, ry: Math.PI / 2, mood: b.crash > 0 ? 'sad' : b.air ? 'jump' : 'idle', col: b.p.col, seed: b.p.seed });
+        }
+        return MG.env(cam, L, { sunDir: [-.4, -1, -.6], shadowCenter: [cx, 0, 0], shadowR: 1200, ink: .2 });
+      },
+      hud(c) {
+        MG.chips(c, players, p => { const b = B.find(b => b.p === p); return b.fin ? `ZIEL ${b.fin}.` : Math.round(b.x / LEN * 100) + ' %'; });
+        const w = 900, x0 = LW / 2 - w / 2, y = LH - 50; G.panel(c, x0 - 10, y - 18, w + 20, 36, 4); for (const b of B) { const x = x0 + clamp(b.x / LEN, 0, 1) * w; c.fillStyle = pRGBs(b.p.col); c.beginPath(); c.arc(x, y, 12, 0, TAU); c.fill(); } G.t(c, '🏁', x0 + w + 26, y + 6, 22, '#1c1b1a', 'center');
+        const s = LW / R3.cw; for (const b of B) { const [x, yy] = R3.project(b.x, b.y + 90, (b.i - (B.length - 1) / 2) * 46); MG.label(c, b.p, x * s, yy * s, b.crash > 0 ? '💥' : ''); }
+      }
+    };
+    return I;
+  }
+});
+
 // ---- host.js ----
 /* ============ HOST: tablet game flow, board logic, rendering ============ */
 const ITEMS = {
@@ -6073,10 +6350,10 @@ const HOST = {
     if (!p && d.t === 'in' && d.a === 'pick' && this.claims && this.claims[cid]) { const lost = this.claims[cid]; const q = lost[d.i]; delete this.claims[cid]; if (q && !q.connected) { q.cid = cid; q.connected = true; q.uiStr = null; if (this.claims[cid + '_dev']) q.dev = this.claims[cid + '_dev']; this.pushUI(q); FX.float && FX.float(LW / 2, 160, `${q.name} ist wieder da`, '#1c1b1a', 34); MENU.render(); } else this.offerClaim(cid, {}); return; }
     if (!p) return;
     if (d.t === 'pong') return;
-    if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
+    if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl', 'tilt'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
     if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', src: String(d.src || '').slice(0, 20), t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
     if (d.t !== 'in') return;
-    if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); return; }
+    if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); this.pushUI(p); return; }
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
     if (d.a === 'preview' && this.route && this.route.p === p && !this.route.go) { this.route.sel = clamp(d.i | 0, 0, this.route.opts.length - 1); return; }
     if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
@@ -6944,6 +7221,7 @@ const CTRL = {
     document.body.classList.add('phone'); this.root = document.getElementById('phone'); this.root.hidden = false;
     const saved = store.get('myav', null); this.av = saved ? AV.sanitize(saved) : AV.sanitize(AV.random());
     document.addEventListener('pointerdown', () => { this.askMotion(); Audio.init(); }, { once: false, passive: true });
+    let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const u = this.ui; if (u && ['pad', 'point', 'tilt', 'touch', 'aim'].includes(u.type)) this.render(null); }, 250); });
     this.glReady = this.initGL();
     if (!code) { this.showJoin(); return; }
     this.connect(code);
@@ -6986,7 +7264,8 @@ const CTRL = {
     if (u.type === 'tap' && u.shake && M.mag > 14 && t - (this.lastShake || 0) > 160 && !u.locked) { this.lastShake = t; this.send('shake'); this.flashBtn(); }
   },
   /* ---------- continuous axis ---------- */
-  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; if (u.mode === 'drive' && this.steer() === 'tilt') { this.ax.x = this.tiltVal(); const w = document.getElementById('wheel'); if (w) w.style.transform = `rotate(${this.ax.x * 90}deg)`; } this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
+  tickAx() { const u = this.ui; if (!u || u.type !== 'pad' || u.out) return; if (u.mode === 'drive' && this.steer() === 'tilt') { this.ax.x = this.tiltVal(); const w = document.getElementById('wheel'); if (w) w.style.transform = `rotate(${this.ax.x * 90}deg)`; }
+    else if (this.steer() === 'tilt') { const M = this.mot; if (M.tt && performance.now() - M.tt < 600) { if (!this.padZero) this.padZero = { b: M.tb, g: M.tg }; let x = clamp((M.tg - this.padZero.g) / 25, -1, 1), y = clamp((M.tb - this.padZero.b) / 22, -1, 1); if (store.get('steerflip', false)) y = -y; if (Math.hypot(x, y) < .12) { x = 0; y = 0; } this.ax.x = x; this.ax.y = y; const w = document.getElementById('wheel'); if (w) w.style.transform = `translate(${x * 40}px,${y * 40}px)`; } } this.net.send({ t: 'ax', x: +this.ax.x.toFixed(2), y: +this.ax.y.toFixed(2), f: this.ax.f, b: this.ax.b }); },
   /* ---------- status bar ---------- */
   bar() {
     const m = this.me; const tm = new Date(); const clock = String(tm.getHours()).padStart(2, '0') + ':' + String(tm.getMinutes()).padStart(2, '0'); const col = m ? pRGBs(m.col) : '#fff';
@@ -7121,17 +7400,30 @@ const CTRL = {
     loop();
   },
   /* ---------- AR: look at the tablet through the camera, see things only your phone shows ---------- */
-  arHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray camz arz" id="arz"><video id="arv" playsinline muted autoplay></video><canvas id="arc"></canvas><div class="hint" id="arhint">Kamera auf das Tablet richten</div></div><p class="kick center" id="arsub">${esc(u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen')}</p>`; },
+  arHtml(u) { const touch = store.get('armode', 'cam') === 'touch'; return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ${touch ? '' : 'camz'} arz" id="arz">${touch ? '' : '<video id="arv" playsinline muted autoplay></video>'}<canvas id="arc"></canvas><div class="hint" id="arhint">${touch ? 'Finger auf die Karte: zielen · loslassen: einsammeln' : 'Kamera auf das Tablet richten'}</div>${touch ? '' : '<button class="bigbtn" id="arstart" hidden style="position:absolute;left:10%;right:10%;top:40%;z-index:3">📷 Kamera starten</button>'}</div><div class="steersw"><button data-arm="cam" class="${touch ? '' : 'on'}">📷 KAMERA</button><button data-arm="touch" class="${touch ? 'on' : ''}">✋ OHNE KAMERA</button></div><p class="kick center" id="arsub">${esc(touch ? 'Ohne Kamera siehst du die Geister auf einer Karte vom Tablet.' : (u.sub || 'Fadenkreuz drauf und irgendwo aufs Bild tippen'))}</p>`; },
   bindAR(u) {
     const z = document.getElementById('arz'), cv = document.getElementById('arc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
-    const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: true }; this.arItems = u.items || [];
-    CAMT.start(document.getElementById('arv')).then(ok => { if (!ok) { const h = document.getElementById('arhint'); if (h) h.textContent = 'Kamera nicht erlaubt. Bitte im Browser erlauben und neu laden.'; } });
-    z.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    const touch = store.get('armode', 'cam') === 'touch'; const P = this.pt = { sx: .5, sy: .5, on: false, lastSend: 0, ar: true, cam: !touch }; this.arItems = u.items || [];
+    this.root.querySelectorAll('[data-arm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); store.set('armode', b.dataset.arm); CAMT.stop(); this.render(null); }));
+    const box = () => { const w = r.width, h = r.height; const sw = Math.min(w - 16, (h - 16) * 16 / 9), sh = sw * 9 / 16; return { ox: (w - sw) / 2, oy: (h - sh) / 2, sw, sh }; };
+    if (!touch) {
+      const sb = document.getElementById('arstart'); const go = () => CAMT.start(document.getElementById('arv')).then(ok => { const h = document.getElementById('arhint'); if (ok) { sb.hidden = true; if (h) h.textContent = 'Kamera auf das Tablet richten'; } else { sb.hidden = false; if (h) h.textContent = 'Kamera blockiert? Erlauben oder ✋ OHNE KAMERA'; } });
+      go(); setTimeout(() => { const v = document.getElementById('arv'); if (v && (!v.videoWidth || v.paused)) sb.hidden = false; }, 2500); sb.addEventListener('click', e => { e.stopPropagation(); go(); });
+      z.addEventListener('pointerdown', e => { if (e.target.id === 'arstart') return; e.preventDefault(); if (this.ui.locked) return; this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k, x: P.sx, y: P.sy, on: P.on }); P.flash = performance.now(); this.vib(15); });
+    } else {
+      const set = e => { const b = z.getBoundingClientRect(), B = box(); P.sx = clamp((e.clientX - b.left - B.ox) / B.sw, 0, 1); P.sy = clamp((e.clientY - b.top - B.oy) / B.sh, 0, 1); P.on = true; P.lastSend = 0; };
+      z.addEventListener('pointerdown', e => { e.preventDefault(); z.setPointerCapture(e.pointerId); set(e); });
+      z.addEventListener('pointermove', e => { if (P.on) set(e); });
+      z.addEventListener('pointerup', e => { if (!P.on) return; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: true, m: 'touch', src: 'touch' }); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k }); P.flash = performance.now(); this.vib(15); setTimeout(() => { P.on = false; }, 60); });
+    }
     const loop = () => {
-      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now(); const T = CAMT.track();
-      if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false;
-      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: 'cam', src: 'cam' }); }
-      c.clearRect(0, 0, r.width, r.height); CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true); if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
+      if (!document.body.contains(cv) || this.pt !== P) { if (!(this.pt && this.pt.cam && this.pt !== P)) CAMT.stop(); return; } const now = performance.now();
+      if (!touch) { const T = CAMT.track(); if (T && T.aim) { const dt = Math.max(.004, (now - (P.ft || now - 16)) / 1000); P.ft = now; P.sx = this.euro(P.fx || (P.fx = {}), T.aim.x, dt, 1.5); P.sy = this.euro(P.fy || (P.fy = {}), T.aim.y, dt, 1.5); P.on = true; } else P.on = false; }
+      if (now - P.lastSend > 33) { P.lastSend = now; this.net.send({ t: 'pt', x: +P.sx.toFixed(4), y: +P.sy.toFixed(4), on: P.on, m: touch ? 'touch' : 'cam', src: touch ? 'touch' : 'cam' }); }
+      c.clearRect(0, 0, r.width, r.height);
+      if (!touch) CAMT.drawOverlay(c, r.width, r.height, this.arItems, this.me, true);
+      else { const B = box(); c.fillStyle = '#e9e5dc'; c.fillRect(B.ox, B.oy, B.sw, B.sh); c.strokeStyle = '#1c1b1a'; c.lineWidth = 2; c.strokeRect(B.ox, B.oy, B.sw, B.sh); c.font = `${B.sw * .05}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const it of this.arItems || []) c.fillText(it.e || '✨', B.ox + it.x * B.sw, B.oy + it.y * B.sh); if (P.on) { c.strokeStyle = this.me ? pRGBs(this.me.col, 45) : '#1c1b1a'; c.lineWidth = 3; c.beginPath(); c.arc(B.ox + P.sx * B.sw, B.oy + P.sy * B.sh, 18, 0, TAU); c.stroke(); } }
+      if (P.flash && now - P.flash < 110) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, r.width, r.height); }
       requestAnimationFrame(loop);
     };
     loop();
@@ -7157,23 +7449,23 @@ const CTRL = {
     const span = (a, b) => Math.hypot(a, b); this.net.send({ t: 'in', a: 'caldone', k: this.ui.k, fov: [+(1 / Math.max(1e-3, span(C.M[0], C.M[2]))).toFixed(1), +(1 / Math.max(1e-3, span(C.M[1], C.M[3]))).toFixed(1)], err: +(err / n).toFixed(3) });
   },
   /* ---------- tilt: phone as a flight stick (pitch + roll), neutral pose = how you hold it at the start ---------- */
-  tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ HOCH/RUNTER TAUSCHEN</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
+  tiltHtml(u) { return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="tray ptz" id="tlz"><canvas id="tlc"></canvas><div class="hint">${esc(u.hint || 'Handy flach halten und kippen')}</div></div><div class="ptrow">${u.btnA ? `<button class="tapbtn" id="tlA" ${u.locked ? 'disabled' : ''}>${esc(u.btnA)}</button>` : ''}</div><div class="steersw"><button data-tl="zero">⌖ NEUTRAL</button><button data-tl="flip" class="${store.get('tiltflip', false) ? 'on' : ''}">⇅ VOR/ZURÜCK TAUSCHEN</button><button data-tl="seat">${['▼', '▶', '▲', '◀'][store.get('seat', 0)]} PLATZ</button></div><p class="kick center">Kein Sensor? Finger auf das Feld legen und ziehen.</p>`; },
   bindTilt(u) {
     const z = document.getElementById('tlz'), cv = document.getElementById('tlc'); const r = z.getBoundingClientRect(); cv.width = r.width * 2; cv.height = r.height * 2; const c = cv.getContext('2d'); c.scale(2, 2);
     const M = this.mot; this.askMotion(true); const T = this.tl = { zero: null, touch: null, x: 0, y: 0, last: 0 };
-    this.root.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.tl === 'zero') { T.zero = null; this.vib([20, 30, 20]); } else { store.set('tiltflip', !store.get('tiltflip', false)); b.classList.toggle('on'); this.vib(10); } }));
+    this.root.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); if (b.dataset.tl === 'seat') { const ns = (store.get('seat', 0) + 1) % 4; store.set('seat', ns); this.net.send({ t: 'in', a: 'seat', seat: ns }); b.textContent = ['▼', '▶', '▲', '◀'][ns] + ' PLATZ'; this.vib(10); return; } if (b.dataset.tl === 'zero') { T.zero = null; this.vib([20, 30, 20]); } else { store.set('tiltflip', !store.get('tiltflip', false)); b.classList.toggle('on'); this.vib(10); } }));
     const A = document.getElementById('tlA'); if (A) { A.addEventListener('pointerdown', e => { e.preventDefault(); if (this.ui.locked) return; T.f = 1; A.classList.add('on'); this.net.send({ t: 'in', a: 'btn', b: 'A', k: this.ui.k }); this.vib(10); }); const up = () => { T.f = 0; A.classList.remove('on'); }; A.addEventListener('pointerup', up); A.addEventListener('pointercancel', up); }
-    const set = e => { const b = z.getBoundingClientRect(); T.touch = { x: clamp(((e.clientX - b.left) / b.width - .5) * 2.4, -1, 1), y: clamp(-((e.clientY - b.top) / b.height - .5) * 2.4, -1, 1) }; };
+    const set = e => { const b = z.getBoundingClientRect(); T.touch = { x: clamp(((e.clientX - b.left) / b.width - .5) * 2.4, -1, 1), y: clamp(((e.clientY - b.top) / b.height - .5) * 2.4, -1, 1) }; };
     z.addEventListener('pointerdown', e => { z.setPointerCapture(e.pointerId); set(e); }); z.addEventListener('pointermove', e => { if (T.touch) set(e); }); const u2 = () => { T.touch = null; }; z.addEventListener('pointerup', u2); z.addEventListener('pointercancel', u2);
     const loop = () => {
       if (!document.body.contains(cv) || this.tl !== T) return; const now = performance.now(); let x = 0, y = 0;
       if (T.touch) { x = T.touch.x; y = T.touch.y; }
-      else if (M.tt && now - M.tt < 500) { if (!T.zero) T.zero = { b: M.tb, g: M.tg }; const db = M.tb - T.zero.b, dg = M.tg - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? 1 : -1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
+      else if (M.tt && now - M.tt < 500) { if (!T.zero) T.zero = { b: M.tb, g: M.tg }; const db = M.tb - T.zero.b, dg = M.tg - T.zero.g; x = clamp(dg / 28, -1, 1); y = clamp(db / 24, -1, 1) * (store.get('tiltflip', false) ? -1 : 1); if (Math.abs(x) < .05) x = 0; if (Math.abs(y) < .05) y = 0; }
       T.x = lerp(T.x, x, .5); T.y = lerp(T.y, y, .5);
       if (now - T.last > 40) { T.last = now; this.net.send({ t: 'ax', x: +T.x.toFixed(3), y: +T.y.toFixed(3), f: T.f ? 1 : 0, b: 0 }); }
       const w = r.width, h = r.height, R = Math.min(w, h) * .42; c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(28,27,26,.4)'; c.lineWidth = 2; c.beginPath(); c.arc(w / 2, h / 2, R, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(w / 2 - R, h / 2); c.lineTo(w / 2 + R, h / 2); c.moveTo(w / 2, h / 2 - R); c.lineTo(w / 2, h / 2 + R); c.stroke();
-      G.t(c, '▲ hoch', w / 2, h / 2 - R - 8, 12, '#6b6862', 'center'); G.t(c, '▼ runter', w / 2, h / 2 + R + 16, 12, '#6b6862', 'center');
-      c.fillStyle = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.beginPath(); c.arc(w / 2 + T.x * R, h / 2 - T.y * R, 18, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.stroke();
+      G.t(c, '▲ von dir weg', w / 2, h / 2 - R - 8, 12, '#6b6862', 'center'); G.t(c, '▼ zu dir', w / 2, h / 2 + R + 16, 12, '#6b6862', 'center');
+      c.fillStyle = this.me ? pRGBs(this.me.col, 50) : '#1c1b1a'; c.beginPath(); c.arc(w / 2 + T.x * R, h / 2 + T.y * R, 18, 0, TAU); c.fill(); c.strokeStyle = '#1c1b1a'; c.stroke();
       requestAnimationFrame(loop);
     };
     loop();
@@ -7210,20 +7502,20 @@ const CTRL = {
     const D = this.dice; if (!D || !D.b) return; const b = D.b; let left = dt; while (left > 0) { const h = Math.min(1 / 120, left); const hit = DICE.step(b, h); if (hit > 3 && D.thrown) { this.vib(Math.min(30, hit * 2)); if (performance.now() - (this._clk || 0) > 60) { this._clk = performance.now(); Audio.sfx.dice(); } } left -= h; }
     if (D.thrown && b.settled && !D.sent) { const f = DICE.topFace(b.q); if (f.d < .8) { DICE.kick(b, [0, 4, 0], [rnd(-6, 6), 0, rnd(-6, 6)]); return; } D.sent = true; D.v = f.v; const shown = this.ui && this.ui.anchor ? Math.ceil(f.v / 10 * 3) : f.v; const dv = document.getElementById('dval'); if (dv) dv.textContent = shown; const hh = document.getElementById('dhint'); if (hh) hh.textContent = 'Läuft …'; this.vib([40, 40, 80]); setTimeout(() => this.send('roll', { v: f.v }), 500); }
     // render
-    const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.28, size: 5.2, dist: 60 });
+    const cam = R3.orthoCam({ target: [0, 0, 0], yaw: 0, pitch: 1.28, size: 5.2, dist: 60, keep: true });
     R3.draw(this.tray, null, {}); R3.draw(DICE.mesh, Q.mat(b.q, b.p, b.s), { tint: [1, 1, 1, 1] });
     R3.frame({ cam, lights: [{ x: 0, y: 6, z: 2, r: 14, c: AV.rgb(this.me ? this.me.col : 0), i: .7 }], sky: [.7, .7, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.4, -1, -.5], bg: [.9, .88, .84], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 8, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 1 });
   },
   /* ---------- pads ---------- */
   padHtml(u) {
-    const drive = u.mode === 'drive'; const tilt = drive && this.steer() === 'tilt';
+    const drive = u.mode === 'drive'; const tilt = this.steer() === 'tilt';
     let right = '';
     if (drive) right = `${u.itemBtn ? `<button class="pbtn item" id="itemb" ${u.item ? '' : 'disabled'}>★ leer</button>` : ''}<div class="pedals"><button class="pbtn pedal brk" data-hold="b">${esc(u.btnB || 'ZURÜCK')}</button><button class="pbtn pedal gas" data-hold="f">${esc(u.btnA || 'GAS')}</button></div>`;
     else if (u.mode === 'shoot') right = `<button class="pbtn pedal gas" data-hold="f" style="width:min(36vw,150px);height:min(36vw,150px)">${esc(u.btnA || 'FEUER')}<small>GEDRÜCKT HALTEN</small></button>`;
     else if (u.mode === 'brawl') right = `<div class="face"><button class="pbtn fA" data-press="A">A<small>${esc(u.btnA || 'SCHLAG')}</small></button><button class="pbtn alt fB" data-press="B">B<small>${esc(u.btnB || 'SPRUNG')}</small></button></div>`;
     else right = `<div class="face"><button class="pbtn fA big" data-press="X">${esc(u.btnA || '!')}</button></div>`;
     const left = tilt ? `<div class="zl">HANDY NEIGEN</div><div class="wheel" id="wheel"><i></i></div>` : `<div class="zl">${drive ? 'LENKEN' : 'LAUFEN'}</div><div class="base"></div><div class="knob" id="knob"></div>`;
-    const sw = drive ? `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}</div>` : '';
+    const sw = `<div class="steersw"><button data-steer="stick" class="${tilt ? '' : 'on'}">STICK</button><button data-steer="tilt" class="${tilt ? 'on' : ''}">NEIGEN</button>${tilt ? '<button data-steer="flip">⇄</button>' : ''}${drive ? '' : `<button data-steer="seat" title="Sitzplatz">${['▼', '▶', '▲', '◀'][store.get('seat', 0)]} PLATZ</button>`}</div>`;
     return `<p class="lbl" id="lbl">${esc(u.label || '')}</p><div class="pad"><div class="zone" id="stick">${left}${sw}</div><div class="btns">${right}</div></div><p class="kick center">${tilt ? 'Handy wie ein Lenkrad drehen. Falsche Richtung? ⇄ antippen.' : 'Am besten quer halten wie ein Gamepad'}</p>`;
   },
   steer() { return store.get('steer', 'stick'); },
@@ -7239,7 +7531,7 @@ const CTRL = {
   bindPad(u) {
     this.root.querySelector('.pad').addEventListener('pointerdown', () => this.padLandscape(), { once: true });
     const z = document.getElementById('stick'), kn = document.getElementById('knob'); let id = null, cx = 0, cy = 0;
-    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else { store.set('steer', v); if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
+    this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const v = b.dataset.steer; if (v === 'flip') store.set('steerflip', !store.get('steerflip', false)); else if (v === 'seat') { const ns = (store.get('seat', 0) + 1) % 4; store.set('seat', ns); this.net.send({ t: 'in', a: 'seat', seat: ns }); } else { store.set('steer', v); this.padZero = null; if (v === 'tilt') this.askMotion(true); } this.vib(10); this.ax.x = 0; this.render(null); }));
     this.root.querySelectorAll('[data-steer]').forEach(b => b.addEventListener('pointerdown', e => e.stopPropagation()));
     if (kn) {
       const set = (x, y) => { const R = 60; let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } kn.style.left = `calc(50% + ${dx}px)`; kn.style.top = `calc(50% + ${dy}px)`; this.ax.x = dx / R; this.ax.y = u.mode === 'drive' ? 0 : dy / R; };
@@ -7314,7 +7606,7 @@ const CTRL = {
     const dt = Math.min(.05, (ts - this.last) / 1000); this.last = ts;
     try {
       if (this.dice && this.dice.b && this.gl) this.stepDice(dt);
-      else if (this.preview && this.gl) { const cam = R3.orthoCam({ target: [0, 30, 0], yaw: 0, pitch: .18, size: 54, dist: 400 }); const t = ts / 1000; R3.draw(PROPS.M.glowDisc, M4.trs(new Float32Array(16), 0, .2, 0, 0, 0, 0, 30), { tint: [.3, .3, .32, 1] }); AV.draw(this.av, 0, 0, 0, 1, { t, ry: Math.sin(t * .6) * .9, mood: (this.ui && this.ui.ready) ? 'dance' : 'idle', col: this.me ? this.me.col : 0 }); R3.frame({ cam, lights: [{ x: 0, y: 60, z: 40, r: 140, c: this.me ? AV.rgb(this.me.col) : [1, 1, 1], i: .9 }], sky: [.72, .71, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.5, -.7, -.6], bg: [.93, .91, .87], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 80, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 4 }); }
+      else if (this.preview && this.gl) { const cam = R3.orthoCam({ keep: true, target: [0, 30, 0], yaw: 0, pitch: .18, size: 54, dist: 400 }); const t = ts / 1000; R3.draw(PROPS.M.glowDisc, M4.trs(new Float32Array(16), 0, .2, 0, 0, 0, 0, 30), { tint: [.3, .3, .32, 1] }); AV.draw(this.av, 0, 0, 0, 1, { t, ry: Math.sin(t * .6) * .9, mood: (this.ui && this.ui.ready) ? 'dance' : 'idle', col: this.me ? this.me.col : 0 }); R3.frame({ cam, lights: [{ x: 0, y: 60, z: 40, r: 140, c: this.me ? AV.rgb(this.me.col) : [1, 1, 1], i: .9 }], sky: [.72, .71, .7], gnd: [.4, .39, .38], sunCol: [.6, .58, .54], sunDir: [-.5, -.7, -.6], bg: [.93, .91, .87], exposure: 1, shadowCenter: [0, 0, 0], shadowR: 80, bloom: .2, ink: .6, inkCol: [.3, .28, .27], edgeUnits: 4 }); }
       if (this.gestOn) { this.gestT += dt; const g = document.getElementById('gest'); if (g) { const c = g.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 340, 340); GES.draw(c, (this.ui.gest && this.ui.gest[0]) || this.ui.ctrl, this.gestT, 170, 175, .95, 'phone'); } }
     } catch (e) { console.error(e); }
     requestAnimationFrame(t => this.frame(t));

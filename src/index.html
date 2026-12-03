@@ -160,7 +160,8 @@ pre.report{white-space:pre-wrap;font-family:var(--fm);font-size:12px;line-height
 .pedals{display:flex;gap:12px;align-items:flex-end}
 .face{position:relative;width:min(44vw,260px);aspect-ratio:1}.face .pbtn{position:absolute;width:41%;min-width:0}.face .fA{right:0;top:29.5%}.face .fB{left:29.5%;bottom:0}.face .fA.big{width:76%;top:12%;right:12%}
 @media (orientation:portrait){.pad{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto;padding:10px;gap:8px}.btns{flex-direction:column;justify-content:center;padding:0}.pbtn.pedal{width:min(20vw,80px)}.pbtn.pedal{height:128px}.pbtn.pedal.gas{height:150px}.pbtn.pedal.brk{height:100px}}
-@media (orientation:landscape){.pad{min-height:70vh;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@media (orientation:landscape){.pad{min-height:0;height:calc(100dvh - 120px);max-height:calc(100dvh - 120px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.face{width:min(44vw,260px,calc(100dvh - 150px))}.zone .base{transform:scale(.85)}}
+@media (orientation:landscape) and (max-height:430px){body.phone .lbl{margin:2px 0;font-size:18px}.pad+.kick{display:none}}
 .tapbtn{width:min(82vw,360px);aspect-ratio:1;border-radius:50%;margin:0 auto;font-size:56px;box-shadow:0 10px 0 #77736a;touch-action:none}
 .tapbtn.on{transform:translateY(8px);box-shadow:0 2px 0 #77736a}
 .tapbtn.red{background:#3a1216;color:#ff8a92;box-shadow:0 10px 0 #1a0608}.tapbtn.go{background:var(--ok);box-shadow:0 10px 0 #3a8a4a}.tapbtn.yel{background:#ffd56a;color:#3a2a00;box-shadow:0 10px 0 #a07a10}

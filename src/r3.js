@@ -326,10 +326,11 @@ void main(){
     if (pr.u.uLightVP) gl.uniformMatrix4fv(pr.u.uLightVP, false, sc._lvp || ID);
   }
   // camera helpers
+  // scenes are laid out for 16:9; narrower screens (iPad 4:3) zoom out instead of cutting off the sides (o.keep = exact size)
   function orthoCam(o) { // {target:[x,y,z], yaw, pitch, size(half-height), dist}
     const t = o.target, d = o.dist || 3000, yaw = o.yaw ?? .785, pitch = o.pitch ?? .615;
     const e = [t[0] + Math.sin(yaw) * Math.cos(pitch) * d, t[1] + Math.sin(pitch) * d, t[2] + Math.cos(yaw) * Math.cos(pitch) * d];
-    const aspect = R3.cw / R3.ch; const hh = o.size, hw = hh * aspect; const v = M4.lookAt(e, t, [0, 1, 0]); const p = M4.ortho(-hw, hw, -hh, hh, 10, d * 2);
+    const aspect = R3.cw / R3.ch; const hh = o.keep ? o.size : Math.max(o.size, o.size * (16 / 9) / aspect), hw = hh * aspect; const v = M4.lookAt(e, t, [0, 1, 0]); const p = M4.ortho(-hw, hw, -hh, hh, 10, d * 2);
     return { mode: 'ortho', vp: M4.mul(p, v), eye: e, near: 10, far: d * 2, size: hh, t, yaw, pitch };
   }
   // perspective camera (chase cams). Uses the same matrix path as 'ortho'.

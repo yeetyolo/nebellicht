@@ -110,10 +110,10 @@ const HOST = {
     if (!p && d.t === 'in' && d.a === 'pick' && this.claims && this.claims[cid]) { const lost = this.claims[cid]; const q = lost[d.i]; delete this.claims[cid]; if (q && !q.connected) { q.cid = cid; q.connected = true; q.uiStr = null; if (this.claims[cid + '_dev']) q.dev = this.claims[cid + '_dev']; this.pushUI(q); FX.float && FX.float(LW / 2, 160, `${q.name} ist wieder da`, '#1c1b1a', 34); MENU.render(); } else this.offerClaim(cid, {}); return; }
     if (!p) return;
     if (d.t === 'pong') return;
-    if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
+    if (d.t === 'ax') { let x = +d.x || 0, y = +d.y || 0; const ct = this.mg && this.mg.def && this.mg.def.ctrl; if (p.seat && ['stick', 'paint', 'shoot', 'brawl', 'tilt'].includes(ct)) { const r = seatRot(p.seat, x, y); x = r[0]; y = r[1]; } p.ax = { x, y, f: d.f ? 1 : 0, b: d.b ? 1 : 0 }; return; }
     if (d.t === 'pt') { p.pt = { x: clamp(+d.x || 0, -.3, 1.3), y: clamp(+d.y || 0, -.3, 1.3), on: !!d.on, m: d.m === 'touch' ? 'touch' : 'gyro', src: String(d.src || '').slice(0, 20), t: performance.now() }; if (d.hold != null) p.ptHold = !!d.hold; return; }
     if (d.t !== 'in') return;
-    if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); return; }
+    if (d.a === 'seat') { p.seat = (d.seat | 0) & 3; LOBBY.render(); this.pushUI(p); return; }
     if (d.a === 'av' && (this.scene === 'lobby' || this.scene === 'title')) { p.av = AV.sanitize(d.av); p.name = p.av.name; p.ready = !!d.ready; LOBBY.render(); this.pushUI(p); return; }
     if (d.a === 'preview' && this.route && this.route.p === p && !this.route.go) { this.route.sel = clamp(d.i | 0, 0, this.route.opts.length - 1); return; }
     if (d.a === 'secret') { this.useSecret(p, String(d.id)); return; }
